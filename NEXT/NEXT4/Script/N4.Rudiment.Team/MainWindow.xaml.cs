@@ -1,0 +1,2295 @@
+// N4.Rudiment.Team — Коллективная инвентаризация БД (AS-1892, роль «Участник»)
+// WPF ДО: просмотр каталога из galaxy.golden (таблицы AS_1892_DescribeAIS_*),
+// поиск/фильтры, ручное Согласовано и СТАТУС (ПКМ) -> ObjManual + ChangeLog,
+// журнал изменений, экспорт (MD/CSV/JSON), цепочки от первоисточника.
+// Дизайн окон совпадает с полной версией N4.Rudiment (ведущий).
+// Отличия: + вкладка «Параметры», кнопки ведущего задизейблены, полные тултипы.
+
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Data;
+using System.Data.Odbc;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Win32;
+
+namespace N4.Rudiment.Team
+{
+    public partial class MainWindow : Window
+    {
+        // ===================== НАСТРОЙКИ (локально, вне git) =====================
+        private readonly string _configPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "N4.Rudiment.Team", "settings.json");
+        private string _server = "", _database = "golden", _login = "", _password = "";
+        private bool _verified;
+
+        private OdbcConnection _conn;
+        private string _userName = "";
+        private string _hostName = "";
+
+        // ===================== ДАННЫЕ =====================
+        public ObservableCollection<RudimentRow> AllObjects { get; } = new();
+        public ObservableCollection<RudimentRow> ConfirmedAll { get; } = new();
+        public ObservableCollection<RudimentRow> UnconfirmedAll { get; } = new();
+        public ObservableCollection<VersionedRow> VersionedTables { get; } = new();
+
+        // Представления
+        ICollectionView _allView, _confView, _unconfView, _verView;
+        List<RudimentRow> _allSearchMatches = new(), _confSearchMatches = new(), _unconfSearchMatches = new();
+        List<VersionedRow> _verSearchMatches = new();
+        int _allSearchIndex = -1, _confSearchIndex = -1, _unconfSearchIndex = -1, _verSearchIndex = -1;
+
+        // Кэши: Источник (кто использовал) / Состав (что использовал) / DESCRIBE
+        Dictionary<string, string> _sendersCache = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string> _usedCache = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string> _describeCache = new(StringComparer.OrdinalIgnoreCase);
+        // Используются в АИС (BFS от первоисточников) и островные
+        Dictionary<string, string> _confirmReason = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> _confirmedSet = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> _islandSet = new(StringComparer.OrdinalIgnoreCase);
+
+        // Объекты каталога
+        Dictionary<string, int> _objIdByName = new(StringComparer.OrdinalIgnoreCase);
+        List<ObjRec> _allObj = new();
+        HashSet<string> _entryPoints = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string> _parentMap = new(StringComparer.OrdinalIgnoreCase); // имя -> родитель (по цепочке queue)
+        Dictionary<string, HashSet<string>> _uses = new(StringComparer.OrdinalIgnoreCase);   // from -> to (кроме pb_inherit)
+        Dictionary<string, HashSet<string>> _usedBy = new(StringComparer.OrdinalIgnoreCase); // to -> from (входящие)
+        Dictionary<string, string> _inherit = new(StringComparer.OrdinalIgnoreCase);         // from -> предок (pb_inherit)
+
+        // Согласовано / СТАТУС (ObjManual)
+        HashSet<string> _approvedSet = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string> _manualStatus = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, List<RudimentRow>> _rowsByName = new(StringComparer.OrdinalIgnoreCase);
+        bool _approvedSyncing;
+        bool _statusMenusBuilt;
+        List<string> _statusList = new();
+        Dictionary<string, string> _statusTitles = new();
+        // Отложенное сохранение ручных изменений участника (Согласовано/СТАТУС)
+        Dictionary<int, PendingChange> _pending = new();
+        bool _suppressSave;
+        bool _isFirstConnect = true; // первое успешное подключение: перейти на вкладку «Возможно рудименты»
+
+        public MainWindow()
+        {
+            InitializeComponent();
+            _userName = Environment.UserName;
+            _hostName = Environment.MachineName;
+            Loaded += MainWindow_Loaded;
+            Closing += (s, e) =>
+            {
+                // Перед закрытием: если есть несохранённые ручные изменения — спросить
+                if (!ConfirmSavePendingOnExit()) { e.Cancel = true; return; }
+                _conn?.Close();
+            };
+        }
+
+        async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                LoadSettings();
+                SetupToolTips();
+
+                if (_verified && !string.IsNullOrEmpty(_server) && !string.IsNullOrEmpty(_login)
+                    && !string.IsNullOrEmpty(_password))
+                {
+                    try
+                    {
+                        Connect();
+                    }
+                    catch (Exception ex)
+                    {
+                        StatusDetails.Text = $"Подключение не удалось: {ex.Message}";
+                        ShowParamsTab();
+                        MessageBox.Show($"Не удалось подключиться к базе.\n{ex.Message}\n\nПроверьте параметры на вкладке «Параметры».",
+                            "N4.Rudiment.Team", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
+                    await LoadData();
+                    GoToUnconfirmedSqlTableType();
+                }
+                else
+                {
+                    ShowParamsTab();
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Ошибка запуска ДО:\n{ex.Message}\n\n{ex.StackTrace}", "N4.Rudiment.Team",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        void Connect()
+        {
+            // Вызывается из MainWindow_Loaded (UI-поток) — параметры читать из UI допустимо.
+            // Для фонового вызова используется перегрузка Connect(server, database, login, pwd).
+            Connect(TbServer.Text.Trim(),
+                    string.IsNullOrWhiteSpace(TbDatabase.Text.Trim()) ? "golden" : TbDatabase.Text.Trim(),
+                    TbLogin.Text.Trim(),
+                    PbPassword.Password);
+        }
+
+        void Connect(string server, string database, string login, string pwd)
+        {
+            if (_conn != null) { try { _conn.Close(); } catch { } _conn = null; }
+            var cs = BuildConnectionString(server, database, login, pwd);
+            _conn = new OdbcConnection(cs);
+            _conn.Open();
+        }
+
+        string BuildConnectionString(string server, string database, string login, string pwd)
+        {
+            var knownAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["galaxy"] = "ren-msksql02.mos.renins.com,4100",
+                ["dev_golden"] = "ren-mskdev03.mos.renins.com,4100",
+                ["dev"] = "ren-mskdev03.mos.renins.com,4101",
+                ["prod"] = "ren-mskprod01.mos.renins.com,4100",
+            };
+
+            var sb = new StringBuilder();
+            sb.Append("Driver={Adaptive Server Enterprise};");
+            sb.Append($"Server={server};");
+            if (knownAliases.TryGetValue(server, out var netAddr))
+                sb.Append($"NetworkAddress={netAddr};");
+            sb.Append($"Database={database};Uid={login};Pwd={pwd};");
+            return sb.ToString();
+        }
+
+        // ===================== НАСТРОЙКИ: чтение/запись (DPAPI) =====================
+        void LoadSettings()
+        {
+            try
+            {
+                if (!File.Exists(_configPath)) return;
+                var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+                    .AddJsonFile(_configPath, optional: true)
+                    .Build();
+                _server = config["AppSettings:DefaultServer"] ?? "";
+                _database = config["AppSettings:DefaultDatabase"] ?? "golden";
+                _login = config["AppSettings:DefaultLogin"] ?? "";
+                _verified = bool.TryParse(config["AppSettings:Verified"], out var v) && v;
+                var encPwd = config["AppSettings:EncryptedPassword"];
+                if (!string.IsNullOrEmpty(encPwd))
+                {
+                    try { _password = DpapiUnprotect(encPwd); } catch { _password = ""; }
+                }
+                TbServer.Text = _server;
+                TbDatabase.Text = _database;
+                TbLogin.Text = _login;
+                if (!string.IsNullOrEmpty(_password)) PbPassword.Password = _password;
+            }
+            catch { /* игнорируем ошибки чтения */ }
+        }
+
+        void SaveSettings()
+        {
+            try
+            {
+                var dir = Path.GetDirectoryName(_configPath);
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+
+                var dict = new Dictionary<string, string>
+                {
+                    ["AppSettings:DefaultServer"] = TbServer.Text.Trim(),
+                    ["AppSettings:DefaultDatabase"] = TbDatabase.Text.Trim(),
+                    ["AppSettings:DefaultLogin"] = TbLogin.Text.Trim(),
+                    ["AppSettings:Verified"] = _verified ? "true" : "false",
+                };
+                if (CbSavePwd.IsChecked == true && !string.IsNullOrEmpty(PbPassword.Password))
+                    dict["AppSettings:EncryptedPassword"] = DpapiProtect(PbPassword.Password);
+                else
+                    dict["AppSettings:EncryptedPassword"] = "";
+
+                var json = System.Text.Json.JsonSerializer.Serialize(dict,
+                    new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(_configPath, json);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Не удалось сохранить настройки: {ex.Message}", "Предупреждение",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        string DpapiProtect(string plainText)
+        {
+            var data = Encoding.Unicode.GetBytes(plainText);
+            var protectedData = ProtectedData.Protect(data, null, DataProtectionScope.CurrentUser);
+            return Convert.ToBase64String(protectedData);
+        }
+
+        string DpapiUnprotect(string encryptedText)
+        {
+            var data = Convert.FromBase64String(encryptedText);
+            var unprotectedData = ProtectedData.Unprotect(data, null, DataProtectionScope.CurrentUser);
+            return Encoding.Unicode.GetString(unprotectedData);
+        }
+
+        // ===================== ТУЛТИПЫ (полная информация об объекте) =====================
+        void SetupToolTips()
+        {
+            // Вкладки
+            var tabTips = new Dictionary<string, string>
+            {
+                ["Все объекты"] = "Полный каталог объектов инвентаризации с Источником/Составом/DESCRIBE",
+                ["Используются в АИС"] = "Достижимы от первоисточников (BFS + предки PB) — используются в АИС",
+                ["Возможно рудименты"] = "НЕ достижимы от первоисточников — кандидаты в рудименты (проверить вручную)",
+                ["Версионные копии"] = "Копии/версии таблиц по паттернам имени (_old, _copy, _vN, даты)",
+                ["Итоговый отчёт"] = "Сводный отчёт по каталогу: используемые в АИС/возможные рудименты, Согласовано",
+                ["Параметры"] = "Подключение к galaxy.golden (AS_1892_DescribeAIS_*) — заполняется при первом запуске",
+            };
+            foreach (TabItem tab in MainTabControl.Items)
+            {
+                var h = (tab.Header as string) ?? (tab.Header?.ToString() ?? "");
+                if (tabTips.TryGetValue(h, out var tip)) tab.ToolTip = tip;
+                else if (string.IsNullOrEmpty(tab.ToolTip?.ToString())) tab.ToolTip = h;
+            }
+
+            // Кнопки
+            BtnRefresh.ToolTip = "Доступно только ведущему (в полной версии N4.Rudiment)";
+            BtnClassify.ToolTip = "Доступно только ведущему (в полной версии N4.Rudiment)";
+            BtnDescribe.ToolTip = "Доступно только ведущему (в полной версии N4.Rudiment)";
+            BtnGenScript.ToolTip = "Доступно только ведущему (в полной версии N4.Rudiment)";
+            BtnExportSel.ToolTip = "Выгрузить выделенные объекты с полной информацией (MD/CSV/JSON)";
+            BtnExportAll.ToolTip = "Выгрузить все объекты с полной информацией (MD/CSV/JSON)";
+            BtnJournal.ToolTip = "Журнал изменений: кто, когда и что менял (Согласовано/СТАТУС)";
+
+            // Поля подключения
+            TbServer.ToolTip = "Имя сервера ASE, например galaxy; для известных алиасов адрес подставится автоматически";
+            TbDatabase.ToolTip = "Имя базы данных (golden)";
+            TbLogin.ToolTip = "Логин пользователя БД";
+            PbPassword.ToolTip = "Пароль (маскируется)";
+            CbShowPwd.ToolTip = "Показать/скрыть пароль";
+            CbSavePwd.ToolTip = "Сохранять пароль зашифрованным (DPAPI) в %LOCALAPPDATA%\\N4.Rudiment.Team\\settings.json";
+            BtnTestConn.ToolTip = "Подключиться и загрузить каталог объектов из galaxy.golden";
+
+            // Расширенные тултипы заголовков колонок основных гридов (в дополнение к стилю XAML)
+            SetColumnHeadTips(AllGrid);
+            SetColumnHeadTips(ConfirmedGrid);
+            SetColumnHeadTips(UnconfirmedGrid);
+            SetColumnHeadTips(VerGrid);
+        }
+
+        void SetColumnHeadTips(DataGrid dg)
+        {
+            if (dg == null) return;
+            var tips = new Dictionary<string, string>
+            {
+                ["Согласовано"] = "Ручное согласование участником: Да/Нет (сохраняется в AS_1892_DescribeAIS_ObjManual с записью в журнал)",
+                ["Вид"] = "Вид объекта: PB (PowerBuilder) или SQL",
+                ["Объект"] = "Имя объекта",
+                ["Тип"] = "Тип объекта (Table, View, Procedure, DataWindow и т.д.)",
+                ["Библиотека"] = "Библиотека PBL (для SQL — имя БД: golden или mis)",
+                ["БД"] = "База данных объекта SQL: golden или mis (для PB — пусто)",
+                ["Статус"] = "Статус использования (расчётный): Используется в АИС / Островной / Не используется",
+                ["СТАТУС"] = "Ручной СТАТУС участника (new/processed/skipped/deferred): ПКМ → «СТАТУС (ручной)», сохраняется в ObjManual",
+                ["Источник"] = "Кто использовал объект (входящие связи Lnk + цепочка обработки Queue)",
+                ["Источник (кто использовал)"] = "Кто использовал объект (входящие связи Lnk + цепочка обработки Queue)",
+                ["Состав"] = "Что использовал объект (исходящие связи Lnk)",
+                ["Состав (что использовал)"] = "Что использовал объект (исходящие связи Lnk)",
+                ["DESCRIBE"] = "Title + комментарии SENDER (без ссылок SYBASE/SUPRT)",
+                ["Причина включения в АИС"] = "Откуда объект достижим: первоисточник / родитель по цепочке / предок PB",
+                ["Имя копии"] = "Имя версионной/копийной таблицы",
+                ["Оригинал"] = "Таблица-оригинал по паттерну имени",
+                ["Паттерн"] = "Обнаруженный паттерн версионной копии (_old, _copy, _vN, дата...)",
+                ["Действие"] = "Рекомендация: DELETE (дубликат) / REVIEW (проверить)",
+                ["Обоснование"] = "Почему объект отнесён к версионным копиям",
+            };
+            foreach (var col in dg.Columns)
+            {
+                var h = col.Header as string;
+                if (string.IsNullOrEmpty(h)) continue;
+                if (tips.TryGetValue(h, out var tip))
+                    col.Header = new TextBlock { Text = h, ToolTip = tip, VerticalAlignment = VerticalAlignment.Center };
+            }
+        }
+
+        static string Cap(string s, int max = 400)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            s = s.Replace("\r", " ").Replace("\n", " ");
+            return s.Length <= max ? s : s.Substring(0, max) + "…";
+        }
+
+        // Тултипы на строках грида ОТКЛЮЧЕНЫ (замечание: не вызывать вспомогательное окно
+        // при движении мышки). Остаются только тултипы заголовков колонок (SetColumnHeadTips).
+
+        // ===================== ПОДКЛЮЧЕНИЕ / ПРОВЕРКА =====================
+        async void BtnTestConn_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                // Читаем параметры в UI-потоке ДО фоновой работы:
+                // из Task.Run UI-элементы недоступны (cross-thread InvalidOperationException).
+                var server = TbServer.Text.Trim();
+                var database = string.IsNullOrWhiteSpace(TbDatabase.Text.Trim()) ? "golden" : TbDatabase.Text.Trim();
+                var login = TbLogin.Text.Trim();
+                var pwd = PbPassword.Password;
+                ShowProgress("Подключение и проверка таблиц...", true);
+                await Task.Run(() => Connect(server, database, login, pwd));
+                _verified = true;
+                SaveSettings();
+                ShowProgress("Подключение установлено, загрузка данных...", true);
+                LoadData();
+                // Очевидные сообщения не выводим. Переход на вкладку — только при первом подключении,
+                // чтобы повторное «обновить данные» не выдёргивало пользователя с текущей вкладки.
+                if (_isFirstConnect)
+                {
+                    GoToUnconfirmedSqlTableType();
+                    _isFirstConnect = false;
+                }
+            }
+            catch (Exception ex)
+            {
+                _verified = false;
+                StatusDetails.Text = $"Ошибка подключения: {ex.Message}";
+                MessageBox.Show($"Ошибка подключения:\n{ex.Message}", "Ошибка",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        void ShowParamsTab()
+        {
+            foreach (TabItem tab in MainTabControl.Items)
+            {
+                if ((tab.Header as string) == "Параметры") { MainTabControl.SelectedItem = tab; return; }
+            }
+            MainTabControl.SelectedIndex = 5;
+        }
+
+        void GoToUnconfirmedSqlTableType()
+        {
+            try
+            {
+                MainTabControl.SelectedIndex = 2; // Возможно рудименты
+                UnconfirmedInner.SelectedIndex = 2; // SQL
+                UnconfirmedSqlInner.SelectedIndex = 1; // По типам
+                foreach (TabItem ti in UnconfirmedSqlTypeTabs.Items)
+                {
+                    var h = (ti.Header as TextBlock)?.Text ?? ti.Header?.ToString() ?? "";
+                    if (string.Equals(h.Trim(), "Table", StringComparison.OrdinalIgnoreCase))
+                    {
+                        UnconfirmedSqlTypeTabs.SelectedItem = ti;
+                        break;
+                    }
+                }
+            }
+            catch { }
+        }
+
+        // ===================== ЗАГРУЗКА ДАННЫХ =====================
+        async Task LoadData()
+        {
+            ShowProgress("Загрузка данных...", true);
+            _rowsByName.Clear();
+            try
+            {
+                var (allRows, verRows) = await Task.Run(() =>
+                {
+                    LoadDictionary();
+                    ApplyPendingToState(); // несохранённые ручные правки не теряются при обновлении данных
+                    BuildConfirmedSet();
+                    var ver = BuildVersionedRows();
+                    var all = BuildAllRows();
+                    return (all, ver);
+                });
+
+                // UI-поток (после await WPF-контекст возвращается на UI)
+                AllObjects.Clear(); ConfirmedAll.Clear(); UnconfirmedAll.Clear(); VersionedTables.Clear();
+                _suppressSave = true;
+                try
+                {
+                    foreach (var r in allRows)
+                    {
+                        RegisterRow(r);
+                        AllObjects.Add(r);
+                        if (_confirmedSet.Contains(r.Name)) ConfirmedAll.Add(r); else UnconfirmedAll.Add(r);
+                    }
+                    foreach (var v in verRows) VersionedTables.Add(v);
+                }
+                finally { _suppressSave = false; }
+
+                AllGrid.ItemsSource = AllObjects;
+                ConfirmedGrid.ItemsSource = ConfirmedAll;
+                UnconfirmedGrid.ItemsSource = UnconfirmedAll;
+                VerGrid.ItemsSource = VersionedTables;
+
+                SetupViews();
+                // Тултипы строк отключены (замечание 1): только заголовки колонок (SetColumnHeadTips в SetupViews)
+                if (!_statusMenusBuilt)
+                {
+                    AppendStatusMenus(AllGrid);
+                    AppendStatusMenus(ConfirmedGrid);
+                    AppendStatusMenus(UnconfirmedGrid);
+                    AppendStatusMenus(VerGrid);
+                    _statusMenusBuilt = true;
+                }
+
+                PopulateConfirmedTabs(); // создаёт вложенные вкладки PB/SQL (с тултипами и статус-меню)
+                UpdateStats();
+                UpdateLinkStats();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Ошибка загрузки данных:\n{ex.Message}\n\n{ex.StackTrace}", "N4.Rudiment.Team",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            ShowProgress("Загрузка завершена", false);
+            // Напоминание о несохранённых ручных правках (не теряются при обновлении)
+            if (_pending.Count > 0 && !string.IsNullOrEmpty(StatusDetails.Text) && "Загрузка завершена".Equals(StatusDetails.Text))
+                StatusDetails.Text += $" | Несохранённых изменений: {_pending.Count} — кнопка «💾 Сохранить изменения»";
+        }
+
+        // Объекты каталога + кэши ИСТОЧНИК/СОСТАВ/DESCRIBE + точки входа + очередь
+        void LoadDictionary()
+        {
+            _allObj.Clear(); _objIdByName.Clear(); _entryPoints.Clear();
+            _sendersCache.Clear(); _usedCache.Clear(); _describeCache.Clear();
+            _uses.Clear(); _inherit.Clear(); _parentMap.Clear();
+            _approvedSet.Clear(); _manualStatus.Clear();
+            _statusList.Clear(); _statusTitles.Clear();
+
+            // -- Объекты --
+            using (var cmd = _conn.CreateCommand())
+            {
+                cmd.CommandText = @"SELECT obj_id, obj_name, obj_kind, obj_type, obj_lib, obj_src,
+                                           obj_title, obj_describe, obj_status, obj_priority, obj_db
+                                    FROM AS_1892_DescribeAIS_Obj";
+                using var rd = cmd.ExecuteReader();
+                while (rd.Read())
+                {
+                    var rec = new ObjRec
+                    {
+                        Id = Convert.ToInt32(rd.GetValue(0)),
+                        Name = GetS(rd, 1),
+                        Kind = GetS(rd, 2).ToUpperInvariant() == "SQL" ? "SQL" : "PB",
+                        ObjType = GetS(rd, 3),
+                        // Замечание 2: для SQL в «Библиотеке» — только имя БД (golden/mis),
+                        // тип объекта — только в колонке «Тип». Формат в БД: "db|Type".
+                        Lib = GetS(rd, 2).ToUpperInvariant() == "SQL"
+                            ? GetS(rd, 4).Split('|')[0]
+                            : GetS(rd, 4),
+                        Src = GetS(rd, 5),
+                        Title = GetS(rd, 6),
+                        Describe = GetS(rd, 7),
+                        Status = GetS(rd, 8),
+                        Priority = Convert.ToInt32(rd.GetValue(9)),
+                        Db = GetS(rd, 10),
+                    };
+                    if (string.IsNullOrEmpty(rec.Name)) continue;
+                    _allObj.Add(rec);
+                    if (!_objIdByName.ContainsKey(rec.Name)) _objIdByName[rec.Name] = rec.Id;
+                    if (rec.Priority == 0) _entryPoints.Add(rec.Name);
+                    var sb = new StringBuilder();
+                    if (!string.IsNullOrWhiteSpace(rec.Title)) sb.Append("Title: ").Append(rec.Title).Append(" | ");
+                    if (!string.IsNullOrWhiteSpace(rec.Describe)) sb.Append(rec.Describe);
+                    _describeCache[rec.Name] = CleanDescribe(sb.ToString());
+                }
+            }
+
+            // -- Связи Lnk: from -> to (использовал), to -> from (источник), pb_inherit -> предок --
+            using (var cmd = _conn.CreateCommand())
+            {
+                cmd.CommandText = @"SELECT lnk_from_obj, lnk_to_obj, lnk_dep FROM AS_1892_DescribeAIS_Lnk";
+                using var rd = cmd.ExecuteReader();
+                while (rd.Read())
+                {
+                    var from = GetS(rd, 0); var to = GetS(rd, 1); var dep = GetS(rd, 2);
+                    if (string.IsNullOrEmpty(from) || string.IsNullOrEmpty(to)) continue;
+                    if (dep == "pb_inherit")
+                    {
+                        if (!_inherit.ContainsKey(from)) _inherit[from] = to;
+                    }
+                    else
+                    {
+                        if (!_uses.TryGetValue(from, out var set)) _uses[from] = set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        set.Add(to);
+                        if (!_usedBy.TryGetValue(to, out var rev)) _usedBy[to] = rev = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        rev.Add(from);
+                    }
+                }
+            }
+
+            // -- Queue: реальный родитель по цепочке обработки (SENDER по алгоритму) --
+            using (var cmd = _conn.CreateCommand())
+            {
+                cmd.CommandText = @"SELECT o.obj_name, q.q_parent
+                                    FROM AS_1892_DescribeAIS_Queue q
+                                    JOIN AS_1892_DescribeAIS_Obj o ON o.obj_id = q.q_obj_id
+                                    WHERE o.obj_name IS NOT NULL";
+                using var rd = cmd.ExecuteReader();
+                while (rd.Read())
+                {
+                    var name = GetS(rd, 0);
+                    var parentKey = GetS(rd, 1);
+                    if (string.IsNullOrEmpty(parentKey)) continue;
+                    if (parentKey.StartsWith("auto:", StringComparison.OrdinalIgnoreCase) ||
+                        parentKey.StartsWith("ENTRY", StringComparison.OrdinalIgnoreCase)) continue;
+                    var parentName = parentKey.Split(':')[0];
+                    if (string.IsNullOrWhiteSpace(parentName) || parentName.Length < 2) continue;
+                    if (name == parentName) continue;
+                    if (!_parentMap.ContainsKey(name)) _parentMap[name] = parentName;
+                }
+            }
+
+            // -- Источник = входящие Lnk + родитель по queue; Состав = исходящие Lnk --
+            foreach (var rec in _allObj)
+            {
+                var srcParts = new List<string>();
+                var linksNames = _usedBy.TryGetValue(rec.Name, out var rev) ? rev : null;
+                if (linksNames != null) srcParts.AddRange(linksNames);
+                if (_parentMap.TryGetValue(rec.Name, out var qp) && (linksNames == null || !linksNames.Contains(qp)))
+                    srcParts.Add(qp + " (по цепочке обработки)");
+
+                var srcJoined = srcParts.Where(s => !string.IsNullOrWhiteSpace(s))
+                                        .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                if (srcJoined.Count > 0)
+                    _sendersCache[rec.Name] = TrimList(string.Join(", ", srcJoined));
+                else if (_entryPoints.Contains(rec.Name))
+                    _sendersCache[rec.Name] = "Первоисточник (точка входа AIS)";
+                else
+                    _sendersCache[rec.Name] = "— (первоисточник не найден)";
+
+                if (_uses.TryGetValue(rec.Name, out var usdSet) && usdSet.Count > 0)
+                    _usedCache[rec.Name] = TrimList(string.Join(", ", usdSet));
+                else
+                    _usedCache[rec.Name] = "";
+            }
+
+            // -- ObjManual: Согласовано и СТАТУС --
+            using (var cmd = _conn.CreateCommand())
+            {
+                cmd.CommandText = @"SELECT om_obj_id, om_approved, om_status FROM AS_1892_DescribeAIS_ObjManual";
+                using var rd = cmd.ExecuteReader();
+                while (rd.Read())
+                {
+                    var objId = Convert.ToInt32(rd.GetValue(0));
+                    var name = _objIdByName.FirstOrDefault(kv => kv.Value == objId).Key;
+                    if (name == null) continue;
+                    if (!rd.IsDBNull(1) && Convert.ToInt32(rd.GetValue(1)) == 1) _approvedSet.Add(name);
+                    if (!rd.IsDBNull(2)) _manualStatus[name] = GetS(rd, 2);
+                }
+            }
+
+            // -- StatusList --
+            using (var cmd = _conn.CreateCommand())
+            {
+                cmd.CommandText = @"SELECT sl_code, sl_title FROM AS_1892_DescribeAIS_StatusList WHERE sl_enabled = 1 ORDER BY sl_order";
+                using var rd = cmd.ExecuteReader();
+                while (rd.Read())
+                {
+                    var code = GetS(rd, 0);
+                    _statusList.Add(code);
+                    _statusTitles[code] = GetS(rd, 1);
+                }
+            }
+        }
+
+        static string GetS(OdbcDataReader rd, int i)
+        {
+            try { return rd.IsDBNull(i) ? "" : Convert.ToString(rd.GetValue(i)) ?? ""; }
+            catch { return ""; }
+        }
+
+        // Восстановление несохранённых ручных правок после (пере)загрузки данных:
+        // LoadDictionary очищает _approvedSet/_manualStatus, поэтому накопленные правки
+        // (_pending) накладываем поверх прочитанного из ObjManual состояния.
+        void ApplyPendingToState()
+        {
+            foreach (var pc in _pending.Values)
+            {
+                if (pc.NewApproved.HasValue)
+                { if (pc.NewApproved.Value) _approvedSet.Add(pc.Name); else _approvedSet.Remove(pc.Name); }
+                if (!string.IsNullOrEmpty(pc.NewStatus))
+                    _manualStatus[pc.Name] = pc.NewStatus;
+            }
+        }
+
+        // Используются в АИС = достижимы BFS от первоисточников с замыканием по предкам (PB ООП)
+        void BuildConfirmedSet()
+        {
+            _confirmedSet.Clear(); _islandSet.Clear(); _confirmReason.Clear();
+            var allNames = new HashSet<string>(_allObj.Select(o => o.Name), StringComparer.OrdinalIgnoreCase);
+            var processed = new HashSet<string>(_allObj.Where(o => o.Status == "processed").Select(o => o.Name), StringComparer.OrdinalIgnoreCase);
+
+            if (processed.Count > 10 && processed.Count < 7000)
+            {
+                // Строгий режим: доверяем статусу processed + берём реального родителя из queue
+                foreach (var n in processed)
+                {
+                    _confirmedSet.Add(n);
+                    _confirmReason[n] = _parentMap.TryGetValue(n, out var par) && !string.IsNullOrEmpty(par)
+                        ? par
+                        : "processed (строгий BFS от первоисточников)";
+                }
+                foreach (var n in _entryPoints)
+                {
+                    if (_confirmedSet.Add(n)) _confirmReason[n] = "Первоисточник";
+                    else if (!_confirmReason.ContainsKey(n)) _confirmReason[n] = "Первоисточник";
+                }
+            }
+            else
+            {
+                // Фолбэк: BFS от первоисточников по связям + предки PB
+                HashSet<string> AncestorsOf(string name)
+                {
+                    var res = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    var cur = name; int g = 0;
+                    while (_inherit.TryGetValue(cur, out var par) && !string.IsNullOrEmpty(par) && g++ < 20)
+                    {
+                        if (!res.Add(par)) break;
+                        cur = par;
+                    }
+                    return res;
+                }
+                var q = new Queue<string>(_entryPoints.Where(n => allNames.Contains(n)));
+                foreach (var e in q) { _confirmedSet.Add(e); _confirmReason[e] = "Первоисточник"; }
+                foreach (var e in _entryPoints.ToList()) foreach (var a in AncestorsOf(e)) if (_confirmedSet.Add(a)) _confirmReason[a] = $"Предок {e}";
+                while (q.Count > 0)
+                {
+                    var cur = q.Dequeue();
+                    if (!_uses.TryGetValue(cur, out var tos)) continue;
+                    foreach (var nxt in tos)
+                    {
+                        if (!allNames.Contains(nxt)) continue;
+                        if (_confirmedSet.Add(nxt))
+                        {
+                            _confirmReason[nxt] = cur;
+                            foreach (var a in AncestorsOf(nxt)) if (_confirmedSet.Add(a)) _confirmReason[a] = $"Предок {nxt}";
+                            q.Enqueue(nxt);
+                        }
+                    }
+                }
+            }
+
+            // Островные: есть Источник (входящие), но не в используемых в АИС
+            foreach (var name in allNames)
+            {
+                var src = _sendersCache.TryGetValue(name, out var s) ? s : "";
+                bool hasSource = !string.IsNullOrEmpty(src) && !src.StartsWith("—");
+                if (hasSource && !_confirmedSet.Contains(name))
+                    _islandSet.Add(name);
+            }
+        }
+
+        List<RudimentRow> BuildAllRows()
+        {
+            var rows = new List<RudimentRow>(_allObj.Count);
+            foreach (var o in _allObj.OrderBy(x => x.Kind).ThenBy(x => x.ObjType).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                string status, reason;
+                if (_confirmedSet.Contains(o.Name))
+                {
+                    status = "Используется в АИС";
+                    _confirmReason.TryGetValue(o.Name, out reason);
+                    reason = string.IsNullOrEmpty(reason) ? "достижим от первоисточника" : $"достижим: {reason}";
+                }
+                else if (_islandSet.Contains(o.Name))
+                {
+                    status = "Островной";
+                    reason = "есть Источник, но НЕ достижим от первоисточников — проверить сканер (островной кластер)";
+                }
+                else
+                {
+                    status = "Не используется";
+                    reason = "нет Источника — кандидат в рудименты";
+                }
+
+                rows.Add(new RudimentRow
+                {
+                    ObjId = o.Id,
+                    Name = o.Name,
+                    Kind = o.Kind,
+                    ObjType = o.ObjType,
+                    Lib = o.Lib,
+                    Db = o.Db,
+                    Src = o.Src,
+                    Status = o.Status,
+                    Sources = _sendersCache.TryGetValue(o.Name, out var snd) ? snd : "— (первоисточник не найден)",
+                    Used = _usedCache.TryGetValue(o.Name, out var usd) ? usd : "",
+                    Describe = _describeCache.TryGetValue(o.Name, out var dsc) ? dsc : "",
+                    ConfirmStatus = status,
+                    ConfirmReason = reason,
+                    Approved = _approvedSet.Contains(o.Name),
+                    ManualStatus = _manualStatus.TryGetValue(o.Name, out var st) ? st : "",
+                });
+            }
+            return rows;
+        }
+
+        List<VersionedRow> BuildVersionedRows()
+        {
+            var items = new List<VersionedRow>();
+            var pattern = new Regex(@"(_v\d+$|_\d+$|_old$|_copy$|_bak$|_audit$|_original$|_\d{6,8}$|20\d{6}$|_\d{4}_\d{2}_\d{2}$)", RegexOptions.IgnoreCase);
+            foreach (var o in _allObj.Where(x => x.Kind == "SQL" && x.ObjType == "Table")
+                                     .Where(x => pattern.IsMatch(x.Name))
+                                     .OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                var (original, pat) = FindOriginal(o.Name);
+                items.Add(new VersionedRow
+                {
+                    ObjId = o.Id,
+                    Name = o.Name,
+                    Kind = o.Kind,
+                    ObjType = o.ObjType,
+                    Lib = o.Lib,
+                    Db = o.Db,
+                    Src = o.Src,
+                    OriginalName = original ?? "(не найден)",
+                    Pattern = pat,
+                    Reason = original != null
+                        ? $"Обнаружен паттерн версионной копии: {pat} (оригинал: {original})"
+                        : "Оригинал по паттернам не найден — необходима ручная проверка",
+                    Action = original != null ? "DELETE (дубликат)" : "REVIEW",
+                    Sources = _sendersCache.TryGetValue(o.Name, out var snd) ? snd : "",
+                    Used = _usedCache.TryGetValue(o.Name, out var usd) ? usd : "",
+                    Describe = original != null
+                        ? $"Версионная копия таблицы {original} (паттерн {pat})"
+                        : "Версионная копия без найденного оригинала — проверить назначение",
+                    Selected = original != null,
+                });
+            }
+            return items;
+        }
+
+        (string original, string pattern) FindOriginal(string name)
+        {
+            var patterns = new[]
+            {
+                @"_v\d+$", @"_\d+$", @"_old$", @"_copy$", @"_bak$", @"_audit$", @"_original$",
+                @"_\d{6,8}$", @"20\d{6}$", @"_\d{4}_\d{2}_\d{2}$"
+            };
+            foreach (var pat in patterns)
+            {
+                var baseName = Regex.Replace(name, pat, "", RegexOptions.IgnoreCase);
+                if (baseName != name && baseName.Length > 2)
+                    return (baseName, pat);
+            }
+            return (null, "unknown");
+        }
+
+        string TrimList(string list)
+        {
+            if (string.IsNullOrWhiteSpace(list)) return "";
+            if (list.Length <= 400) return list;
+            var items = list.Split(new[] { ", " }, StringSplitOptions.RemoveEmptyEntries);
+            var sb = new StringBuilder();
+            for (int i = 0; i < items.Length && sb.Length < 400; i++)
+            {
+                if (sb.Length > 0) sb.Append(", ");
+                sb.Append(items[i]);
+            }
+            sb.Append("…");
+            return sb.ToString();
+        }
+
+        string CleanDescribe(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return "";
+            var t = Regex.Replace(text, @"\b(?:SYBASE|SUPRT|SUPORT|TASK)[-_]?\d*\b", " ", RegexOptions.IgnoreCase);
+            t = Regex.Replace(t, @"\s{2,}", " ");
+            return t.Trim();
+        }
+
+        // ===================== ИСПОЛЬЗУЮТСЯ В АИС / ВОЗМОЖНО РУДИМЕНТЫ: вложенные вкладки PB/SQL =====================
+        void PopulateConfirmedTabs()
+        {
+            try
+            {
+                BuildLibTypeTabs(ConfirmedPbLibTabs, ConfirmedPbTypeTabs, ConfirmedAll.Where(r => r.Kind == "PB"));
+                BuildLibTypeTabs(ConfirmedSqlLibTabs, ConfirmedSqlTypeTabs, ConfirmedAll.Where(r => r.Kind == "SQL"));
+                BuildLibTypeTabs(UnconfirmedPbLibTabs, UnconfirmedPbTypeTabs, UnconfirmedAll.Where(r => r.Kind == "PB"));
+                BuildLibTypeTabs(UnconfirmedSqlLibTabs, UnconfirmedSqlTypeTabs, UnconfirmedAll.Where(r => r.Kind == "SQL"));
+                // Замечание 3: подпапки во вкладке «Все объекты» — как в «Возможно рудименты»
+                BuildLibTypeTabs(AllPbLibTabs, AllPbTypeTabs, AllObjects.Where(r => r.Kind == "PB"));
+                BuildLibTypeTabs(AllSqlLibTabs, AllSqlTypeTabs, AllObjects.Where(r => r.Kind == "SQL"));
+            }
+            catch { }
+        }
+
+        void BuildLibTypeTabs(TabControl libTabs, TabControl typeTabs, IEnumerable<RudimentRow> source)
+        {
+            libTabs.Items.Clear(); typeTabs.Items.Clear();
+            var list = source.ToList();
+            var byLib = list.GroupBy(r => string.IsNullOrEmpty(r.Lib) ? "(без библиотеки)" : r.Lib).OrderByDescending(g => g.Count());
+            foreach (var g in byLib)
+            {
+                var typeInfo = g.GroupBy(x => x.ObjType).OrderByDescending(x => x.Count()).Select(x => $"{x.Key}:{x.Count()}");
+                var info = $"Объектов: {g.Count()} | Типы: {string.Join(", ", typeInfo.Take(5))}";
+                var grid = CreateSimpleGrid(g.ToList());
+                var headerTb = new TextBlock { Text = g.Key };
+                var panel = new DockPanel();
+                var infoTb = new TextBlock { Text = info, Margin = new Thickness(4, 2, 4, 2), FontSize = 10, Foreground = Brushes.Black };
+                DockPanel.SetDock(infoTb, Dock.Top);
+                panel.Children.Add(infoTb);
+                panel.Children.Add(grid);
+                libTabs.Items.Add(new TabItem { Header = headerTb, ToolTip = info, Content = panel });
+            }
+            var byType = list.GroupBy(r => r.ObjType).OrderByDescending(g => g.Count());
+            foreach (var g in byType)
+            {
+                var libInfo = g.GroupBy(x => string.IsNullOrEmpty(x.Lib) ? "(без)" : x.Lib).OrderByDescending(x => x.Count()).Select(x => $"{x.Key}:{x.Count()}");
+                var info = $"Объектов: {g.Count()} | Библиотеки: {string.Join(", ", libInfo.Take(5))}";
+                var grid = CreateSimpleGrid(g.ToList());
+                var headerTb = new TextBlock { Text = g.Key };
+                var panel = new DockPanel();
+                var infoTb = new TextBlock { Text = info, Margin = new Thickness(4, 2, 4, 2), FontSize = 10, Foreground = Brushes.Black };
+                DockPanel.SetDock(infoTb, Dock.Top);
+                panel.Children.Add(infoTb);
+                panel.Children.Add(grid);
+                typeTabs.Items.Add(new TabItem { Header = headerTb, ToolTip = info, Content = panel });
+            }
+        }
+
+        DataGrid CreateSimpleGrid(List<RudimentRow> rows)
+        {
+            var dg = new DataGrid
+            {
+                AutoGenerateColumns = false, IsReadOnly = false,
+                HeadersVisibility = DataGridHeadersVisibility.All, RowHeaderWidth = 24,
+                SelectionUnit = DataGridSelectionUnit.CellOrRowHeader,
+                GridLinesVisibility = DataGridGridLinesVisibility.Horizontal
+            };
+            dg.MouseDoubleClick += Grid_DoubleClick;
+            dg.PreviewMouseRightButtonDown += Grid_RightButtonDown;
+            dg.Columns.Add(new DataGridCheckBoxColumn { Header = "Согласовано", Binding = new Binding("Approved") { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged }, Width = 95 });
+            dg.Columns.Add(new DataGridTextColumn { Header = "Объект", Binding = new Binding("Name"), Width = 170 });
+            dg.Columns.Add(new DataGridTextColumn { Header = "Библиотека", Binding = new Binding("Lib"), Width = 120 });
+            dg.Columns.Add(new DataGridTextColumn { Header = "БД", Binding = new Binding("Db"), Width = 60 });
+            dg.Columns.Add(new DataGridTextColumn { Header = "Тип", Binding = new Binding("ObjType"), Width = 90 });
+            dg.Columns.Add(new DataGridTextColumn { Header = "Статус", Binding = new Binding("ConfirmStatus"), Width = 110 });
+            dg.Columns.Add(new DataGridTextColumn { Header = "СТАТУС", Binding = new Binding("ManualStatus"), Width = 90 });
+            dg.Columns.Add(new DataGridTextColumn { Header = "Источник", Binding = new Binding("Sources"), Width = 220 });
+            dg.Columns.Add(new DataGridTextColumn { Header = "Состав", Binding = new Binding("Used"), Width = 220 });
+            dg.Columns.Add(new DataGridTextColumn { Header = "DESCRIBE", Binding = new Binding("Describe"), Width = 250 });
+            LockTextColumns(dg);
+            dg.ItemsSource = rows;
+            // Тултипы строк отключены (замечание 1)
+            SetColumnHeadTips(dg);
+
+            var cm = new ContextMenu();
+            cm.Items.Add(MakeMenuItem("📋 Копировать выделенные строки", (s2, e2) => DoCopyRows(dg)));
+            cm.Items.Add(MakeMenuItem("📋 Копировать выделенные поля", (s2, e2) => DoCopyCells(dg)));
+            cm.Items.Add(new Separator());
+            cm.Items.Add(MakeMenuItem("📋 Копировать имя", (s2, e2) => DoCopyName(dg)));
+            cm.Items.Add(new Separator());
+            cm.Items.Add(MakeMenuItem("✅ Согласовано: установить выделенным", (s2, e2) => DoApproveRows(dg, true)));
+            cm.Items.Add(MakeMenuItem("❎ Согласовано: снять выделенным", (s2, e2) => DoApproveRows(dg, false)));
+            cm.Items.Add(new Separator());
+            cm.Items.Add(MakeMenuItem("✏ Редактировать объект… (СТАТУС/DESCRIBE/Согласовано)", (s2, e2) => EditObjectForGrid(dg)));
+            dg.ContextMenu = cm;
+            AppendStatusMenus(dg);
+            return dg;
+        }
+
+        static MenuItem MakeMenuItem(string header, RoutedEventHandler click)
+        {
+            var mi = new MenuItem { Header = header };
+            mi.Click += click;
+            return mi;
+        }
+
+        // СТАТУС: контекстное подменю (ручной статус из StatusList) для грида
+        void AppendStatusMenus(DataGrid dg)
+        {
+            if (dg == null || _statusList.Count == 0) return;
+            // Замечание 8: подменю ручного СТАТУСа — пункты «код — название», результат виден в колонке «СТАТУС»
+            var root = new MenuItem { Header = "🏷 СТАТУС (ручной): установить выделенным" };
+            foreach (var code in _statusList)
+            {
+                var title = _statusTitles.TryGetValue(code, out var t) && !string.IsNullOrEmpty(t) ? t : code;
+                var mi = new MenuItem
+                {
+                    Header = $"{code} — {title}",
+                    ToolTip = $"Установить ручной СТАТУС «{title}» выделенным объектам (колонка «СТАТУС», запись в ObjManual + журнал)"
+                };
+                var c = code;
+                mi.Click += (s, e) => SetStatusForGrid(dg, c);
+                root.Items.Add(mi);
+            }
+            dg.ContextMenu.Items.Add(new Separator());
+            dg.ContextMenu.Items.Add(root);
+        }
+
+        void SetStatusForGrid(DataGrid dg, string statusCode)
+        {
+            var sel = new HashSet<object>(dg.SelectedCells.Select(c => c.Item));
+            foreach (var it in dg.SelectedItems) sel.Add(it);
+            if (sel.Count == 0 && dg.SelectedItem != null) sel.Add(dg.SelectedItem);
+            if (sel.Count == 0) { StatusDetails.Text = "Нет выделенных строк. Выделите строки (клик по заголовку строки слева, несколько — Shift/Ctrl), затем ПКМ."; return; }
+            var rows = dg.Items.Cast<object>().Where(sel.Contains).OfType<RudimentRow>().ToList();
+            if (rows.Count == 0) { StatusDetails.Text = "В выделении нет строк с объектами"; return; }
+            int changed = 0, same = 0;
+            foreach (var r in rows)
+            {
+                var cur = _manualStatus.TryGetValue(r.Name, out var st) ? st : "";
+                if (string.Equals(cur, statusCode, StringComparison.OrdinalIgnoreCase)) { same++; continue; }
+                SetManualStatus(r, statusCode);
+                changed++;
+            }
+            var title = _statusTitles.TryGetValue(statusCode, out var tt) && !string.IsNullOrEmpty(tt) ? statusCode + " (" + tt + ")" : statusCode;
+            StatusDetails.Text = $"СТАТУС '{title}' установлен: {changed} из {rows.Count} (уже был: {same}). См. колонку «СТАТУС».";
+        }
+
+        // ===================== РЕДАКТИРОВАНИЕ ОБЪЕКТА (замечание 4) =====================
+        // ПКМ → «Редактировать объект…» или кнопка «Редактировать» в окне цепочки:
+        // СТАТУС + Согласовано → очередь _pending (кнопка «Сохранить изменения»),
+        // DESCRIBE → сразу в AS_1892_DescribeAIS_Obj.
+        void EditObject_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not MenuItem mi || mi.Tag is not string tag) return;
+            EditObjectForGrid(GridFromTag(tag));
+        }
+
+        void EditObjectForGrid(DataGrid dg)
+        {
+            if (dg == null) return;
+            var sel = new HashSet<object>(dg.SelectedCells.Select(c => c.Item));
+            foreach (var it in dg.SelectedItems) sel.Add(it);
+            if (sel.Count == 0 && dg.SelectedItem != null) sel.Add(dg.SelectedItem);
+            var rows = dg.Items.Cast<object>().Where(sel.Contains).OfType<RudimentRow>().ToList();
+            if (rows.Count == 0) { StatusDetails.Text = "Нет выделенной строки. Выделите строку (клик по заголовку строки слева), затем ПКМ → «Редактировать объект…»."; return; }
+            if (rows.Count > 1) StatusDetails.Text = $"Выделено строк: {rows.Count} — редактируется первый ({rows[0].Name}).";
+            OpenEditFor(rows[0].Name);
+        }
+
+        void OpenEditFor(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return;
+            if (!_objIdByName.TryGetValue(name, out var objId)) { StatusDetails.Text = $"Нет obj_id для {name}"; return; }
+            bool approved = _approvedSet.Contains(name);
+            string status = _manualStatus.TryGetValue(name, out var st) ? st : "";
+            string describe = _describeCache.TryGetValue(name, out var d) ? d : "";
+            var statuses = _statusList.Select(c => (c, _statusTitles.TryGetValue(c, out var t) ? t : "")).ToList();
+            var win = new EditObjectWindow(name, approved, status, describe, statuses);
+            win.Owner = this;
+            if (win.ShowDialog() != true) return;
+            ApplyObjectEdit(objId, name, win.ResultApproved, win.ResultStatus, win.ResultDescribe);
+        }
+
+        void ApplyObjectEdit(int objId, string name, bool approved, string statusCode, string describe)
+        {
+            _rowsByName.TryGetValue(name, out var list);
+            // Согласовано — через строки (SyncApproved разнесёт по всем копиям + очередь _pending)
+            if (list != null && list.Count > 0)
+            {
+                if (list[0].Approved != approved) list[0].Approved = approved;
+            }
+            else
+            {
+                if (approved) _approvedSet.Add(name); else _approvedSet.Remove(name);
+                if (!_suppressSave) MarkApprovedDirty(name, approved);
+            }
+            // СТАТУС — в очередь _pending
+            var oldStatus = _manualStatus.TryGetValue(name, out var o) ? o : "";
+            if (!string.Equals(oldStatus, statusCode ?? "", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!_suppressSave) MarkStatusDirty(name, objId, statusCode ?? "", oldStatus);
+                _manualStatus[name] = statusCode ?? "";
+                if (list != null) foreach (var r in list) { r.ManualStatus = statusCode ?? ""; r.RaiseTooltipChanged(); }
+            }
+            // DESCRIBE — сразу в каталог Obj
+            var oldDesc = _describeCache.TryGetValue(name, out var od) ? od : "";
+            if (!string.Equals(oldDesc, describe ?? ""))
+            {
+                try
+                {
+                    UpdateObjDescribe(objId, describe ?? "");
+                    _describeCache[name] = describe ?? "";
+                    if (list != null) foreach (var r in list) { r.Describe = describe ?? ""; r.RaiseTooltipChanged(); }
+                }
+                catch (Exception ex) { StatusDetails.Text = $"Ошибка записи DESCRIBE: {ex.Message}"; return; }
+            }
+            _allView?.Refresh(); _confView?.Refresh(); _unconfView?.Refresh();
+            UpdateVisibleCounts();
+            UpdateSelectedCounts();
+            StatusDetails.Text = $"Объект {name} обновлён (Согласовано/СТАТУС — не сохранено, кнопка «💾 Сохранить изменения»; DESCRIBE записан в каталог сразу).";
+        }
+
+        void UpdateObjDescribe(int objId, string describe)
+        {
+            using var cmd = _conn.CreateCommand();
+            cmd.CommandText = "UPDATE AS_1892_DescribeAIS_Obj SET obj_describe = ? WHERE obj_id = ?";
+            cmd.Parameters.Add("?", OdbcType.Text).Value = (object)describe ?? DBNull.Value;
+            cmd.Parameters.Add("?", OdbcType.Int).Value = objId;
+            cmd.ExecuteNonQuery();
+        }
+
+        // ===================== Согласовано (ObjManual + ChangeLog) =====================
+        void RegisterRow(RudimentRow row)
+        {
+            if (row == null || string.IsNullOrEmpty(row.Name)) return;
+            if (!_rowsByName.TryGetValue(row.Name, out var list))
+                _rowsByName[row.Name] = list = new List<RudimentRow>();
+            if (list.Contains(row)) return;
+            list.Add(row);
+            row.PropertyChanged -= Row_ApprovedChanged;
+            row.PropertyChanged += Row_ApprovedChanged;
+            if (_approvedSet.Contains(row.Name) && !row.Approved)
+                row.Approved = true;
+        }
+
+        void Row_ApprovedChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName != nameof(RudimentRow.Approved)) return;
+            if (sender is RudimentRow row) SyncApproved(row);
+        }
+
+        void SyncApproved(RudimentRow source)
+        {
+            if (_approvedSyncing) return;
+            _approvedSyncing = true;
+            try
+            {
+                if (!_suppressSave) MarkApprovedDirty(source.Name, source.Approved);
+                if (source.Approved) _approvedSet.Add(source.Name); else _approvedSet.Remove(source.Name);
+                if (_rowsByName.TryGetValue(source.Name, out var list))
+                    foreach (var other in list)
+                        if (!ReferenceEquals(other, source))
+                            other.Approved = source.Approved;
+                if (!_suppressSave)
+                    StatusDetails.Text = source.Approved
+                        ? $"Согласовано: {source.Name} (не сохранено — кнопка «Сохранить изменения»)"
+                        : $"Согласовано снято: {source.Name} (не сохранено — кнопка «Сохранить изменения»)";
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    _allView?.Refresh(); _confView?.Refresh(); _unconfView?.Refresh();
+                    UpdateVisibleCounts();
+                }));
+            }
+            catch (Exception ex)
+            {
+                StatusDetails.Text = $"Ошибка сохранения Согласовано: {ex.Message}";
+            }
+            finally { _approvedSyncing = false; }
+        }
+
+        void DoApproveRows(DataGrid dg, bool value)
+        {
+            if (dg == null) return;
+            // Что считать выделенным (замечание 9): ячейки + строки + текущий элемент.
+            // Выделять: клик по заголовку строки (серая колонка слева), несколько — Shift/Ctrl.
+            var sel = new HashSet<object>(dg.SelectedCells.Select(c => c.Item));
+            foreach (var it in dg.SelectedItems) sel.Add(it);
+            if (sel.Count == 0 && dg.SelectedItem != null) sel.Add(dg.SelectedItem);
+            if (sel.Count == 0) { StatusDetails.Text = "Нет выделенных строк. Выделите строки (клик по заголовку строки слева, несколько — Shift/Ctrl), затем ПКМ."; return; }
+            var rows = dg.Items.Cast<object>().Where(sel.Contains).OfType<RudimentRow>().ToList();
+            if (rows.Count == 0) { StatusDetails.Text = "В выделении нет строк с колонкой Согласовано"; return; }
+
+            // Выявление противоречия: Согласовано (рудимент) для объектов, используемых в АИС
+            if (value)
+            {
+                var used = rows.Where(r => _confirmedSet.Contains(r.Name)).ToList();
+                if (used.Count > 0)
+                {
+                    var preview = string.Join(", ", used.Take(10).Select(r => r.Name));
+                    if (used.Count > 10) preview += ", …";
+                    var rr = MessageBox.Show(
+                        $"{used.Count} из выделенных объектов используются в АИС, но будут согласованы как рудименты:\n{preview}\n\n" +
+                        "Подтверждаете согласование? (Возможно, это ошибка алгоритма обработки связей или ошибка пользователя.)",
+                        "N4.Rudiment.Team", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                    if (rr != MessageBoxResult.Yes) { StatusDetails.Text = "Согласование отменено (объекты используются в АИС)"; return; }
+                }
+            }
+
+            int changed = 0, same = 0;
+            foreach (var r in rows)
+            {
+                if (r.Approved == value) { same++; continue; }
+                r.Approved = value;
+                changed++;
+            }
+            StatusDetails.Text = value
+                ? $"Согласовано установлено: {changed} из {rows.Count} выделенных (уже было: {same})"
+                : $"Согласовано снято: {changed} из {rows.Count} выделенных (уже было: {same})";
+        }
+
+        // Отложенная запись Согласовано: копим в _pending, в БД — по кнопке «Сохранить изменения»/при закрытии
+        void MarkApprovedDirty(string name, bool approved)
+        {
+            if (!_objIdByName.TryGetValue(name, out var objId)) return;
+            if (!_pending.TryGetValue(objId, out var pc))
+            {
+                pc = new PendingChange
+                {
+                    ObjId = objId,
+                    Name = name,
+                    OldApproved = _approvedSet.Contains(name),
+                    OldStatus = _manualStatus.TryGetValue(name, out var st) ? st : ""
+                };
+                _pending[objId] = pc;
+            }
+            pc.NewApproved = approved;
+        }
+
+        void SetManualStatus(RudimentRow row, string statusCode)
+        {
+            var objId = row.ObjId > 0 ? row.ObjId : (_objIdByName.TryGetValue(row.Name, out var id) ? id : -1);
+            if (objId <= 0) { StatusDetails.Text = $"Нет obj_id для {row.Name}"; return; }
+
+            var oldVal = _manualStatus.TryGetValue(row.Name, out var old) ? old : "";
+
+            if (!_suppressSave) MarkStatusDirty(row.Name, objId, statusCode, oldVal);
+            _manualStatus[row.Name] = statusCode;
+            row.ManualStatus = statusCode;
+            row.RaiseTooltipChanged();
+            StatusDetails.Text = $"СТАТУС '{statusCode}' изменён: {row.Name} (не сохранено — кнопка «Сохранить изменения»)";
+        }
+
+        void MarkStatusDirty(string name, int objId, string statusCode, string oldVal)
+        {
+            if (!_pending.TryGetValue(objId, out var pc))
+            {
+                pc = new PendingChange
+                {
+                    ObjId = objId,
+                    Name = name,
+                    OldApproved = _approvedSet.Contains(name),
+                    OldStatus = oldVal
+                };
+                _pending[objId] = pc;
+            }
+            pc.NewStatus = statusCode;
+        }
+
+        // Кнопка «Сохранить изменения»: записать накопленные ручные изменения в ObjManual + ChangeLog
+        void BtnSave_Click(object sender, RoutedEventArgs e)
+        {
+            SavePending();
+        }
+
+        void SavePending()
+        {
+            if (_pending.Count == 0)
+            {
+                StatusDetails.Text = "Нет несохранённых изменений";
+                return;
+            }
+            var list = _pending.Values.ToList();
+
+            // Предупреждение: объекты, которые используются в АИС, но помечаются как Согласовано (рудимент)
+            var usedApproved = list.Where(pc => pc.NewApproved == true && _confirmedSet.Contains(pc.Name)).Select(pc => pc.Name).ToList();
+            if (usedApproved.Count > 0)
+            {
+                var preview = string.Join(", ", usedApproved.Take(10));
+                if (usedApproved.Count > 10) preview += ", …";
+                var r = MessageBox.Show(
+                    $"Следующие объекты используются в АИС, но будут согласованы как рудименты ({usedApproved.Count}):\n{preview}\n\n" +
+                    "Возможно, это ошибка алгоритма обработки связей или ошибка пользователя.\n\nПродолжить сохранение?",
+                    "N4.Rudiment.Team", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (r != MessageBoxResult.Yes) { StatusDetails.Text = "Сохранение отменено (выявлены противоречия Согласовано/Используется в АИС)"; return; }
+            }
+
+            foreach (var pc in list)
+            {
+                if (!_objIdByName.TryGetValue(pc.Name, out var objId)) continue;
+                // Итоговые значения берём из накопленного изменения (устойчиво к перезагрузке данных),
+                // fallback на текущее состояние — если поле не менялось.
+                bool curApproved = pc.NewApproved.HasValue ? pc.NewApproved.Value : _approvedSet.Contains(pc.Name);
+                string curStatus = !string.IsNullOrEmpty(pc.NewStatus)
+                    ? pc.NewStatus
+                    : (_manualStatus.TryGetValue(pc.Name, out var st) ? st : "");
+                string note = pc.ApprovedChanged && pc.StatusChanged ? "Ручная обработка участником"
+                    : pc.ApprovedChanged ? "Согласовано установлено участником"
+                    : "СТАТУС установлен участником";
+
+                UpsertObjManual(objId, curApproved ? 1 : 0,
+                    string.IsNullOrEmpty(curStatus) ? null : curStatus, note);
+
+                if (pc.ApprovedChanged)
+                    InsertChangeLog(objId, pc.Name, "approved",
+                        pc.OldApproved.HasValue ? (pc.OldApproved.Value ? "1" : "0") : null,
+                        (pc.OldApproved.HasValue || !string.IsNullOrEmpty(pc.OldStatus)) ? 0 : 1,
+                        curApproved ? "1" : "0", 0,
+                        curApproved ? "set" : "clear",
+                        curApproved ? "Согласовано = Да" : "Согласовано = Нет");
+
+                if (pc.StatusChanged && !string.IsNullOrEmpty(pc.NewStatus))
+                    InsertChangeLog(objId, pc.Name, "status",
+                        string.IsNullOrEmpty(pc.OldStatus) ? null : pc.OldStatus,
+                        string.IsNullOrEmpty(pc.OldStatus) ? 1 : 0,
+                        pc.NewStatus, 0,
+                        "status", $"СТАТУС = {pc.NewStatus}");
+            }
+            _pending.Clear();
+            StatusDetails.Text = $"Сохранено изменений: {list.Count}";
+        }
+
+        // Перед закрытием окна: спросить о несохранённых ручных изменениях
+        bool ConfirmSavePendingOnExit()
+        {
+            if (_pending.Count == 0) return true;
+            var r = MessageBox.Show(
+                $"Есть несохранённые изменения ручной обработки: {_pending.Count}.\n\n" +
+                "Сохранить их в базу перед закрытием?",
+                "N4.Rudiment.Team", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            if (r == MessageBoxResult.Yes)
+            {
+                try { SavePending(); return true; }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Не удалось сохранить изменения:\n{ex.Message}",
+                        "N4.Rudiment.Team", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return false;
+                }
+            }
+            return r == MessageBoxResult.No; // Cancel -> не закрывать окно
+        }
+
+        void UpsertObjManual(int objId, int? approved, string status, string note)
+        {
+            using (var upd = _conn.CreateCommand())
+            {
+                upd.CommandText = @"UPDATE AS_1892_DescribeAIS_ObjManual
+                                    SET om_approved = ?, om_status = ?, om_by = ?, om_at = getdate(), om_note = ?
+                                    WHERE om_obj_id = ?";
+                upd.Parameters.Add("?", OdbcType.Int).Value = (object)approved ?? DBNull.Value;
+                upd.Parameters.Add("?", OdbcType.VarChar, 16).Value = (object)status ?? DBNull.Value;
+                upd.Parameters.Add("?", OdbcType.VarChar, 32).Value = _userName;
+                upd.Parameters.Add("?", OdbcType.VarChar, 255).Value = (object)note ?? DBNull.Value;
+                upd.Parameters.Add("?", OdbcType.Int).Value = objId;
+                if (upd.ExecuteNonQuery() > 0) return;
+            }
+            using var ins = _conn.CreateCommand();
+            ins.CommandText = @"INSERT INTO AS_1892_DescribeAIS_ObjManual (om_obj_id, om_approved, om_status, om_by, om_at, om_note)
+                                VALUES (?, ?, ?, ?, getdate(), ?)";
+            ins.Parameters.Add("?", OdbcType.Int).Value = objId;
+            ins.Parameters.Add("?", OdbcType.Int).Value = (object)approved ?? DBNull.Value;
+            ins.Parameters.Add("?", OdbcType.VarChar, 16).Value = (object)status ?? DBNull.Value;
+            ins.Parameters.Add("?", OdbcType.VarChar, 32).Value = _userName;
+            ins.Parameters.Add("?", OdbcType.VarChar, 255).Value = (object)note ?? DBNull.Value;
+            ins.ExecuteNonQuery();
+        }
+
+        void InsertChangeLog(int objId, string objName, string field,
+                             string oldVal, int oldIsNull, string newVal, int newIsNull,
+                             string action, string comment)
+        {
+            using var cmd = _conn.CreateCommand();
+            cmd.CommandText = @"INSERT INTO AS_1892_DescribeAIS_ChangeLog
+                (cl_at, cl_user, cl_host, cl_table, cl_obj_id, cl_obj_name, cl_field, cl_row_key,
+                 cl_old, cl_old_is_null, cl_new, cl_new_is_null, cl_action, cl_comment)
+                VALUES (getdate(), ?, ?, 'ObjManual', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            cmd.Parameters.Add("?", OdbcType.VarChar, 32).Value = _userName;
+            cmd.Parameters.Add("?", OdbcType.VarChar, 64).Value = _hostName;
+            cmd.Parameters.Add("?", OdbcType.Int).Value = objId;
+            cmd.Parameters.Add("?", OdbcType.VarChar, 64).Value = objName;
+            cmd.Parameters.Add("?", OdbcType.VarChar, 32).Value = field;
+            cmd.Parameters.Add("?", OdbcType.VarChar, 128).Value = objName;
+            cmd.Parameters.Add("?", OdbcType.VarChar, 255).Value = (object)oldVal ?? DBNull.Value;
+            cmd.Parameters.Add("?", OdbcType.Int).Value = oldIsNull;
+            cmd.Parameters.Add("?", OdbcType.VarChar, 255).Value = (object)newVal ?? DBNull.Value;
+            cmd.Parameters.Add("?", OdbcType.Int).Value = newIsNull;
+            cmd.Parameters.Add("?", OdbcType.VarChar, 12).Value = action;
+            cmd.Parameters.Add("?", OdbcType.VarChar, 255).Value = (object)comment ?? DBNull.Value;
+            cmd.ExecuteNonQuery();
+        }
+
+        // ===================== VIEWS / ФИЛЬТРЫ / ПОИСК =====================
+        void SetupViews()
+        {
+            _allView = CollectionViewSource.GetDefaultView(AllGrid.ItemsSource);
+            _confView = CollectionViewSource.GetDefaultView(ConfirmedGrid.ItemsSource);
+            _unconfView = CollectionViewSource.GetDefaultView(UnconfirmedGrid.ItemsSource);
+            _verView = CollectionViewSource.GetDefaultView(VerGrid.ItemsSource);
+            LockTextColumns(AllGrid);
+            LockTextColumns(ConfirmedGrid);
+            LockTextColumns(UnconfirmedGrid);
+            LockTextColumns(VerGrid);
+        }
+
+        static void LockTextColumns(DataGrid dg)
+        {
+            if (dg == null) return;
+            foreach (var c in dg.Columns)
+                if (c is DataGridTextColumn) c.IsReadOnly = true;
+        }
+
+        string GetSearchFieldTag(ComboBox cb) => (cb.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "All";
+
+        bool MatchesField(RudimentRow r, string q, string field)
+        {
+            if (field == "All") return r.Name.ToLower().Contains(q) || (r.ObjType?.ToLower().Contains(q) ?? false) || (r.Sources?.ToLower().Contains(q) ?? false) || (r.Used?.ToLower().Contains(q) ?? false) || (r.Describe?.ToLower().Contains(q) ?? false);
+            if (field == "Name") return r.Name.ToLower().Contains(q);
+            if (field == "Sources") return (r.Sources?.ToLower().Contains(q) ?? false);
+            if (field == "Used") return (r.Used?.ToLower().Contains(q) ?? false);
+            if (field == "Describe") return (r.Describe?.ToLower().Contains(q) ?? false);
+            if (field == "Lib") return (r.Lib?.ToLower().Contains(q) ?? false);
+            if (field == "ObjType") return (r.ObjType?.ToLower().Contains(q) ?? false);
+            if (field == "Approved")
+            {
+                var s = q.Trim();
+                bool want;
+                if (s == "0" || s == "no" || s == "false" || s == "нет" || s == "n" || s == "-" || s == "не") want = false;
+                else if (s == "1" || s == "yes" || s == "true" || s == "да" || s == "y" || s == "+" || s == "согласовано" || s == "утверждено") want = true;
+                else want = !(s.Contains("нет") || s.Contains("не"));
+                return r.Approved == want;
+            }
+            return false;
+        }
+
+        void ApplyAllFilter()
+        {
+            if (_allView == null || AllFilterBox == null || AllFilterField == null) return;
+            _allView.Filter = o =>
+            {
+                if (o is not RudimentRow r) return false;
+                var f = AllFilterBox.Text?.ToLower() ?? "";
+                var field = GetSearchFieldTag(AllFilterField);
+                if (!string.IsNullOrEmpty(f) && !MatchesField(r, f, field)) return false;
+                var k = (AllKindFilter.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "all";
+                if (k != "all" && r.Kind != k) return false;
+                if (AllOnlyWithLinks.IsChecked == true && string.IsNullOrEmpty(r.Sources) && string.IsNullOrEmpty(r.Used)) return false;
+                return true;
+            };
+            UpdateVisibleCounts();
+        }
+        void AllFilterClear_Click(object sender, RoutedEventArgs e) { AllFilterBox.Text = ""; AllFilterField.SelectedIndex = 0; }
+        void AllKindFilter_SelectionChanged(object sender, SelectionChangedEventArgs e) => ApplyAllFilter();
+        void AllFilter_Changed(object sender, RoutedEventArgs e) => ApplyAllFilter();
+        void AllFilterField_Changed(object sender, SelectionChangedEventArgs e) { if (AllFilterField == null) return; ApplyAllFilter(); }
+
+        void ApplyConfFilter()
+        {
+            if (_confView == null || ConfFilterBox == null || ConfFilterField == null) return;
+            _confView.Filter = o =>
+            {
+                if (o is not RudimentRow r) return false;
+                var f = ConfFilterBox.Text?.ToLower() ?? "";
+                var field = GetSearchFieldTag(ConfFilterField);
+                return string.IsNullOrEmpty(f) || MatchesField(r, f, field);
+            };
+            UpdateVisibleCounts();
+        }
+        void ConfFilterClear_Click(object sender, RoutedEventArgs e) { if (ConfFilterBox != null) ConfFilterBox.Text = ""; if (ConfFilterField != null) ConfFilterField.SelectedIndex = 0; }
+        void ConfFilter_Changed(object sender, RoutedEventArgs e) => ApplyConfFilter();
+        void ConfFilterField_Changed(object sender, SelectionChangedEventArgs e) { if (ConfFilterField == null) return; ApplyConfFilter(); }
+
+        void ApplyUnconfFilter()
+        {
+            if (_unconfView == null || UnconfFilterBox == null || UnconfFilterField == null) return;
+            _unconfView.Filter = o =>
+            {
+                if (o is not RudimentRow r) return false;
+                var f = UnconfFilterBox.Text?.ToLower() ?? "";
+                var field = GetSearchFieldTag(UnconfFilterField);
+                return string.IsNullOrEmpty(f) || MatchesField(r, f, field);
+            };
+            UpdateVisibleCounts();
+        }
+        void UnconfFilterClear_Click(object sender, RoutedEventArgs e) { if (UnconfFilterBox != null) UnconfFilterBox.Text = ""; if (UnconfFilterField != null) UnconfFilterField.SelectedIndex = 0; }
+        void UnconfFilter_Changed(object sender, RoutedEventArgs e) => ApplyUnconfFilter();
+        void UnconfFilterField_Changed(object sender, SelectionChangedEventArgs e) { if (UnconfFilterField == null) return; ApplyUnconfFilter(); }
+
+        void ApplyVerFilter()
+        {
+            if (_verView == null) return;
+            _verView.Filter = o =>
+            {
+                if (o is not VersionedRow r) return false;
+                var f = VerSearchBox.Text?.ToLower() ?? "";
+                return string.IsNullOrEmpty(f) || r.Name.ToLower().Contains(f) || (r.OriginalName?.ToLower().Contains(f) ?? false);
+            };
+            UpdateVisibleCounts();
+        }
+        void VerSearchBox_TextChanged(object sender, TextChangedEventArgs e) { ApplyVerFilter(); BuildVerSearch(VerSearchBox.Text); }
+
+        void BuildAllSearch(string query)
+        {
+            _allSearchMatches.Clear();
+            if (string.IsNullOrWhiteSpace(query)) return;
+            var q = query.ToLower();
+            var field = GetSearchFieldTag(AllSearchField);
+            foreach (var item in _allView) if (item is RudimentRow r && MatchesField(r, q, field)) _allSearchMatches.Add(r);
+            _allSearchIndex = -1;
+            UpdateSearchStatus(AllSearchStatus, _allSearchMatches.Cast<object>().ToList(), _allSearchIndex);
+        }
+        void AllSearchBox_TextChanged(object sender, TextChangedEventArgs e) { if (AllSearchBox == null || _allView == null) return; BuildAllSearch(AllSearchBox.Text); }
+        void AllSearchField_Changed(object sender, SelectionChangedEventArgs e) { if (AllSearchBox == null || AllSearchField == null || _allView == null) return; BuildAllSearch(AllSearchBox.Text); }
+
+        void BuildConfSearch(string q)
+        {
+            if (_confView == null || ConfSearchField == null) return;
+            _confSearchMatches.Clear();
+            if (string.IsNullOrWhiteSpace(q)) return;
+            var qq = q.ToLower(); var field = GetSearchFieldTag(ConfSearchField);
+            foreach (var it in _confView) if (it is RudimentRow r && MatchesField(r, qq, field)) _confSearchMatches.Add(r);
+            _confSearchIndex = -1;
+            UpdateSearchStatus(ConfSearchStatus, _confSearchMatches.Cast<object>().ToList(), _confSearchIndex);
+        }
+        void ConfSearchBox_TextChanged(object sender, TextChangedEventArgs e) { if (ConfSearchBox == null || _confView == null) return; BuildConfSearch(ConfSearchBox.Text); }
+        void ConfSearchField_Changed(object sender, SelectionChangedEventArgs e) { if (ConfSearchBox == null || ConfSearchField == null || _confView == null) return; BuildConfSearch(ConfSearchBox.Text); }
+
+        void BuildUnconfSearch(string q)
+        {
+            if (_unconfView == null || UnconfSearchField == null) return;
+            _unconfSearchMatches.Clear();
+            if (string.IsNullOrWhiteSpace(q)) return;
+            var qq = q.ToLower(); var field = GetSearchFieldTag(UnconfSearchField);
+            foreach (var it in _unconfView) if (it is RudimentRow r && MatchesField(r, qq, field)) _unconfSearchMatches.Add(r);
+            _unconfSearchIndex = -1;
+            UpdateSearchStatus(UnconfSearchStatus, _unconfSearchMatches.Cast<object>().ToList(), _unconfSearchIndex);
+        }
+        void UnconfSearchBox_TextChanged(object sender, TextChangedEventArgs e) { if (UnconfSearchBox == null || _unconfView == null) return; BuildUnconfSearch(UnconfSearchBox.Text); }
+        void UnconfSearchField_Changed(object sender, SelectionChangedEventArgs e) { if (UnconfSearchBox == null || UnconfSearchField == null || _unconfView == null) return; BuildUnconfSearch(UnconfSearchBox.Text); }
+
+        void BuildVerSearch(string query)
+        {
+            _verSearchMatches.Clear();
+            if (string.IsNullOrWhiteSpace(query)) return;
+            var q = query.ToLower();
+            foreach (var item in _verView) if (item is VersionedRow v && (v.Name.ToLower().Contains(q) || (v.OriginalName?.ToLower().Contains(q) ?? false))) _verSearchMatches.Add(v);
+            _verSearchIndex = -1;
+            UpdateSearchStatus(VerSearchStatus, _verSearchMatches.Cast<object>().ToList(), _verSearchIndex);
+        }
+
+        void UpdateSearchStatus(TextBlock statusBlock, List<object> matches, int index)
+        {
+            if (statusBlock == null) return;
+            statusBlock.Text = matches.Count == 0 ? "Совпадений: 0" : $"Совпадение {index + 1} из {matches.Count}";
+        }
+
+        void AllSearchNext_Click(object sender, RoutedEventArgs e) => NavigateNext(_allSearchMatches, _allView, AllGrid, ref _allSearchIndex, AllSearchStatus);
+        void AllSearchPrev_Click(object sender, RoutedEventArgs e) => NavigatePrev(_allSearchMatches, _allView, AllGrid, ref _allSearchIndex, AllSearchStatus);
+        void ConfSearchNext_Click(object sender, RoutedEventArgs e) => NavigateNext(_confSearchMatches, _confView, ConfirmedGrid, ref _confSearchIndex, ConfSearchStatus);
+        void ConfSearchPrev_Click(object sender, RoutedEventArgs e) => NavigatePrev(_confSearchMatches, _confView, ConfirmedGrid, ref _confSearchIndex, ConfSearchStatus);
+        void UnconfSearchNext_Click(object sender, RoutedEventArgs e) => NavigateNext(_unconfSearchMatches, _unconfView, UnconfirmedGrid, ref _unconfSearchIndex, UnconfSearchStatus);
+        void UnconfSearchPrev_Click(object sender, RoutedEventArgs e) => NavigatePrev(_unconfSearchMatches, _unconfView, UnconfirmedGrid, ref _unconfSearchIndex, UnconfSearchStatus);
+        void VerSearchNext_Click(object sender, RoutedEventArgs e) => NavigateNext(_verSearchMatches, _verView, VerGrid, ref _verSearchIndex, VerSearchStatus);
+        void VerSearchPrev_Click(object sender, RoutedEventArgs e) => NavigatePrev(_verSearchMatches, _verView, VerGrid, ref _verSearchIndex, VerSearchStatus);
+
+        void NavigateNext<T>(List<T> matches, ICollectionView view, DataGrid grid, ref int index, TextBlock status) where T : class
+        {
+            if (matches.Count == 0) return;
+            index = (index + 1) % matches.Count;
+            var item = matches[index];
+            view.MoveCurrentTo(item);
+            if (grid.SelectedItem != item) grid.SelectedItem = item;
+            grid.ScrollIntoView(item);
+            UpdateSearchStatus(status, matches.Cast<object>().ToList(), index);
+        }
+        void NavigatePrev<T>(List<T> matches, ICollectionView view, DataGrid grid, ref int index, TextBlock status) where T : class
+        {
+            if (matches.Count == 0) return;
+            index = (index - 1 + matches.Count) % matches.Count;
+            var item = matches[index];
+            view.MoveCurrentTo(item);
+            if (grid.SelectedItem != item) grid.SelectedItem = item;
+            grid.ScrollIntoView(item);
+            UpdateSearchStatus(status, matches.Cast<object>().ToList(), index);
+        }
+
+        void UpdateVisibleCounts()
+        {
+            Dispatcher.Invoke(() =>
+            {
+                if (AllVisibleCount != null) AllVisibleCount.Text = $"Отображено: {_allView?.Cast<object>().Count() ?? 0}";
+                if (ConfirmedVisibleCount != null) ConfirmedVisibleCount.Text = $"Отображено: {_confView?.Cast<object>().Count() ?? 0}";
+                if (UnconfirmedVisibleCount != null) UnconfirmedVisibleCount.Text = $"Отображено: {_unconfView?.Cast<object>().Count() ?? 0}";
+                if (VerVisibleCount != null) VerVisibleCount.Text = $"Отображено: {_verView?.Cast<object>().Count() ?? 0}";
+            });
+        }
+
+        // ===================== КОПИРОВАНИЕ / ЦЕПОЧКИ =====================
+        // ПКМ не сбрасывает выделение (замечание 9): клик по невыделенной строке —
+        // выделить только её; клик по уже выделенной — оставить мультивыделение как есть.
+        void Grid_RightButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is not DataGrid dg) return;
+            try
+            {
+                DependencyObject dep = e.OriginalSource as DependencyObject;
+                DataGridRow hitRow = null;
+                while (dep != null)
+                {
+                    if (dep is DataGridRow r) { hitRow = r; break; }
+                    dep = VisualTreeHelper.GetParent(dep);
+                }
+                if (hitRow == null) return;
+                var item = hitRow.Item;
+                if (item == null) return;
+                if (dg.SelectedItems.Contains(item)) return; // уже в выделении — не трогаем
+                dg.SelectedItems.Clear();
+                dg.SelectedItems.Add(item);
+                dg.SelectedItem = item;
+                dg.CurrentCell = new DataGridCellInfo(item, dg.Columns[0]);
+            }
+            catch { }
+        }
+
+        void Grid_DoubleClick(object sender, MouseButtonEventArgs e)
+        {            if (sender is not DataGrid dg) return;
+            object item = null;
+            var dep = e.OriginalSource as DependencyObject;
+            while (dep != null && item == null)
+            {
+                if (dep is DataGridRow row) item = row.Item;
+                dep = VisualTreeHelper.GetParent(dep);
+            }
+            if (item == null) item = dg.SelectedItem;
+            if (item == null) { StatusDetails.Text = "Двойной клик по строке — цепочка от первоисточника"; return; }
+            ShowChainFor(item);
+        }
+
+        void ShowChainFor(object item)
+        {
+            var name = GetStringProp(item, "Name");
+            if (string.IsNullOrEmpty(name)) return;
+            var status = GetStringProp(item, "ConfirmStatus");
+            if (string.IsNullOrEmpty(status)) status = _confirmedSet.Contains(name) ? "Используется в АИС" : "Возможно рудимент";
+            var reason = GetStringProp(item, "ConfirmReason") ?? "";
+            var sources = GetStringProp(item, "Sources") ?? "";
+            var used = GetStringProp(item, "Used") ?? "";
+            var chain = BuildChain(name);
+            var win = new ChainWindow(name, chain, status, reason, sources, used, _confirmedSet,
+                                      LoadIncoming(name), ShowChainByName, OpenEditFor);
+            win.Owner = this;
+            win.ShowDialog();
+        }
+
+        void ShowChainByName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return;
+            var status = _confirmedSet.Contains(name) ? "Используется в АИС" : "Возможно рудимент";
+            var reason = _confirmReason.TryGetValue(name, out var rr) ? rr : "";
+            var chain = BuildChain(name);
+            var win = new ChainWindow(name, chain, status, reason, "", "", _confirmedSet,
+                                      LoadIncoming(name), ShowChainByName, OpenEditFor);
+            win.Owner = this;
+            win.ShowDialog();
+        }
+
+        List<string> BuildChain(string target)
+        {
+            var chain = new List<string>();
+            if (_confirmedSet.Contains(target))
+            {
+                var cur = target;
+                int guard = 0;
+                while (!string.IsNullOrEmpty(cur) && guard++ < 100)
+                {
+                    chain.Insert(0, cur);
+                    if (_confirmReason.TryGetValue(cur, out var parent) && !string.IsNullOrEmpty(parent)
+                        && !parent.Contains("Первоисточник") && parent != "processed (строгий BFS от первоисточников)")
+                    {
+                        var p = parent;
+                        if (p.StartsWith("Предок ")) p = p.Substring(7).Split(' ')[0];
+                        if (p.Contains("(")) p = p.Split(' ')[0];
+                        if (p == cur) break;
+                        cur = p;
+                    }
+                    else break;
+                }
+            }
+            else
+            {
+                var cur2 = target;
+                int guard2 = 0;
+                var visited2 = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                while (!string.IsNullOrEmpty(cur2) && guard2++ < 100 && visited2.Add(cur2))
+                {
+                    chain.Insert(0, cur2);
+                    var src2 = _sendersCache.TryGetValue(cur2, out var s2) ? s2 : "";
+                    if (string.IsNullOrEmpty(src2) || src2.StartsWith("—")) break;
+                    var first = src2.Split(new[] { ", " }, StringSplitOptions.RemoveEmptyEntries)[0].Split(' ')[0].Trim();
+                    if (string.IsNullOrEmpty(first) || visited2.Contains(first)) break;
+                    cur2 = first;
+                }
+                if (chain.Count == 0) chain.Add(target);
+            }
+            return chain;
+        }
+
+        List<SourcesWindow.SourceItem> LoadIncoming(string name)
+        {
+            var list = new List<SourcesWindow.SourceItem>();
+            if (string.IsNullOrEmpty(name)) return list;
+            try
+            {
+                using var cmd = _conn.CreateCommand();
+                cmd.CommandText = "SELECT lnk_from_obj, lnk_from_kind, lnk_dep, lnk_ctx FROM AS_1892_DescribeAIS_Lnk WHERE lnk_to_obj = ?";
+                cmd.Parameters.Add("?", OdbcType.VarChar, 64).Value = name;
+                using var rd = cmd.ExecuteReader();
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                while (rd.Read())
+                {
+                    var from = GetS(rd, 0);
+                    var kind = GetS(rd, 1);
+                    var dep = GetS(rd, 2);
+                    var ctx = GetS(rd, 3);
+                    if (string.IsNullOrEmpty(from)) continue;
+                    if (!seen.Add(kind + "|" + from)) continue;
+                    var conn = dep;
+                    if (!string.IsNullOrEmpty(ctx))
+                    {
+                        var c = ctx.Length > 60 ? ctx.Substring(0, 60) + "…" : ctx;
+                        conn = string.IsNullOrEmpty(conn) ? c : conn + " — " + c;
+                    }
+                    list.Add(new SourcesWindow.SourceItem { Name = from, Kind = kind, Connection = conn });
+                }
+            }
+            catch { }
+            list.Sort((a, b) =>
+            {
+                var k = string.Compare(a.Kind ?? "", b.Kind ?? "", StringComparison.OrdinalIgnoreCase);
+                return k != 0 ? k : string.Compare(a.Name ?? "", b.Name ?? "", StringComparison.OrdinalIgnoreCase);
+            });
+            return list;
+        }
+
+        static string GetStringProp(object o, string prop)
+        {
+            try { return o?.GetType().GetProperty(prop)?.GetValue(o)?.ToString(); }
+            catch { return null; }
+        }
+
+        DataGrid GridFromTag(string tag)
+        {
+            switch (tag)
+            {
+                case "ConfirmedGrid": return ConfirmedGrid;
+                case "UnconfirmedGrid": return UnconfirmedGrid;
+                case "VerGrid": return VerGrid;
+                default: return AllGrid;
+            }
+        }
+
+        void CopyRows_Click(object sender, RoutedEventArgs e)
+            => DoCopyRows(GridFromTag((sender as MenuItem)?.Tag?.ToString()));
+        void CopyCells_Click(object sender, RoutedEventArgs e)
+            => DoCopyCells(GridFromTag((sender as MenuItem)?.Tag?.ToString()));
+        void CopyName_Click(object sender, RoutedEventArgs e)
+            => DoCopyName(GridFromTag((sender as MenuItem)?.Tag?.ToString()));
+        void ApproveSet_Click(object sender, RoutedEventArgs e)
+            => DoApproveRows(GridFromTag((sender as MenuItem)?.Tag?.ToString()), true);
+        void ApproveClear_Click(object sender, RoutedEventArgs e)
+            => DoApproveRows(GridFromTag((sender as MenuItem)?.Tag?.ToString()), false);
+
+        void DoCopyRows(DataGrid dg)
+        {
+            if (dg == null) return;
+            var sel = new HashSet<object>(dg.SelectedCells.Select(c => c.Item));
+            foreach (var it in dg.SelectedItems) sel.Add(it);
+            if (sel.Count == 0 && dg.SelectedItem != null) sel.Add(dg.SelectedItem);
+            if (sel.Count == 0) { StatusDetails.Text = "Нет выделенных строк. Выделите строки (клик по заголовку строки слева, несколько — Shift/Ctrl)."; return; }
+            var ordered = dg.Items.Cast<object>().Where(sel.Contains).ToList();
+            var sb = new StringBuilder();
+            foreach (var row in ordered)
+                sb.AppendLine(string.Join("\t", dg.Columns.OrderBy(c => c.DisplayIndex).Select(c => GetCellText(row, c))));
+            CopyToClipboard(sb.ToString(), $"Скопировано строк: {ordered.Count}");
+        }
+
+        void DoCopyCells(DataGrid dg)
+        {
+            if (dg == null) return;
+            var cells = dg.SelectedCells;
+            if (cells.Count == 0) { StatusDetails.Text = "Нет выделенных полей"; return; }
+            var byRow = new Dictionary<object, List<DataGridColumn>>();
+            foreach (var c in cells)
+            {
+                if (!byRow.TryGetValue(c.Item, out var list)) byRow[c.Item] = list = new List<DataGridColumn>();
+                if (!list.Contains(c.Column)) list.Add(c.Column);
+            }
+            var sb = new StringBuilder();
+            foreach (var row in dg.Items.Cast<object>().Where(byRow.ContainsKey))
+                sb.AppendLine(string.Join("\t", byRow[row].OrderBy(c => c.DisplayIndex).Select(c => GetCellText(row, c))));
+            CopyToClipboard(sb.ToString(), $"Скопировано полей: {cells.Count} ({byRow.Count} стр.)");
+        }
+
+        void DoCopyName(DataGrid dg)
+        {
+            var name = dg?.SelectedItem != null ? GetStringProp(dg.SelectedItem, "Name")
+                       : dg?.SelectedCells.Count > 0 ? GetStringProp(dg.SelectedCells[0].Item, "Name") : null;
+            if (!string.IsNullOrEmpty(name)) CopyToClipboard(name, $"Скопировано: {name}");
+            else StatusDetails.Text = "Нет выделенной строки";
+        }
+
+        static string GetCellText(object item, DataGridColumn col)
+        {
+            if (item == null || col == null) return "";
+            try
+            {
+                var path = (col.ClipboardContentBinding as Binding)?.Path?.Path;
+                if (!string.IsNullOrEmpty(path))
+                {
+                    var p = item.GetType().GetProperty(path);
+                    if (p != null)
+                    {
+                        var v = p.GetValue(item);
+                        if (v is bool b) return b ? "1" : "0";
+                        return v?.ToString() ?? "";
+                    }
+                }
+            }
+            catch { }
+            return "";
+        }
+
+        void CopyToClipboard(string text, string message)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                try { Clipboard.SetText(text ?? ""); StatusDetails.Text = message; return; }
+                catch { System.Threading.Thread.Sleep(60); }
+            }
+            StatusDetails.Text = "Ошибка копирования: буфер обмена занят";
+        }
+
+        // ===================== ПРОГРЕСС / СТАТИСТИКА =====================
+        void ShowProgress(string message, bool indeterminate)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                ProgressBar.Visibility = indeterminate ? Visibility.Visible : Visibility.Collapsed;
+                ProgressBar.IsIndeterminate = indeterminate;
+                if (!string.IsNullOrEmpty(message)) StatusDetails.Text = message;
+            });
+        }
+
+        // Замечание 3: количество всех объектов + в скобках количество выделенных
+        void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            try { UpdateSelectedCounts(); } catch { }
+        }
+
+        void UpdateSelectedCounts()
+        {
+            // Вызывается из UI-потока (UpdateStats уже внутри Dispatcher; SelectionChanged — тоже UI)
+            AllCount.Text = $"Всего: {AllObjects.Count} (выделено: {AllGrid?.SelectedItems.Count ?? 0})";
+            ConfirmedCount.Text = $"{ConfirmedAll.Count} (PB:{ConfirmedAll.Count(r => r.Kind == "PB")} SQL:{ConfirmedAll.Count(r => r.Kind == "SQL")}) (выделено: {ConfirmedGrid?.SelectedItems.Count ?? 0})";
+            UnconfirmedCount.Text = $"{UnconfirmedAll.Count} (PB:{UnconfirmedAll.Count(r => r.Kind == "PB")} SQL:{UnconfirmedAll.Count(r => r.Kind == "SQL")}) (выделено: {UnconfirmedGrid?.SelectedItems.Count ?? 0})";
+        }
+
+        void UpdateStats()
+        {
+            Dispatcher.Invoke(() =>
+            {
+                UpdateSelectedCounts();
+                IslandCount.Text = $"{_islandSet.Count}";
+                VerCount.Text = $"Версий: {VersionedTables.Count}";
+                int ap = AllObjects.Count(r => r.Approved);
+                StatsText.Text = $"Согласовано: {ap} из {AllObjects.Count} | Используются в АИС: {_confirmedSet.Count} | Островных: {_islandSet.Count}";
+                // Противоречие: Согласовано (рудимент) + используется в АИС
+                int conflicts = AllObjects.Count(r => r.Approved && _confirmedSet.Contains(r.Name));
+                if (conflicts > 0)
+                {
+                    ConflictText.Text = $"⚠ Согласовано + Используется в АИС: {conflicts}";
+                    ConflictText.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    ConflictText.Text = "";
+                    ConflictText.Visibility = Visibility.Collapsed;
+                }
+                UpdateVisibleCounts();
+            });
+        }
+
+        void UpdateLinkStats()
+        {
+            Dispatcher.Invoke(() =>
+            {
+                var withLinks = AllObjects.Count(r => !string.IsNullOrEmpty(r.Sources) && !r.Sources.StartsWith("—"));
+                LinkStatsText.Text = $"Всего объектов: {AllObjects.Count} | С Источником: {withLinks}";
+            });
+        }
+
+        // ===================== НЕДОСТУПНЫЕ ДЕЙСТВИЯ ВЕДУЩЕГО =====================
+        void Refresh_Click(object sender, RoutedEventArgs e)
+            => LeadOnly("Обновить данные");
+        void ClassifyAuto_Click(object sender, RoutedEventArgs e)
+            => LeadOnly("Авто-классификация");
+        void BuildDescribe_Click(object sender, RoutedEventArgs e)
+            => LeadOnly("Построить DESCRIBE");
+        void GenerateDeleteScript_Click(object sender, RoutedEventArgs e)
+            => LeadOnly("Скрипт удаления (SQL)");
+
+        void LeadOnly(string what)
+        {
+            MessageBox.Show(
+                $"«{what}» доступно только ведущему — в полной версии N4.Rudiment (ярлык «N4.Rudiment_Full»).\n\n" +
+                "В коллективной версии N4.Rudiment.Team эта функция отключена.",
+                "N4.Rudiment.Team", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        void OpenJournal_Click(object sender, RoutedEventArgs e)
+        {
+            if (_conn == null) { MessageBox.Show("Нет подключения к БД. Проверьте параметры на вкладке «Параметры».", "Журнал"); return; }
+            try
+            {
+                var win = new JournalWindow(_conn, _userName, _hostName);
+                win.Owner = this;
+                win.ShowDialog();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Ошибка открытия журнала:\n{ex.Message}", "N4.Rudiment.Team", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        // Противоречия: Согласовано (рудимент) + Используется в АИС
+        void OpenConflicts_Click(object sender, RoutedEventArgs e)
+        {
+            if (_conn == null) { MessageBox.Show("Нет подключения к БД. Проверьте параметры на вкладке «Параметры».", "Противоречия"); return; }
+            try
+            {
+                var items = AllObjects
+                    .Where(r => r.Approved && _confirmedSet.Contains(r.Name))
+                    .Select(r => new ConflictsWindow.ConflictItem
+                    {
+                        Name = r.Name,
+                        Kind = r.Kind,
+                        ObjType = r.ObjType,
+                        Lib = r.Lib,
+                        Reason = _confirmReason.TryGetValue(r.Name, out var why) ? why : "",
+                        UsedBy = r.Sources,
+                        ApprovedAt = LastApprovedBy(r.ObjId)
+                    })
+                    .OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                var win = new ConflictsWindow(items);
+                win.Owner = this;
+                win.ShowDialog();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Ошибка открытия противоречий:\n{ex.Message}", "N4.Rudiment.Team", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        // Кто/когда последним выставил Согласовано = Да (из журнала)
+        string LastApprovedBy(int objId)
+        {
+            try
+            {
+                using var cmd = _conn.CreateCommand();
+                cmd.CommandText = @"SELECT TOP 1 cl_user, cl_at FROM AS_1892_DescribeAIS_ChangeLog
+                                    WHERE cl_obj_id = ? AND cl_field = 'approved' AND cl_action = 'set'
+                                    ORDER BY cl_at DESC";
+                cmd.Parameters.Add("?", OdbcType.Int).Value = objId;
+                using var rd = cmd.ExecuteReader();
+                if (rd.Read())
+                    return $"{GetS(rd, 0)} @ {(!rd.IsDBNull(1) ? rd.GetDateTime(1).ToString("yyyy-MM-dd HH:mm") : "?")}";
+            }
+            catch { }
+            return "";
+        }
+
+        // ===================== ЭКСПОРТ =====================
+        async void ExportSelected_Click(object sender, RoutedEventArgs e)
+        {
+            var rows = CollectExportRows(selectedOnly: true);
+            var byMark = false;
+            if (rows.Count == 0)
+            {
+                rows = CollectExportRows(selectedOnly: false).Where(o => GetBoolProp(o, "Selected")).ToList();
+                byMark = rows.Count > 0;
+            }
+            if (rows.Count == 0)
+            {
+                StatusDetails.Text = "Экспорт выбранных: нет выделенных строк";
+                MessageBox.Show(
+                    "Нет выделенных строк.\n\nВыделите строки в любом окне и нажмите «Экспорт выбранных».\n" +
+                    "В файл попадут выделенные объекты и полная информация о них.",
+                    "Экспорт выбранных", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            var dlg = new SaveFileDialog { Filter = "Markdown|*.md|CSV|*.csv|JSON|*.json", FileName = "objects_selected.md" };
+            if (dlg.ShowDialog() == true)
+                await ExportAsync(dlg.FileName, rows, byMark ? "по отметкам" : "по выделению строк");
+        }
+
+        async void ExportAll_Click(object sender, RoutedEventArgs e)
+        {
+            var rows = CollectExportRows(selectedOnly: false);
+            if (rows.Count == 0) { StatusDetails.Text = "Экспорт всего: нет данных"; return; }
+            var dlg = new SaveFileDialog { Filter = "Markdown|*.md|CSV|*.csv|JSON|*.json", FileName = "objects_all.md" };
+            if (dlg.ShowDialog() == true)
+                await ExportAsync(dlg.FileName, rows, "все объекты");
+        }
+
+        List<object> CollectExportRows(bool selectedOnly)
+        {
+            var rows = new List<object>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (selectedOnly)
+            {
+                foreach (var dg in AllGrids())
+                {
+                    foreach (var it in dg.SelectedItems) AddExportRow(rows, seen, it);
+                    foreach (var cell in dg.SelectedCells) AddExportRow(rows, seen, cell.Item);
+                }
+            }
+            else
+            {
+                foreach (var r in AllObjects) AddExportRow(rows, seen, r);
+                foreach (var r in ConfirmedAll) AddExportRow(rows, seen, r);
+                foreach (var r in UnconfirmedAll) AddExportRow(rows, seen, r);
+                foreach (var r in VersionedTables) AddExportRow(rows, seen, r);
+                foreach (var dg in AllGrids())
+                    foreach (var it in dg.Items) AddExportRow(rows, seen, it);
+            }
+            return rows;
+        }
+
+        List<DataGrid> AllGrids()
+        {
+            var list = new List<DataGrid>();
+            void WalkTree(object node, int depth)
+            {
+                if (node == null || depth > 60) return;
+                if (node is DataGrid dg) { list.Add(dg); return; }
+                if (node is DependencyObject d)
+                    foreach (var child in LogicalTreeHelper.GetChildren(d)) WalkTree(child, depth + 1);
+            }
+            WalkTree(this, 0);
+            return list;
+        }
+
+        void AddExportRow(List<object> rows, HashSet<string> seen, object item)
+        {
+            if (item == null) return;
+            var key = $"{item.GetType().Name}|{GetStringProp(item, "Name")}|{GetStringProp(item, "Kind")}|{GetStringProp(item, "ObjType")}|{GetStringProp(item, "Lib")}|{GetStringProp(item, "Src")}";
+            if (seen.Add(key)) rows.Add(item);
+        }
+
+        static bool GetBoolProp(object o, string prop)
+        {
+            try { return o?.GetType().GetProperty(prop)?.GetValue(o) is bool b && b; }
+            catch { return false; }
+        }
+
+        static readonly string[] ExportFieldOrder =
+        {
+            "Name", "Kind", "ObjType", "Lib", "Src", "Status",
+            "ConfirmStatus", "ConfirmReason", "Sources", "Used", "Describe",
+            "Approved", "ManualStatus", "OriginalName", "Pattern", "Action", "Reason", "Selected"
+        };
+
+        static readonly Dictionary<string, string> ExportFieldLabels = new Dictionary<string, string>
+        {
+            ["Name"] = "Имя",
+            ["Kind"] = "Вид (PB/SQL)",
+            ["ObjType"] = "Тип",
+            ["Lib"] = "Библиотека",
+            ["Src"] = "Источник данных",
+            ["Status"] = "Статус каталога",
+            ["ConfirmStatus"] = "Статус использования",
+            ["ConfirmReason"] = "Причина включения в АИС",
+            ["Sources"] = "Источник (кто использовал)",
+            ["Used"] = "Состав (что использовал)",
+            ["Describe"] = "DESCRIBE",
+            ["Approved"] = "Согласовано",
+            ["ManualStatus"] = "Ручной СТАТУС",
+            ["OriginalName"] = "Оригинал",
+            ["Pattern"] = "Паттерн",
+            ["Action"] = "Действие",
+            ["Reason"] = "Обоснование",
+            ["Selected"] = "Отмечен"
+        };
+
+        static Dictionary<string, string> ToExportRecord(object item)
+        {
+            var dict = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (item == null) return dict;
+            foreach (var pi in item.GetType().GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+            {
+                if (!pi.CanRead || pi.GetIndexParameters().Length > 0) continue;
+                var t = pi.PropertyType;
+                if (t != typeof(string) && t != typeof(bool) && !t.IsPrimitive) continue;
+                object raw;
+                try { raw = pi.GetValue(item); } catch { continue; }
+                if (raw is bool b) { dict[pi.Name] = b ? "Да" : "Нет"; continue; }
+                dict[pi.Name] = raw?.ToString() ?? "";
+            }
+            return dict;
+        }
+
+        static List<string> OrderedFields(List<Dictionary<string, string>> records)
+        {
+            var all = new HashSet<string>();
+            foreach (var r in records) foreach (var k in r.Keys) all.Add(k);
+            var ordered = new List<string>();
+            foreach (var f in ExportFieldOrder) if (all.Remove(f)) ordered.Add(f);
+            ordered.AddRange(all.OrderBy(x => x, StringComparer.Ordinal));
+            return ordered;
+        }
+
+        static string FieldLabel(string f) => ExportFieldLabels.TryGetValue(f, out var l) ? l : f;
+        static string EscapeFlattened(string s) => (s?.Replace("\r", " ").Replace("\n", " ") ?? "");
+        string Escape(string s) => "\"" + (s?.Replace("\"", "\"\"") ?? "") + "\"";
+        string EscapeMd(string s) => (s?.Replace("|", "\\|").Replace("\n", " ").Replace("\r", "") ?? "");
+
+        async Task ExportAsync(string path, List<object> rows, string mode)
+        {
+            ShowProgress($"Экспорт: {rows.Count} объектов...", true);
+            var records = rows.Select(ToExportRecord).Where(d => d.Count > 0).ToList();
+            var count = records.Count;
+            await Task.Run(() =>
+            {
+                var ext = Path.GetExtension(path).ToLower();
+                if (ext == ".json")
+                {
+                    var data = new { generated = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), count, objects = records };
+                    File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(data, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
+                }
+                else if (ext == ".csv")
+                {
+                    var fields = OrderedFields(records);
+                    var sbCsv = new StringBuilder();
+                    sbCsv.AppendLine(string.Join(",", fields.Select(Escape)));
+                    foreach (var r in records)
+                        sbCsv.AppendLine(string.Join(",", fields.Select(f => Escape(r.TryGetValue(f, out var v) ? EscapeFlattened(v) : ""))));
+                    File.WriteAllText(path, sbCsv.ToString(), Encoding.UTF8);
+                }
+                else
+                {
+                    var fields = OrderedFields(records);
+                    var sbMd = new StringBuilder();
+                    sbMd.AppendLine("# NEXT4 N4-6 — Экспорт объектов (коллективная инвентаризация)");
+                    sbMd.AppendLine($"*Сгенерирован: {DateTime.Now:yyyy-MM-dd HH:mm:ss}*");
+                    sbMd.AppendLine($"*Объектов: {count} ({mode})*");
+                    sbMd.AppendLine();
+                    for (int i = 0; i < records.Count; i++)
+                    {
+                        var r = records[i];
+                        var nm = EscapeFlattened(r.TryGetValue("Name", out var n) ? n : "(без имени)");
+                        sbMd.AppendLine($"## {i + 1}. {nm}");
+                        sbMd.AppendLine();
+                        foreach (var f in fields)
+                        {
+                            if (!r.TryGetValue(f, out var v)) continue;
+                            if (string.IsNullOrWhiteSpace(v)) v = "—";
+                            sbMd.AppendLine($"- **{FieldLabel(f)}:** {EscapeMd(v)}");
+                        }
+                        sbMd.AppendLine();
+                    }
+                    File.WriteAllText(path, sbMd.ToString(), Encoding.UTF8);
+                }
+                Dispatcher.Invoke(() => ShowProgress("Экспорт завершен", false));
+            });
+            MessageBox.Show($"Экспортировано объектов: {count} ({mode})\nФайл: {Path.GetFileName(path)}");
+            StatusDetails.Text = $"Экспорт: {count} объектов -> {Path.GetFileName(path)}";
+        }
+
+        // ===================== ИТОГОВЫЙ ОТЧЁТ =====================
+        void GenerateReport_Click(object sender, RoutedEventArgs e)
+        {
+            ShowProgress("Формирование отчёта...", true);
+            var sb = new StringBuilder();
+            var now = DateTime.Now;
+            int ap = AllObjects.Count(r => r.Approved);
+            int apConf = ConfirmedAll.Count(r => r.Approved);
+            int apUnconf = UnconfirmedAll.Count(r => r.Approved);
+
+            sb.AppendLine("# NEXT4 N4-6 — КОЛЛЕКТИВНАЯ ИНВЕНТАРИЗАЦИЯ БД (AS-1892)");
+            sb.AppendLine($"**Дата:** {now:yyyy-MM-dd HH:mm:ss}");
+            sb.AppendLine($"**Оператор:** {_userName} ({_hostName})");
+            sb.AppendLine($"**Источник:** galaxy.golden, таблицы AS_1892_DescribeAIS_*");
+            sb.AppendLine();
+            sb.AppendLine("## Сводка");
+            sb.AppendLine();
+            sb.AppendLine("| Показатель | Значение |");
+            sb.AppendLine("|------------|----------|");
+            sb.AppendLine($"| Всего объектов в каталоге | {AllObjects.Count} |");
+            sb.AppendLine($"| Используются в АИС (достижимы от первоисточников) | {ConfirmedAll.Count} |");
+            sb.AppendLine($"| Возможно рудименты (кандидаты, НЕ достижимы от первоисточников) | {UnconfirmedAll.Count} |");
+            sb.AppendLine($"| из них островных (есть Источник, но не достижимы) | {_islandSet.Count} |");
+            sb.AppendLine($"| Версионных копий таблиц | {VersionedTables.Count} |");
+            sb.AppendLine($"| Согласовано: всего | {ap} |");
+            sb.AppendLine($"| Согласовано: среди используемых в АИС | {apConf} |");
+            sb.AppendLine($"| Согласовано: среди возможных рудиментов | {apUnconf} |");
+            sb.AppendLine();
+
+            sb.AppendLine("## Распределение по видам/типам (Возможно рудименты — кандидаты)");
+            sb.AppendLine();
+            sb.AppendLine("| Вид | Тип | Кол-во |");
+            sb.AppendLine("|-----|-----|--------|");
+            foreach (var g in UnconfirmedAll.GroupBy(r => r.Kind + "|" + r.ObjType).OrderByDescending(x => x.Count()))
+            {
+                var parts = g.Key.Split('|');
+                sb.AppendLine($"| {parts[0]} | {parts[1]} | {g.Count()} |");
+            }
+            sb.AppendLine();
+
+            sb.AppendLine("## Ручные отметки Согласовано (последние по алфавиту 20)");
+            sb.AppendLine();
+            var approvedRows = AllObjects.Where(r => r.Approved).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).Take(20).ToList();
+            sb.AppendLine("| Объект | Вид | Тип | Статус использования |");
+            sb.AppendLine("|--------|-----|-----|-----------------------|");
+            foreach (var r in approvedRows)
+                sb.AppendLine($"| {EscapeMd(r.Name)} | {r.Kind} | {r.ObjType} | {r.ConfirmStatus} |");
+            if (approvedRows.Count == 0) sb.AppendLine("| _(пока нет отметок Согласовано)_ | | | |");
+            sb.AppendLine();
+
+            ReportBox.Text = sb.ToString();
+            ReportStats.Text = $"Сформирован: {now:HH:mm:ss}";
+            ShowProgress("Отчёт сформирован", false);
+        }
+
+        void ExportReport_Click(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrEmpty(ReportBox.Text)) GenerateReport_Click(sender, e);
+            var dlg = new SaveFileDialog { Filter = "Markdown|*.md", FileName = "AIS1892_TEAM_REPORT.md" };
+            if (dlg.ShowDialog() == true)
+            {
+                File.WriteAllText(dlg.FileName, ReportBox.Text, Encoding.UTF8);
+                MessageBox.Show($"Отчёт сохранён: {dlg.FileName}");
+            }
+        }
+
+        // ===================== ПОКАЗАТЬ/СКРЫТЬ ПАРОЛЬ =====================
+        void CbShowPwd_Checked(object sender, RoutedEventArgs e)
+        {
+            TbPasswordVisible.Text = PbPassword.Password;
+            PbPassword.Visibility = Visibility.Collapsed;
+            TbPasswordVisible.Visibility = Visibility.Visible;
+        }
+
+        void CbShowPwd_Unchecked(object sender, RoutedEventArgs e)
+        {
+            PbPassword.Password = TbPasswordVisible.Text;
+            TbPasswordVisible.Visibility = Visibility.Collapsed;
+            PbPassword.Visibility = Visibility.Visible;
+        }
+
+        // ===================== МОДЕЛИ =====================
+        public class ObjRec
+        {
+            public int Id; public string Name = ""; public string Kind = "";
+            public string ObjType = ""; public string Lib = ""; public string Src = "";
+            public string Title = ""; public string Describe = ""; public string Status = "";
+            public string Db = ""; // golden/mis для SQL, пусто для PB
+            public int Priority;
+        }
+
+        public class RudimentRow : INotifyPropertyChanged
+        {
+            public int ObjId { get; set; }
+            public string Name { get; set; } = "";
+            public string Kind { get; set; } = "";
+            public string ObjType { get; set; } = "";
+            public string Lib { get; set; } = "";
+            public string Db { get; set; } = ""; // БД объекта (golden/mis для SQL, пусто для PB)
+            public string Src { get; set; } = "";
+            public string Status { get; set; } = "";
+            public string Sources { get; set; } = "";
+            public string Used { get; set; } = "";
+            public string Describe { get; set; } = "";
+            public string ConfirmStatus { get; set; } = "";
+            public string ConfirmReason { get; set; } = "";
+            public string ManualStatus { get; set; } = "";
+            public bool Selected { get; set; }
+
+            bool _approved;
+            public bool Approved
+            {
+                get => _approved;
+                set
+                {
+                    if (_approved == value) return;
+                    _approved = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Approved)));
+                    RaiseTooltipChanged();
+                }
+            }
+
+            public void RaiseTooltipChanged()
+                => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TooltipText)));
+
+            public string TooltipText
+            {
+                get
+                {
+                    var sb = new StringBuilder();
+                    sb.AppendLine($"Объект: {Name}");
+                    sb.AppendLine($"Вид: {Kind} | Тип: {ObjType}");
+                    sb.AppendLine($"Библиотека: {Lib} | Источник данных: {Src}");
+                    if (!string.IsNullOrEmpty(Db)) sb.AppendLine($"БД: {Db}");
+                    if (!string.IsNullOrEmpty(Status)) sb.AppendLine($"Статус каталога: {Status}");
+                    sb.AppendLine($"Статус использования: {ConfirmStatus}");
+                    if (!string.IsNullOrEmpty(ConfirmReason)) sb.AppendLine($"Причина: {ConfirmReason}");
+                    sb.AppendLine($"Согласовано: {(Approved ? "ДА" : "нет")}");
+                    if (!string.IsNullOrEmpty(ManualStatus)) sb.AppendLine($"Ручной СТАТУС: {ManualStatus}");
+                    sb.AppendLine($"ИСТОЧНИК (кто использовал): {Cap(Sources, 300)}");
+                    sb.AppendLine($"СОСТАВ (что использовал): {Cap(Used, 300)}");
+                    sb.AppendLine($"DESCRIBE: {Cap(Describe, 500)}");
+                    return sb.ToString().TrimEnd();
+                }
+            }
+
+            public event PropertyChangedEventHandler PropertyChanged;
+        }
+
+        public class VersionedRow : INotifyPropertyChanged
+        {
+            public int ObjId { get; set; }
+            public string Name { get; set; } = "";
+            public string Kind { get; set; } = "";
+            public string ObjType { get; set; } = "";
+            public string Lib { get; set; } = "";
+            public string Db { get; set; } = ""; // БД объекта (golden/mis для SQL, пусто для PB)
+            public string Src { get; set; } = "";
+            public string OriginalName { get; set; } = "";
+            public string Pattern { get; set; } = "";
+            public string Action { get; set; } = "";
+            public string Reason { get; set; } = "";
+            public string Sources { get; set; } = "";
+            public string Used { get; set; } = "";
+            public string Describe { get; set; } = "";
+            public bool Selected { get; set; }
+
+            public string TooltipText
+            {
+                get
+                {
+                    var sb = new StringBuilder();
+                    sb.AppendLine($"Объект: {Name}");
+                    sb.AppendLine($"Вид: {Kind} | Тип: {ObjType}");
+                    sb.AppendLine($"Библиотека: {Lib} | Источник данных: {Src}");
+                    if (!string.IsNullOrEmpty(Db)) sb.AppendLine($"БД: {Db}");
+                    sb.AppendLine($"Оригинал: {OriginalName}");
+                    sb.AppendLine($"Паттерн: {Pattern}");
+                    sb.AppendLine($"Действие: {Action}");
+                    sb.AppendLine($"Обоснование: {Cap(Reason, 400)}");
+                    sb.AppendLine($"ИСТОЧНИК (кто использовал): {Cap(Sources, 300)}");
+                    sb.AppendLine($"СОСТАВ (что использовал): {Cap(Used, 300)}");
+                    sb.AppendLine($"DESCRIBE: {Cap(Describe, 500)}");
+                    return sb.ToString().TrimEnd();
+                }
+            }
+
+            public event PropertyChangedEventHandler PropertyChanged;
+        }
+
+        // Накопленное ручное изменение (Согласовано/СТАТУС), ожидающее сохранения
+        public class PendingChange
+        {
+            public int ObjId { get; set; }
+            public string Name { get; set; } = "";
+            public bool? OldApproved { get; set; }
+            public bool? NewApproved { get; set; }
+            public string OldStatus { get; set; } = "";
+            public string NewStatus { get; set; } = "";
+
+            public bool ApprovedChanged => OldApproved != NewApproved;
+            public bool StatusChanged => !string.Equals(OldStatus, NewStatus, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+}

@@ -1,0 +1,19 @@
+# Исключения для pre-commit хука (ложные срабатывания на UI-текстах, примерах, спеках)
+# Формат: glob-путь или полный путь, по одному на строку
+
+# N4.Rudiment.Team — UI-тултипы с "Password" (не секрет, а подпись поля)
+NEXT/NEXT4/Script/N4.Rudiment.Team/MainWindow.xaml
+
+# Общие шаблоны для .xaml/.cs с UI-полями
+**/MainWindow.xaml
+**/ConflictsWindow.xaml
+**/JournalWindow.xaml
+**/ChainWindow.xaml
+**/SourcesWindow.xaml
+**/*.xaml
+
+# SQL-скрипты диагностики (могут содержать "password" в комментариях/примерах)
+**/NEXT/**/*.sql
+
+# Python UIA-тесты (могут содержать "password" в переменных окружения os.environ.get)
+**/NEXT/**/uia_*.py

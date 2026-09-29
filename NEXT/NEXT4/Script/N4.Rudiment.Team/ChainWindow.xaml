@@ -1,0 +1,24 @@
+<Window x:Class="N4.Rudiment.Team.ChainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Цепочка от первоисточника" Height="600" Width="700"
+        WindowStartupLocation="CenterOwner" Background="#F5F7FA">
+    <DockPanel Margin="8">
+        <Border DockPanel.Dock="Top" Background="#1A3A60" Padding="8">
+            <TextBlock x:Name="HeaderText" Text="Цепочка" Foreground="White" FontWeight="Bold" FontSize="14"/>
+        </Border>
+        <Border DockPanel.Dock="Bottom" Background="#E8EDF3" Padding="6" BorderBrush="#D0D8E0" BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="SourcesBtn" Content="📥 Источники" Click="ShowSources_Click" Padding="8,4" Margin="0,0,8,0"
+                        ToolTip="Объекты, из которых вызывался этот объект (SQL/PB) — отдельное окно со списком"/>
+                <Button x:Name="EditBtn" Content="✏ Редактировать…" Click="EditObject_Click" Padding="8,4" Margin="0,0,8,0"
+                        ToolTip="Изменить СТАТУС, DESCRIBE и Согласовано для этого объекта"/>
+                <Button Content="📋 Копировать цепочку" Click="CopyChain_Click" Padding="8,4" Margin="0,0,8,0"/>
+                <Button Content="Закрыть" Click="Close_Click" Padding="12,4" Background="#1A3A60" Foreground="White" BorderThickness="0"/>
+            </StackPanel>
+        </Border>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="ChainPanel" Margin="8"/>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

@@ -1,0 +1,613 @@
+<Window x:Class="N4.Rudiment.Team.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="NEXT4 N4-6 — Коллективная инвентаризация БД (AS-1892)" Height="1000" Width="1600"
+        WindowStartupLocation="CenterScreen" Background="#F5F7FA">
+    <Window.Resources>
+        <Style TargetType="DataGrid">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="AlternatingRowBackground" Value="#F5F7FA"/>
+            <Setter Property="BorderBrush" Value="#D0D8E0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="HeadersVisibility" Value="All"/>
+            <Setter Property="RowHeaderWidth" Value="24"/>
+            <Setter Property="SelectionUnit" Value="CellOrRowHeader"/>
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="IsReadOnly" Value="False"/>
+            <Setter Property="SelectionMode" Value="Extended"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+        </Style>
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="#1A3A60"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Padding" Value="6,4"/>
+            <Setter Property="BorderBrush" Value="#1A3A60"/>
+            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+            <Setter Property="ToolTip" Value="{Binding Header}"/>
+        </Style>
+        <Style TargetType="Button" x:Key="ToolBtn">
+            <Setter Property="Margin" Value="4,2"/>
+            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="Background" Value="#1A3A60"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+        <Style TargetType="Button" x:Key="ActionBtn" BasedOn="{StaticResource ToolBtn}">
+            <Setter Property="Background" Value="#2D7D2D"/>
+        </Style>
+        <Style TargetType="Button" x:Key="WarnBtn" BasedOn="{StaticResource ToolBtn}">
+            <Setter Property="Background" Value="#C0392B"/>
+        </Style>
+        <Style TargetType="Button" x:Key="NavBtn">
+            <Setter Property="Margin" Value="2,0"/>
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="#1A3A60"/>
+            <Setter Property="BorderBrush" Value="#90B0D0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Opacity" Value="0.88"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background">
+                <Setter.Value>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#F0F7FF" Offset="0"/>
+                        <GradientStop Color="#C8DDF5" Offset="0.5"/>
+                        <GradientStop Color="#A8C4E8" Offset="1"/>
+                    </LinearGradientBrush>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Opacity" Value="1"/>
+                    <Setter Property="Background">
+                        <Setter.Value>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#FFFFFF" Offset="0"/>
+                                <GradientStop Color="#D0E4FF" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Setter.Value>
+                    </Setter>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="TabItem">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="10,5"/>
+        </Style>
+        <Style TargetType="ProgressBar" x:Key="StdProgress">
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="Foreground" Value="#2D7D2D"/>
+            <Setter Property="Background" Value="#E8EDF3"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style x:Key="LegendText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Foreground" Value="#4A5568"/>
+            <Setter Property="Margin" Value="4,1"/>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="#1A3A60" Padding="10,8">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <TextBlock Text="NEXT4 N4-6 — Коллективная инвентаризация БД" FontSize="18" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="StatsText" Text="" FontSize="11" Foreground="#A0C4E8" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                </StackPanel>
+                <ProgressBar x:Name="ProgressBar" Style="{StaticResource StdProgress}" 
+                             DockPanel.Dock="Right" Width="350" Margin="16,0,0,0" 
+                             Visibility="Collapsed" IsIndeterminate="True"/>
+            </DockPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Top" Background="#FEF9E7" BorderBrush="#F6E05E" BorderThickness="0,0,0,1" Padding="8,6" Visibility="Visible">
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <StackPanel Orientation="Horizontal" x:Name="LegendPanel">
+                    <TextBlock Style="{StaticResource LegendText}"><Bold>ЛЕГЕНДА:</Bold></TextBlock>
+                    <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="8,0" Width="1"/>
+                    <TextBlock Style="{StaticResource LegendText}" Foreground="#27AE60"><Bold>Используется в АИС</Bold> = достижим от первоисточников (BFS + предки PB)</TextBlock>
+                    <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="8,0" Width="1"/>
+                    <TextBlock Style="{StaticResource LegendText}" Foreground="#F39C12"><Bold>Островной</Bold> = есть Источник, но НЕ достижим — островной кластер, проверить сканер</TextBlock>
+                    <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="8,0" Width="1"/>
+                    <TextBlock Style="{StaticResource LegendText}" Foreground="#C0392B"><Bold>Не используется</Bold> = нет Источника — кандидат в рудименты</TextBlock>
+                    <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="8,0" Width="1"/>
+                    <TextBlock Style="{StaticResource LegendText}" Foreground="#C0392B"><Bold>Действие DELETE</Bold> = кандидат на удаление</TextBlock>
+                    <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="8,0" Width="1"/>
+                    <TextBlock Style="{StaticResource LegendText}"><Bold>Предок</Bold> = без предка объект PB не скомпилируется — предок включается в АИС вместе с потомком</TextBlock>
+                    <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="8,0" Width="1"/>
+                    <TextBlock Style="{StaticResource LegendText}"><Bold>DESCRIBE</Bold> = Title + комментарии SENDER (без SYBASE/SUPRT)</TextBlock>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <Border DockPanel.Dock="Bottom" Background="#E8EDF3" BorderBrush="#D0D8E0" BorderThickness="0,1,0,0" Padding="6,4">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="StatusDetails" Text="Готово" FontSize="11" Foreground="#4A5568" VerticalAlignment="Center"/>
+                <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="10,0" Width="1"/>
+                <TextBlock x:Name="LinkStatsText" Text="" FontSize="11" Foreground="#4A5568" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                <TextBlock x:Name="ConflictText" Text="" FontSize="11" FontWeight="Bold" Foreground="#C0392B" VerticalAlignment="Center" Margin="14,0,0,0" Visibility="Collapsed" ToolTip="Объекты со статусом «Согласовано» (рудимент), которые при этом используются в АИС — противоречие. Кнопка «⚠ Противоречия» — подробный список и разбор причины."/>
+            </StackPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Bottom" Background="#E8EDF3" BorderBrush="#D0D8E0" BorderThickness="0,1,0,0" Padding="8">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource ToolBtn}" Click="Refresh_Click" Content="🔄 Обновить данные" x:Name="BtnRefresh" IsEnabled="False" ToolTip="Доступно только ведущему (в полной версии N4.Rudiment)"/>
+                <Button Style="{StaticResource ActionBtn}" Click="ClassifyAuto_Click" Content="🤖 Авто-классификация" x:Name="BtnClassify" IsEnabled="False" ToolTip="Доступно только ведущему (в полной версии N4.Rudiment)"/>
+                <Button Style="{StaticResource ActionBtn}" Click="BuildDescribe_Click" Content="📝 Построить DESCRIBE" x:Name="BtnDescribe" IsEnabled="False" ToolTip="Доступно только ведущему (в полной версии N4.Rudiment)"/>
+                <Button Style="{StaticResource ActionBtn}" Click="ExportSelected_Click" Content="📤 Экспорт выбранных" x:Name="BtnExportSel" ToolTip="Выгрузить выделенные объекты с полной информацией (MD/CSV/JSON)"/>
+                <Button Style="{StaticResource ActionBtn}" Click="ExportAll_Click" Content="📋 Экспорт всего" x:Name="BtnExportAll" ToolTip="Выгрузить все объекты с полной информацией (MD/CSV/JSON)"/>
+                <Button Style="{StaticResource ActionBtn}" Click="BtnSave_Click" Content="💾 Сохранить изменения" x:Name="BtnSave" ToolTip="Записать накопленные изменения ручной обработки (Согласовано/СТАТУС) в ObjManual + журнал изменений"/>
+                <Button Style="{StaticResource ToolBtn}" Click="OpenConflicts_Click" Content="⚠ Противоречия" x:Name="BtnConflicts" ToolTip="Объекты со статусом «Согласовано», которые используются в АИС (противоречие): список, причина, кто/когда согласовал"/>
+                <Button Style="{StaticResource ToolBtn}" Click="OpenJournal_Click" Content="📒 Журнал изменений" x:Name="BtnJournal" ToolTip="Открыть журнал изменений Согласовано и СТАТУС (AS_1892_DescribeAIS_ChangeLog)"/>
+                <Button Style="{StaticResource WarnBtn}" Click="GenerateDeleteScript_Click" Content="🗑 Скрипт удаления (SQL)" x:Name="BtnGenScript" IsEnabled="False" ToolTip="Доступно только ведущему (в полной версии N4.Rudiment)"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Основная область: главные вкладки -->
+        <TabControl Margin="8" x:Name="MainTabControl">
+            <!-- 1. Все объекты -->
+            <TabItem Header="Все объекты">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Background="White" Padding="6" BorderBrush="#D0D8E0" BorderThickness="0,0,0,1">
+                        <StackPanel Orientation="Vertical">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                <TextBlock Text="🔍 Поиск:" VerticalAlignment="Center" Margin="0,0,4,0" FontWeight="Bold"/>
+                                <ComboBox x:Name="AllSearchField" Width="155" Margin="0,0,4,0" SelectionChanged="AllSearchField_Changed">
+                                    <ComboBoxItem Content="Объект" IsSelected="True" Tag="Name"/>
+                                    <ComboBoxItem Content="Источник" Tag="Sources"/>
+                                    <ComboBoxItem Content="Состав" Tag="Used"/>
+                                    <ComboBoxItem Content="DESCRIBE" Tag="Describe"/>
+                                    <ComboBoxItem Content="Согласовано (да/нет)" Tag="Approved"/>
+                                    <ComboBoxItem Content="Везде" Tag="All"/>
+                                </ComboBox>
+                                <TextBox x:Name="AllSearchBox" Width="200" Margin="0,0,4,0" TextChanged="AllSearchBox_TextChanged"/>
+                                <Button Style="{StaticResource NavBtn}" Content="◀ Пред" Click="AllSearchPrev_Click" Margin="0,0,2,0" ToolTip="Назад (Shift+F3)"/>
+                                <Button Style="{StaticResource NavBtn}" Content="След ▶" Click="AllSearchNext_Click" Margin="0,0,8,0" ToolTip="Вперед (F3)"/>
+                                <TextBlock x:Name="AllSearchStatus" Text="" VerticalAlignment="Center" Margin="4,0,0,0" FontSize="10" Foreground="#718096"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="⚙ Фильтр:" VerticalAlignment="Center" Margin="0,0,4,0" FontWeight="Bold"/>
+                                <ComboBox x:Name="AllFilterField" Width="155" Margin="0,0,4,0" SelectionChanged="AllFilterField_Changed">
+                                    <ComboBoxItem Content="Объект" IsSelected="True" Tag="Name"/>
+                                    <ComboBoxItem Content="Источник" Tag="Sources"/>
+                                    <ComboBoxItem Content="Состав" Tag="Used"/>
+                                    <ComboBoxItem Content="Библиотека" Tag="Lib"/>
+                                    <ComboBoxItem Content="Тип" Tag="ObjType"/>
+                                    <ComboBoxItem Content="Согласовано (да/нет)" Tag="Approved"/>
+                                </ComboBox>
+                                <TextBox x:Name="AllFilterBox" Width="200" Margin="0,0,4,0" TextChanged="AllFilter_Changed"/>
+                                <Button Content="✕" Click="AllFilterClear_Click" Padding="6,2" Margin="0,0,8,0" ToolTip="Очистить фильтр"/>
+                                <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="8,0" Width="1"/>
+                                <TextBlock Text="Вид:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                <ComboBox x:Name="AllKindFilter" Width="120" SelectionChanged="AllKindFilter_SelectionChanged">
+                                    <ComboBoxItem Tag="all" IsSelected="True" Content="Все"/>
+                                    <ComboBoxItem Tag="PB" Content="PB"/>
+                                    <ComboBoxItem Tag="SQL" Content="SQL"/>
+                                </ComboBox>
+                                <TextBlock x:Name="AllCount" Text="Всего: 0" VerticalAlignment="Center" Margin="8,0,0,0" FontWeight="Bold" Foreground="#1A3A60"/>
+                                <CheckBox x:Name="AllOnlyWithLinks" Content="Только со связями" Margin="10,0,0,0" Checked="AllFilter_Changed" Unchecked="AllFilter_Changed"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <TabControl x:Name="AllInner" Margin="4">
+                        <TabItem Header="Всё">
+                            <DockPanel>
+                                <DataGrid x:Name="AllGrid" DockPanel.Dock="Top" MouseDoubleClick="Grid_DoubleClick" PreviewMouseRightButtonDown="Grid_RightButtonDown" SelectionChanged="Grid_SelectionChanged">
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="📋 Копировать выделенные строки" Click="CopyRows_Click" Tag="AllGrid"/>
+                                <MenuItem Header="📋 Копировать выделенные поля" Click="CopyCells_Click" Tag="AllGrid"/>
+                                <Separator/>
+                                <MenuItem Header="📋 Копировать имя" Click="CopyName_Click" Tag="AllGrid"/>
+                                <Separator/>
+                                <MenuItem Header="✅ Согласовано: установить выделенным" Click="ApproveSet_Click" Tag="AllGrid"/>
+                                <MenuItem Header="❎ Согласовано: снять выделенным" Click="ApproveClear_Click" Tag="AllGrid"/>
+                                <Separator/>
+                                <MenuItem Header="✏ Редактировать объект… (СТАТУС/DESCRIBE/Согласовано)" Click="EditObject_Click" Tag="AllGrid"/>
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
+                        <DataGrid.Columns>
+                            <DataGridCheckBoxColumn Header="Согласовано" Binding="{Binding Approved, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="95"/>
+                            <DataGridTextColumn Header="Вид" Binding="{Binding Kind}" Width="45"/>
+                            <DataGridTextColumn Header="Объект" Binding="{Binding Name}" Width="170"/>
+                            <DataGridTextColumn Header="Тип" Binding="{Binding ObjType}" Width="90"/>
+                            <DataGridTextColumn Header="Библиотека" Binding="{Binding Lib}" Width="120"/>
+                            <DataGridTextColumn Header="БД" Binding="{Binding Db}" Width="60"/>
+                            <DataGridTextColumn Header="Статус" Binding="{Binding ConfirmStatus}" Width="110"/>
+                            <DataGridTextColumn Header="СТАТУС" Binding="{Binding ManualStatus}" Width="90"/>
+                            <DataGridTextColumn Header="Источник (кто использовал)" Binding="{Binding Sources}" Width="250"/>
+                            <DataGridTextColumn Header="Состав (что использовал)" Binding="{Binding Used}" Width="250"/>
+                            <DataGridTextColumn Header="DESCRIBE" Binding="{Binding Describe}" Width="280"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <Border DockPanel.Dock="Bottom" Background="#F5F7FA" Padding="6" BorderBrush="#D0D8E0" BorderThickness="0,1,0,0">
+                        <TextBlock x:Name="AllVisibleCount" Text="Отображено: 0" FontSize="10" Foreground="#718096" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Border>
+                            </DockPanel>
+                        </TabItem>
+                        <TabItem Header="PB">
+                            <DockPanel>
+                                <TabControl x:Name="AllPbInner" Margin="4">
+                                    <TabItem Header="По библиотекам">
+                                        <TabControl x:Name="AllPbLibTabs" Margin="2" TabStripPlacement="Left"/>
+                                    </TabItem>
+                                    <TabItem Header="По типам">
+                                        <TabControl x:Name="AllPbTypeTabs" Margin="2" TabStripPlacement="Left"/>
+                                    </TabItem>
+                                </TabControl>
+                            </DockPanel>
+                        </TabItem>
+                        <TabItem Header="SQL">
+                            <DockPanel>
+                                <TabControl x:Name="AllSqlInner" Margin="4">
+                                    <TabItem Header="По библиотекам">
+                                        <TabControl x:Name="AllSqlLibTabs" Margin="2" TabStripPlacement="Left"/>
+                                    </TabItem>
+                                    <TabItem Header="По типам">
+                                        <TabControl x:Name="AllSqlTypeTabs" Margin="2" TabStripPlacement="Left"/>
+                                    </TabItem>
+                                </TabControl>
+                            </DockPanel>
+                        </TabItem>
+                    </TabControl>
+                </DockPanel>
+            </TabItem>
+
+            <!-- 2. Используются в АИС -->
+            <TabItem Header="Используются в АИС">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Background="#E8F5E9" Padding="6" BorderBrush="#A5D6A7" BorderThickness="0,0,0,1">
+                        <StackPanel Orientation="Vertical">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                <TextBlock Text="✅ Достижимы от первоисточников (BFS + предки PB) — " FontWeight="Bold" Foreground="#2E7D32" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="ConfirmedCount" Text="0" FontWeight="Bold" Foreground="#1B5E20" VerticalAlignment="Center"/>
+                                <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="8,0" Width="1"/>
+                                <ComboBox x:Name="ConfSearchField" Width="155" Margin="4,0,4,0" SelectionChanged="ConfSearchField_Changed">
+                                    <ComboBoxItem Content="Объект" Tag="Name" IsSelected="True"/>
+                                    <ComboBoxItem Content="Источник" Tag="Sources"/>
+                                    <ComboBoxItem Content="Состав" Tag="Used"/>
+                                    <ComboBoxItem Content="Согласовано (да/нет)" Tag="Approved"/>
+                                </ComboBox>
+                                <TextBox x:Name="ConfSearchBox" Width="180" TextChanged="ConfSearchBox_TextChanged"/>
+                                <Button Style="{StaticResource NavBtn}" Content="◀" Click="ConfSearchPrev_Click" Margin="4,0,0,0" ToolTip="Назад"/>
+                                <Button Style="{StaticResource NavBtn}" Content="▶" Click="ConfSearchNext_Click" Margin="2,0,0,0" ToolTip="Вперед"/>
+                                <TextBlock x:Name="ConfSearchStatus" Text="" VerticalAlignment="Center" Margin="6,0,0,0" FontSize="10" Foreground="#718096"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="⚙ Фильтр:" FontWeight="Bold" Foreground="#2E7D32" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                <ComboBox x:Name="ConfFilterField" Width="155" Margin="0,0,4,0" SelectionChanged="ConfFilterField_Changed">
+                                    <ComboBoxItem Content="Объект" Tag="Name" IsSelected="True"/>
+                                    <ComboBoxItem Content="Источник" Tag="Sources"/>
+                                    <ComboBoxItem Content="Состав" Tag="Used"/>
+                                    <ComboBoxItem Content="Библиотека" Tag="Lib"/>
+                                    <ComboBoxItem Content="Согласовано (да/нет)" Tag="Approved"/>
+                                </ComboBox>
+                                <TextBox x:Name="ConfFilterBox" Width="180" TextChanged="ConfFilter_Changed"/>
+                                <Button Content="✕" Click="ConfFilterClear_Click" Padding="6,2" Margin="4,0,0,0" ToolTip="Очистить"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <TabControl x:Name="ConfirmedInner" Margin="4">
+                        <TabItem Header="Всё">
+                            <DockPanel>
+                                <DataGrid x:Name="ConfirmedGrid" DockPanel.Dock="Top" MouseDoubleClick="Grid_DoubleClick" PreviewMouseRightButtonDown="Grid_RightButtonDown" SelectionChanged="Grid_SelectionChanged">
+                                    <DataGrid.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="📋 Копировать выделенные строки" Click="CopyRows_Click" Tag="ConfirmedGrid"/>
+                                            <MenuItem Header="📋 Копировать выделенные поля" Click="CopyCells_Click" Tag="ConfirmedGrid"/>
+                                            <Separator/>
+                                            <MenuItem Header="📋 Копировать имя" Click="CopyName_Click" Tag="ConfirmedGrid"/>
+                                            <Separator/>
+                                            <MenuItem Header="✅ Согласовано: установить выделенным" Click="ApproveSet_Click" Tag="ConfirmedGrid"/>
+                                            <MenuItem Header="❎ Согласовано: снять выделенным" Click="ApproveClear_Click" Tag="ConfirmedGrid"/>
+                                            <Separator/>
+                                            <MenuItem Header="✏ Редактировать объект… (СТАТУС/DESCRIBE/Согласовано)" Click="EditObject_Click" Tag="ConfirmedGrid"/>
+                                        </ContextMenu>
+                                    </DataGrid.ContextMenu>
+                                    <DataGrid.Columns>
+                                        <DataGridCheckBoxColumn Header="Согласовано" Binding="{Binding Approved, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="95"/>
+                                        <DataGridTextColumn Header="Вид" Binding="{Binding Kind}" Width="45"/>
+                                        <DataGridTextColumn Header="Объект" Binding="{Binding Name}" Width="170"/>
+                                        <DataGridTextColumn Header="Тип" Binding="{Binding ObjType}" Width="90"/>
+                                        <DataGridTextColumn Header="Библиотека" Binding="{Binding Lib}" Width="120"/>
+                                        <DataGridTextColumn Header="БД" Binding="{Binding Db}" Width="60"/>
+                                        <DataGridTextColumn Header="СТАТУС" Binding="{Binding ManualStatus}" Width="90"/>
+                                        <DataGridTextColumn Header="Источник" Binding="{Binding Sources}" Width="220"/>
+                                        <DataGridTextColumn Header="Состав" Binding="{Binding Used}" Width="220"/>
+                                        <DataGridTextColumn Header="Причина включения в АИС" Binding="{Binding ConfirmReason}" Width="200"/>
+                                        <DataGridTextColumn Header="DESCRIBE" Binding="{Binding Describe}" Width="250"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <Border DockPanel.Dock="Bottom" Background="#F5F7FA" Padding="4" BorderBrush="#D0D8E0" BorderThickness="0,1,0,0">
+                                    <TextBlock x:Name="ConfirmedVisibleCount" Text="Отображено: 0" FontSize="10" Foreground="#718096" HorizontalAlignment="Right"/>
+                                </Border>
+                            </DockPanel>
+                        </TabItem>
+                        <TabItem Header="PB">
+                            <DockPanel>
+                                <TabControl x:Name="ConfirmedPbInner" Margin="4">
+                                    <TabItem Header="По библиотекам">
+                                        <TabControl x:Name="ConfirmedPbLibTabs" Margin="2" TabStripPlacement="Left"/>
+                                    </TabItem>
+                                    <TabItem Header="По типам">
+                                        <TabControl x:Name="ConfirmedPbTypeTabs" Margin="2" TabStripPlacement="Left"/>
+                                    </TabItem>
+                                </TabControl>
+                            </DockPanel>
+                        </TabItem>
+                        <TabItem Header="SQL">
+                            <DockPanel>
+                                <TabControl x:Name="ConfirmedSqlInner" Margin="4">
+                                    <TabItem Header="По библиотекам">
+                                        <TabControl x:Name="ConfirmedSqlLibTabs" Margin="2" TabStripPlacement="Left"/>
+                                    </TabItem>
+                                    <TabItem Header="По типам">
+                                        <TabControl x:Name="ConfirmedSqlTypeTabs" Margin="2" TabStripPlacement="Left"/>
+                                    </TabItem>
+                                </TabControl>
+                            </DockPanel>
+                        </TabItem>
+                    </TabControl>
+                </DockPanel>
+            </TabItem>
+
+            <!-- 3. Возможно рудименты -->
+            <TabItem Header="Возможно рудименты">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Background="#FFF3E0" Padding="6" BorderBrush="#FFCC80" BorderThickness="0,0,0,1">
+                        <StackPanel Orientation="Vertical">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                <TextBlock Text="⚠️ НЕ достижимы — кандидаты в рудименты: " FontWeight="Bold" Foreground="#E65100" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="UnconfirmedCount" Text="0" FontWeight="Bold" Foreground="#BF360C" VerticalAlignment="Center"/>
+                                <TextBlock Text=" (из них островных: " Foreground="#6D4C41" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                <TextBlock x:Name="IslandCount" Text="0" Foreground="#6D4C41" VerticalAlignment="Center"/>
+                                <TextBlock Text=")" Foreground="#6D4C41" VerticalAlignment="Center"/>
+                                <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="8,0" Width="1"/>
+                                <ComboBox x:Name="UnconfSearchField" Width="155" Margin="4,0,4,0" SelectionChanged="UnconfSearchField_Changed">
+                                    <ComboBoxItem Content="Объект" Tag="Name" IsSelected="True"/>
+                                    <ComboBoxItem Content="Источник" Tag="Sources"/>
+                                    <ComboBoxItem Content="Состав" Tag="Used"/>
+                                    <ComboBoxItem Content="Согласовано (да/нет)" Tag="Approved"/>
+                                </ComboBox>
+                                <TextBox x:Name="UnconfSearchBox" Width="180" TextChanged="UnconfSearchBox_TextChanged"/>
+                                <Button Style="{StaticResource NavBtn}" Content="◀" Click="UnconfSearchPrev_Click" Margin="4,0,0,0" ToolTip="Назад"/>
+                                <Button Style="{StaticResource NavBtn}" Content="▶" Click="UnconfSearchNext_Click" Margin="2,0,0,0" ToolTip="Вперед"/>
+                                <TextBlock x:Name="UnconfSearchStatus" Text="" VerticalAlignment="Center" Margin="6,0,0,0" FontSize="10" Foreground="#718096"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="⚙ Фильтр:" FontWeight="Bold" Foreground="#E65100" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                <ComboBox x:Name="UnconfFilterField" Width="155" Margin="0,0,4,0" SelectionChanged="UnconfFilterField_Changed">
+                                    <ComboBoxItem Content="Объект" Tag="Name" IsSelected="True"/>
+                                    <ComboBoxItem Content="Источник" Tag="Sources"/>
+                                    <ComboBoxItem Content="Состав" Tag="Used"/>
+                                    <ComboBoxItem Content="Библиотека" Tag="Lib"/>
+                                    <ComboBoxItem Content="Согласовано (да/нет)" Tag="Approved"/>
+                                </ComboBox>
+                                <TextBox x:Name="UnconfFilterBox" Width="180" TextChanged="UnconfFilter_Changed"/>
+                                <Button Content="✕" Click="UnconfFilterClear_Click" Padding="6,2" Margin="4,0,0,0" ToolTip="Очистить"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <TabControl x:Name="UnconfirmedInner" Margin="4">
+                        <TabItem Header="Всё">
+                            <DockPanel>
+                                <DataGrid x:Name="UnconfirmedGrid" DockPanel.Dock="Top" MouseDoubleClick="Grid_DoubleClick" PreviewMouseRightButtonDown="Grid_RightButtonDown" SelectionChanged="Grid_SelectionChanged">
+                                    <DataGrid.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="📋 Копировать выделенные строки" Click="CopyRows_Click" Tag="UnconfirmedGrid"/>
+                                            <MenuItem Header="📋 Копировать выделенные поля" Click="CopyCells_Click" Tag="UnconfirmedGrid"/>
+                                            <Separator/>
+                                            <MenuItem Header="📋 Копировать имя" Click="CopyName_Click" Tag="UnconfirmedGrid"/>
+                                            <Separator/>
+                                            <MenuItem Header="✅ Согласовано: установить выделенным" Click="ApproveSet_Click" Tag="UnconfirmedGrid"/>
+                                            <MenuItem Header="❎ Согласовано: снять выделенным" Click="ApproveClear_Click" Tag="UnconfirmedGrid"/>
+                                            <Separator/>
+                                            <MenuItem Header="✏ Редактировать объект… (СТАТУС/DESCRIBE/Согласовано)" Click="EditObject_Click" Tag="UnconfirmedGrid"/>
+                                        </ContextMenu>
+                                    </DataGrid.ContextMenu>
+                                    <DataGrid.Columns>
+                                        <DataGridCheckBoxColumn Header="Согласовано" Binding="{Binding Approved, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="95"/>
+                                        <DataGridTextColumn Header="Вид" Binding="{Binding Kind}" Width="45"/>
+                                        <DataGridTextColumn Header="Объект" Binding="{Binding Name}" Width="170"/>
+                                        <DataGridTextColumn Header="Тип" Binding="{Binding ObjType}" Width="90"/>
+                                        <DataGridTextColumn Header="Библиотека" Binding="{Binding Lib}" Width="120"/>
+                                        <DataGridTextColumn Header="БД" Binding="{Binding Db}" Width="60"/>
+                                        <DataGridTextColumn Header="Статус" Binding="{Binding ConfirmStatus}" Width="110"/>
+                                        <DataGridTextColumn Header="СТАТУС" Binding="{Binding ManualStatus}" Width="90"/>
+                                        <DataGridTextColumn Header="Источник" Binding="{Binding Sources}" Width="220"/>
+                                        <DataGridTextColumn Header="Состав" Binding="{Binding Used}" Width="220"/>
+                                        <DataGridTextColumn Header="DESCRIBE" Binding="{Binding Describe}" Width="250"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <Border DockPanel.Dock="Bottom" Background="#F5F7FA" Padding="4" BorderBrush="#D0D8E0" BorderThickness="0,1,0,0">
+                                    <TextBlock x:Name="UnconfirmedVisibleCount" Text="Отображено: 0" FontSize="10" Foreground="#718096" HorizontalAlignment="Right"/>
+                                </Border>
+                            </DockPanel>
+                        </TabItem>
+                        <TabItem Header="PB">
+                            <DockPanel>
+                                <TabControl x:Name="UnconfirmedPbInner" Margin="4">
+                                    <TabItem Header="По библиотекам">
+                                        <TabControl x:Name="UnconfirmedPbLibTabs" Margin="2" TabStripPlacement="Left"/>
+                                    </TabItem>
+                                    <TabItem Header="По типам">
+                                        <TabControl x:Name="UnconfirmedPbTypeTabs" Margin="2" TabStripPlacement="Left"/>
+                                    </TabItem>
+                                </TabControl>
+                            </DockPanel>
+                        </TabItem>
+                        <TabItem Header="SQL">
+                            <DockPanel>
+                                <TabControl x:Name="UnconfirmedSqlInner" Margin="4">
+                                    <TabItem Header="По библиотекам">
+                                        <TabControl x:Name="UnconfirmedSqlLibTabs" Margin="2" TabStripPlacement="Left"/>
+                                    </TabItem>
+                                    <TabItem Header="По типам">
+                                        <TabControl x:Name="UnconfirmedSqlTypeTabs" Margin="2" TabStripPlacement="Left"/>
+                                    </TabItem>
+                                </TabControl>
+                            </DockPanel>
+                        </TabItem>
+                    </TabControl>
+                </DockPanel>
+            </TabItem>
+
+            <!-- 4. Версионные копии -->
+            <TabItem Header="Версионные копии">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Background="White" Padding="6" BorderBrush="#D0D8E0" BorderThickness="0,0,0,1">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="🔍 Поиск:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <TextBox x:Name="VerSearchBox" Width="200" Margin="0,0,4,0" TextChanged="VerSearchBox_TextChanged"/>
+                            <Button Content="⏮ Пред" Click="VerSearchPrev_Click" Margin="0,0,4,0" Padding="8,2"/>
+                            <Button Content="След ⏭" Click="VerSearchNext_Click" Margin="0,0,8,0" Padding="8,2"/>
+                            <TextBlock x:Name="VerSearchStatus" Text="" VerticalAlignment="Center" Margin="4,0,0,0" FontSize="10" Foreground="#718096"/>
+                            <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="8,0" Width="1"/>
+                            <TextBlock x:Name="VerCount" Text="Версий: 0" VerticalAlignment="Center" Margin="8,0,0,0" FontWeight="Bold" Foreground="#C0392B"/>
+                        </StackPanel>
+                    </Border>
+                    <DataGrid x:Name="VerGrid" DockPanel.Dock="Top" MouseDoubleClick="Grid_DoubleClick" PreviewMouseRightButtonDown="Grid_RightButtonDown">
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="📋 Копировать выделенные строки" Click="CopyRows_Click" Tag="VerGrid"/>
+                                <MenuItem Header="📋 Копировать выделенные поля" Click="CopyCells_Click" Tag="VerGrid"/>
+                                <Separator/>
+                                <MenuItem Header="📋 Копировать имя" Click="CopyName_Click" Tag="VerGrid"/>
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
+                        <DataGrid.Columns>
+                            <DataGridCheckBoxColumn Header="☑" Binding="{Binding Selected}" Width="30"/>
+                            <DataGridTextColumn Header="Имя копии" Binding="{Binding Name}" Width="220"/>
+                            <DataGridTextColumn Header="Тип" Binding="{Binding Kind}" Width="55"/>
+                            <DataGridTextColumn Header="Оригинал" Binding="{Binding OriginalName}" Width="200"/>
+                            <DataGridTextColumn Header="Паттерн" Binding="{Binding Pattern}" Width="120"/>
+                            <DataGridTextColumn Header="Действие" Binding="{Binding Action}" Width="100"/>
+                            <DataGridTextColumn Header="Обоснование" Binding="{Binding Reason}" Width="250"/>
+                            <DataGridTextColumn Header="Источник (кто использовал)" Binding="{Binding Sources}" Width="200"/>
+                            <DataGridTextColumn Header="Состав (что использовал)" Binding="{Binding Used}" Width="200"/>
+                            <DataGridTextColumn Header="DESCRIBE" Binding="{Binding Describe}" Width="300"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <Border DockPanel.Dock="Bottom" Background="#F5F7FA" Padding="6" BorderBrush="#D0D8E0" BorderThickness="0,1,0,0">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <TextBlock x:Name="VerSelectedCount" Text="Выбрано: 0" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <TextBlock x:Name="VerVisibleCount" Text="Отображено: 0" FontSize="10" Foreground="#718096" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                </DockPanel>
+            </TabItem>
+
+            <!-- 5. Итоговый отчёт -->
+            <TabItem Header="📋 Итоговый отчёт">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Background="White" Padding="6" BorderBrush="#D0D8E0" BorderThickness="0,0,0,1">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource ActionBtn}" Click="GenerateReport_Click" Content="📝 Сформировать отчёт" Margin="0,0,8,0"/>
+                            <Button Style="{StaticResource ToolBtn}" Click="ExportReport_Click" Content="💾 Сохранить отчёт"/>
+                            <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="8,0" Width="1"/>
+                            <TextBlock x:Name="ReportStats" Text="" FontSize="10" Foreground="#718096" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" DockPanel.Dock="Top">
+                        <TextBox x:Name="ReportBox" IsReadOnly="True" FontFamily="Consolas" FontSize="11"
+                                 Background="#FAFAFA" BorderBrush="#D0D8E0" BorderThickness="1"
+                                 Padding="8" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="600"/>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+
+            <!-- 6. Параметры (только в коллективной версии) -->
+            <TabItem Header="Параметры">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Background="#E3F2FD" Padding="6" BorderBrush="#90CAF9" BorderThickness="0,0,0,1">
+                        <TextBlock x:Name="ParamsInfo" Text="Подключение к БД инвентаризации (galaxy.golden, таблицы AS_1892_DescribeAIS_*)" 
+                                   FontWeight="Bold" Foreground="#0D47A1" FontSize="12" TextWrapping="Wrap"/>
+                    </Border>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="15" MaxWidth="640" HorizontalAlignment="Left">
+                            <GroupBox Header="Подключение к БД" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <Label Content="Сервер (алиас ASE, например galaxy):" ToolTip="Имя сервера ASE; для известных алиасов (galaxy, dev_golden, dev, prod) адрес подставится автоматически"/>
+                                    <TextBox x:Name="TbServer" Text="" ToolTip="Имя сервера ASE, например galaxy"/>
+                                    <Label Content="База данных:" ToolTip="Имя базы данных (golden)"/>
+                                    <TextBox x:Name="TbDatabase" Text="golden" ToolTip="Имя базы данных"/>
+                                    <Label Content="Логин:" ToolTip="Логин пользователя БД"/>
+                                    <TextBox x:Name="TbLogin" Text="" ToolTip="Логин для подключения к БД"/>
+                                    <Label Content="Пароль:" ToolTip="Пароль пользователя БД (маскируется, сохраняется локально вне git)"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <PasswordBox x:Name="PbPassword" PasswordChar="●" ToolTip="Пароль (маскируется)" Visibility="Visible"/>
+                                        <TextBox x:Name="TbPasswordVisible" ToolTip="Пароль (виден)" Visibility="Collapsed"/>
+                                        <CheckBox x:Name="CbShowPwd" Grid.Column="1" Content="Показать" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                  ToolTip="Показать/скрыть пароль" Checked="CbShowPwd_Checked" Unchecked="CbShowPwd_Unchecked"/>
+                                    </Grid>
+                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                        <Button x:Name="BtnTestConn" Content="Проверить подключение и загрузить данные" Padding="12,6"
+                                                ToolTip="Подключиться к БД, проверить доступность таблиц AS_1892_DescribeAIS_* и загрузить каталог объектов" Click="BtnTestConn_Click"/>
+                                        <CheckBox x:Name="CbSavePwd" Content="Запоминать пароль (локально, вне git)" Margin="16,0,0,0" VerticalAlignment="Center"
+                                                  ToolTip="Сохранять пароль в зашифрованном виде (DPAPI) в %LOCALAPPDATA%\N4.Rudiment.Team\settings.json"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </GroupBox>
+                            <GroupBox Header="Режим коллективной работы (роль: Участник)" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#2D3748" Margin="4,2">
+                                        Доступно участнику: просмотр всех вкладок, поиск и фильтры (F3/Shift+F3 по найденным),
+                                        ручное Согласовано и СТАТУС (ПКМ по строке), экспорт (MD/CSV/JSON), журнал изменений.
+                                    </TextBlock>
+                                    <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#C0392B" Margin="4,4,4,2">
+                                        Недоступно (для ведущего): Обновить данные, Авто-классификация, Построить DESCRIBE, Скрипт удаления (SQL).
+                                    </TextBlock>
+                                    <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="#4A5568" Margin="4,4,4,2">
+                                        Подсказки: тултипы — на заголовках колонок;
+                                        двойной клик по строке — цепочка от первоисточника (в окне цепочки — кнопка «Редактировать»);
+                                        выделение строк — клик по заголовку строки (серая колонка слева), несколько — через Shift/Ctrl; ПКМ — копирование и установка Согласовано/СТАТУС.
+                                    </TextBlock>
+                                </StackPanel>
+                            </GroupBox>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+
+            <!-- Скрытые старые гриды для совместимости (невидимые вкладки) -->
+            <TabItem Visibility="Collapsed">
+                <Grid>
+                    <DataGrid x:Name="SqlGrid" Visibility="Collapsed" MouseDoubleClick="Grid_DoubleClick"/>
+                    <DataGrid x:Name="PbGrid" Visibility="Collapsed" MouseDoubleClick="Grid_DoubleClick"/>
+                    <DataGrid x:Name="TkiGrid" Visibility="Collapsed" MouseDoubleClick="Grid_DoubleClick"/>
+                    <TextBlock x:Name="SqlSearchBox" Visibility="Collapsed"/>
+                    <TextBlock x:Name="PbSearchBox" Visibility="Collapsed"/>
+                    <TextBlock x:Name="TkiSearchBox" Visibility="Collapsed"/>
+                    <TextBlock x:Name="SqlSearchStatus" Visibility="Collapsed"/>
+                    <TextBlock x:Name="PbSearchStatus" Visibility="Collapsed"/>
+                    <TextBlock x:Name="TkiSearchStatus" Visibility="Collapsed"/>
+                    <ComboBox x:Name="SqlClassFilter" Visibility="Collapsed"/>
+                    <ComboBox x:Name="PbClassFilter" Visibility="Collapsed"/>
+                    <ComboBox x:Name="TkiTypeFilter" Visibility="Collapsed"/>
+                    <CheckBox x:Name="SqlShowOnlyUnclassified" Visibility="Collapsed"/>
+                    <CheckBox x:Name="PbShowOnlyUnclassified" Visibility="Collapsed"/>
+                    <TextBlock x:Name="SqlCount" Visibility="Collapsed"/>
+                    <TextBlock x:Name="PbCount" Visibility="Collapsed"/>
+                    <TextBlock x:Name="TkiCount" Visibility="Collapsed"/>
+                    <TextBlock x:Name="SqlSelectedCount" Visibility="Collapsed"/>
+                    <TextBlock x:Name="PbSelectedCount" Visibility="Collapsed"/>
+                    <TextBlock x:Name="TkiSelectedCount" Visibility="Collapsed"/>
+                    <TextBlock x:Name="SqlVisibleCount" Visibility="Collapsed"/>
+                    <TextBlock x:Name="PbVisibleCount" Visibility="Collapsed"/>
+                    <TextBlock x:Name="TkiVisibleCount" Visibility="Collapsed"/>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

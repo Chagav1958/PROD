@@ -1,0 +1,32 @@
+<Window x:Class="N4.Rudiment.Team.EditObjectWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="✏ Редактирование объекта" Width="580" Height="520"
+        WindowStartupLocation="CenterOwner" Background="#F5F7FA">
+    <DockPanel Margin="10">
+        <Border DockPanel.Dock="Top" Background="#1A3A60" Padding="8" CornerRadius="4">
+            <TextBlock x:Name="HeaderText" Text="Редактирование объекта" Foreground="White" FontWeight="Bold" FontSize="14"/>
+        </Border>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Content="OK — применить" Click="Ok_Click" Padding="14,5" Margin="0,0,8,0" Background="#2D7D2D" Foreground="White" BorderThickness="0" IsDefault="True"/>
+            <Button Content="Отмена" Click="Cancel_Click" Padding="14,5" IsCancel="True"/>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
+            <StackPanel>
+                <Label Content="Объект:" FontWeight="Bold"/>
+                <TextBox x:Name="TbName" IsReadOnly="True" Background="#E8EDF3" Padding="4"/>
+                <CheckBox x:Name="CbApproved" Content="Согласовано (пометить как рудимент)" Margin="0,12,0,0" FontSize="13"
+                          ToolTip="Ручное согласование участником. Сохраняется в ObjManual по кнопке «💾 Сохранить изменения»"/>
+                <Label Content="СТАТУС (ручной):" FontWeight="Bold" Margin="0,10,0,0"/>
+                <ComboBox x:Name="CbStatus" Padding="4"
+                          ToolTip="Ручной статус из справочника StatusList. Сохраняется в ObjManual по кнопке «💾 Сохранить изменения». Виден в колонке «СТАТУС»"/>
+                <Label Content="DESCRIBE:" FontWeight="Bold" Margin="0,10,0,0"/>
+                <TextBox x:Name="TbDescribe" AcceptsReturn="True" TextWrapping="Wrap" Height="170"
+                         VerticalScrollBarVisibility="Auto" Padding="4" FontFamily="Segoe UI"
+                         ToolTip="Описание объекта. Записывается в каталог (Obj) сразу при нажатии OK"/>
+                <TextBlock Margin="0,10,0,0" FontSize="11" Foreground="#4A5568" TextWrapping="Wrap"
+                           Text="Согласовано и СТАТУС попадут в очередь несохранённых изменений (кнопка «💾 Сохранить изменения» в главном окне). DESCRIBE записывается в каталог сразу."/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
