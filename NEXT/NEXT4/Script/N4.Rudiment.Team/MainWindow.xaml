@@ -1,6 +1,7 @@
 <Window x:Class="N4.Rudiment.Team.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:N4.Rudiment.Team"
         Title="NEXT4 N4-6 — Коллективная инвентаризация БД (AS-1892)" Height="1000" Width="1600"
         WindowStartupLocation="CenterScreen" Background="#F5F7FA">
     <Window.Resources>
@@ -141,8 +142,8 @@
                 <Button Style="{StaticResource ToolBtn}" Click="Refresh_Click" Content="🔄 Обновить данные" x:Name="BtnRefresh" ToolTip="Загрузить/обновить каталог объектов из galaxy.golden (заново читает AS_1892_DescribeAIS_*)"/>
                 <Button Style="{StaticResource ActionBtn}" Click="ClassifyAuto_Click" Content="🤖 Авто-классификация" x:Name="BtnClassify" IsEnabled="False" ToolTip="Доступно только ведущему (в полной версии N4.Rudiment)"/>
                 <Button Style="{StaticResource ActionBtn}" Click="BuildDescribe_Click" Content="📝 Построить DESCRIBE" x:Name="BtnDescribe" IsEnabled="False" ToolTip="Доступно только ведущему (в полной версии N4.Rudiment)"/>
-                <Button Style="{StaticResource ActionBtn}" Click="ExportSelected_Click" Content="📤 Экспорт выбранных" x:Name="BtnExportSel" ToolTip="Выгрузить выделенные объекты с полной информацией (MD/CSV/JSON)"/>
-                <Button Style="{StaticResource ActionBtn}" Click="ExportAll_Click" Content="📋 Экспорт всего" x:Name="BtnExportAll" ToolTip="Выгрузить все объекты с полной информацией (MD/CSV/JSON)"/>
+                <Button Style="{StaticResource ActionBtn}" Click="ExportSelected_Click" Content="📤 Экспорт выбранных" x:Name="BtnExportSel" ToolTip="Выгрузить выделенные объекты. Параметры выгрузки (Вид/Тип/БД/Статус) и формат (MD/CSV/JSON/SQL INSERT/SQL UPDATE/SQL с проверкой/HTML/XLS). По умолчанию: SQL/Table/golden"/>
+                <Button Style="{StaticResource ActionBtn}" Click="ExportAll_Click" Content="📋 Экспорт всего" x:Name="BtnExportAll" ToolTip="Выгрузить все объекты по параметрам выгрузки (Вид/Тип/БД/Статус) и формату (MD/CSV/JSON/SQL INSERT/SQL UPDATE/SQL с проверкой/HTML/XLS). По умолчанию: SQL/Table/golden"/>
                 <Button Style="{StaticResource ActionBtn}" Click="BtnSave_Click" Content="💾 Сохранить изменения" x:Name="BtnSave" ToolTip="Записать накопленные изменения ручной обработки (Согласовано/СТАТУС) в ObjManual + журнал изменений"/>
                 <Button Style="{StaticResource ToolBtn}" Click="OpenConflicts_Click" Content="⚠ Противоречия" x:Name="BtnConflicts" ToolTip="Объекты со статусом «Согласовано», которые используются в АИС (противоречие): список, причина, кто/когда согласовал"/>
                 <Button Style="{StaticResource ToolBtn}" Click="OpenJournal_Click" Content="📒 Журнал изменений" x:Name="BtnJournal" ToolTip="Открыть журнал изменений Согласовано и СТАТУС (AS_1892_DescribeAIS_ChangeLog)"/>
@@ -579,6 +580,11 @@
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
+            </TabItem>
+
+            <!-- Сервис wiki: подготовка и обновление страницы Confluence 985143066 (AS-1892, Э5) -->
+            <TabItem Header="🛰 Wiki">
+                <local:WikiSyncControl x:Name="WikiCtrl"/>
             </TabItem>
 
             <!-- Скрытые старые гриды для совместимости (невидимые вкладки) -->

@@ -31,6 +31,12 @@ namespace N4.Rudiment.Team
 {
     public partial class MainWindow : Window
     {
+        // .NET 6: кодировка 1251 (Windows-1251) требует регистрации провайдера CodePages.
+        static MainWindow()
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        }
+
         // ===================== НАСТРОЙКИ (локально, вне git) =====================
         private readonly string _configPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -92,6 +98,9 @@ namespace N4.Rudiment.Team
         public MainWindow()
         {
             InitializeComponent();
+            // Сервис wiki (Э5): данные подготовки — SQL Table «Используется в АИС» + правила полей
+            WikiCtrl.DataProvider = BuildWikiData;
+            WikiCtrl.InitializeControl();
             _userName = Environment.UserName;
             _hostName = Environment.MachineName;
             Loaded += MainWindow_Loaded;
@@ -2448,36 +2457,125 @@ namespace N4.Rudiment.Team
         }
 
         // ===================== ЭКСПОРТ =====================
+        // ЭКСПОРТ ВЫБРАННЫХ: диалог «Параметры выгрузки» -> фильтр выделенных строк.
+        // По умолчанию (замечание 30.09.2026): SQL / Table / golden / все статусы.
         async void ExportSelected_Click(object sender, RoutedEventArgs e)
         {
-            var rows = CollectExportRows(selectedOnly: true);
-            var byMark = false;
-            if (rows.Count == 0)
+            var dlg = new ExportOptionsWindow(KnownExportTypes(), KnownExportDbs()) { Owner = this };
+            if (dlg.ShowDialog() != true) return;
+            var opts = dlg.Options;
+
+            var selected = new List<object>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var g in AllGrids())
             {
-                rows = CollectExportRows(selectedOnly: false).Where(o => GetBoolProp(o, "Selected")).ToList();
-                byMark = rows.Count > 0;
+                foreach (var it in g.SelectedItems) AddExportRow(selected, seen, it);
+                foreach (var cell in g.SelectedCells) AddExportRow(selected, seen, cell.Item);
             }
-            if (rows.Count == 0)
+            if (selected.Count == 0)
             {
                 StatusDetails.Text = "Экспорт выбранных: нет выделенных строк";
                 MessageBox.Show(
-                    "Нет выделенных строк.\n\nВыделите строки в любом окне и нажмите «Экспорт выбранных».\n" +
-                    "В файл попадут выделенные объекты и полная информация о них.",
+                    "Нет выделенных строк.\n\nВыделите строки в любом окне (клик по заголовку строки; несколько — через Shift/Ctrl) " +
+                    "и нажмите «Экспорт выбранных».\nЛибо используйте «Экспорт всего».",
                     "Экспорт выбранных", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            var dlg = new SaveFileDialog { Filter = "Markdown|*.md|CSV|*.csv|JSON|*.json", FileName = "objects_selected.md" };
-            if (dlg.ShowDialog() == true)
-                await ExportAsync(dlg.FileName, rows, byMark ? "по отметкам" : "по выделению строк");
+            var filtered = selected.Where(r => MatchesExport(r, opts)).ToList();
+            if (filtered.Count == 0)
+            {
+                MessageBox.Show(
+                    $"Выделенные строки ({selected.Count}) не соответствуют параметрам выгрузки:\n" +
+                    $"Вид={opts.Kind}, Тип={opts.ObjType}, БД={opts.Db}, Статус={opts.Status}.\n\n" +
+                    "Измените параметры выгрузки либо уберите фильтры («Все»).",
+                    "Экспорт выбранных", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            var path = AskExportSavePath(opts, "selected");
+            if (path == null) return;
+            await ExportAsync(path, filtered, $"по выделению строк ({filtered.Count} из {selected.Count})", opts);
         }
 
+        // ЭКСПОРТ ВСЕГО: диалог «Параметры выгрузки» -> фильтр всех объектов.
         async void ExportAll_Click(object sender, RoutedEventArgs e)
         {
-            var rows = CollectExportRows(selectedOnly: false);
-            if (rows.Count == 0) { StatusDetails.Text = "Экспорт всего: нет данных"; return; }
-            var dlg = new SaveFileDialog { Filter = "Markdown|*.md|CSV|*.csv|JSON|*.json", FileName = "objects_all.md" };
-            if (dlg.ShowDialog() == true)
-                await ExportAsync(dlg.FileName, rows, "все объекты");
+            var dlg = new ExportOptionsWindow(KnownExportTypes(), KnownExportDbs()) { Owner = this };
+            if (dlg.ShowDialog() != true) return;
+            var opts = dlg.Options;
+
+            var all = new List<object>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var r in AllObjects) AddExportRow(all, seen, r);
+            foreach (var r in ConfirmedAll) AddExportRow(all, seen, r);
+            foreach (var r in UnconfirmedAll) AddExportRow(all, seen, r);
+            foreach (var r in VersionedTables) AddExportRow(all, seen, r);
+            foreach (var g in AllGrids())
+                foreach (var it in g.Items) AddExportRow(all, seen, it);
+
+            var filtered = all.Where(r => MatchesExport(r, opts)).ToList();
+            if (filtered.Count == 0)
+            {
+                StatusDetails.Text = "Экспорт всего: нет данных по параметрам";
+                MessageBox.Show(
+                    $"Нет объектов, соответствующих параметрам выгрузки:\n" +
+                    $"Вид={opts.Kind}, Тип={opts.ObjType}, БД={opts.Db}, Статус={opts.Status}.",
+                    "Экспорт всего", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            var path = AskExportSavePath(opts, "all");
+            if (path == null) return;
+            await ExportAsync(path, filtered, $"все объекты ({filtered.Count} из {all.Count})", opts);
+        }
+
+        // Диалог сохранения файла: фильтр и имя по выбранному формату.
+        string AskExportSavePath(ExportOptions o, string what)
+        {
+            var dlg = new SaveFileDialog { Filter = o.FormatFilter(), FileName = o.FormatDefaultName() };
+            return dlg.ShowDialog() == true ? dlg.FileName : null;
+        }
+
+        // Фильтр строки по параметрам выгрузки (Вид/Тип/БД/Статус).
+        bool MatchesExport(object row, ExportOptions o)
+        {
+            if (o.Kind != "Все" && !string.Equals(GetStringProp(row, "Kind"), o.Kind, StringComparison.OrdinalIgnoreCase))
+                return false;
+            if (o.ObjType != "Все" && !string.Equals(GetStringProp(row, "ObjType"), o.ObjType, StringComparison.OrdinalIgnoreCase))
+                return false;
+            if (o.Db != "Все" && !string.Equals(GetStringProp(row, "Db"), o.Db, StringComparison.OrdinalIgnoreCase))
+                return false;
+            if (o.Status != "Все")
+            {
+                var st = GetStringProp(row, "ConfirmStatus");
+                if (string.IsNullOrEmpty(st)) st = IsConfirmedRow(row) ? "Используется в АИС" : "Не используется";
+                if (!string.Equals(st, o.Status, StringComparison.OrdinalIgnoreCase)) return false;
+            }
+            return true;
+        }
+
+        // «Используется в АИС»: по набору _confirmedSet либо по ConfirmStatus строки.
+        bool IsConfirmedRow(object row)
+        {
+            var name = GetStringProp(row, "Name");
+            if (!string.IsNullOrEmpty(name) && _confirmedSet.Contains(name)) return true;
+            return string.Equals(GetStringProp(row, "ConfirmStatus"), "Используется в АИС", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Уникальные типы объектов для диалога «Параметры выгрузки».
+        List<string> KnownExportTypes()
+        {
+            var set = new HashSet<string>();
+            foreach (var r in AllObjects) { if (!string.IsNullOrEmpty(r.ObjType)) set.Add(r.ObjType); }
+            foreach (var r in VersionedTables) { if (!string.IsNullOrEmpty(r.ObjType)) set.Add(r.ObjType); }
+            return set.ToList();
+        }
+
+        // Уникальные БД (golden/mis) для диалога «Параметры выгрузки».
+        List<string> KnownExportDbs()
+        {
+            var set = new HashSet<string>();
+            foreach (var r in AllObjects) { if (!string.IsNullOrEmpty(r.Db)) set.Add(r.Db); }
+            foreach (var r in VersionedTables) { if (!string.IsNullOrEmpty(r.Db)) set.Add(r.Db); }
+            return set.ToList();
         }
 
         List<object> CollectExportRows(bool selectedOnly)
@@ -2592,56 +2690,133 @@ namespace N4.Rudiment.Team
         string Escape(string s) => "\"" + (s?.Replace("\"", "\"\"") ?? "") + "\"";
         string EscapeMd(string s) => (s?.Replace("|", "\\|").Replace("\n", " ").Replace("\r", "") ?? "");
 
-        async Task ExportAsync(string path, List<object> rows, string mode)
+        async Task ExportAsync(string path, List<object> rows, string mode, ExportOptions o)
         {
             ShowProgress($"Экспорт: {rows.Count} объектов...", true);
-            var records = rows.Select(ToExportRecord).Where(d => d.Count > 0).ToList();
-            var count = records.Count;
             await Task.Run(() =>
             {
-                var ext = Path.GetExtension(path).ToLower();
-                if (ext == ".json")
+                try
                 {
-                    var data = new { generated = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), count, objects = records };
-                    File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(data, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
-                }
-                else if (ext == ".csv")
-                {
-                    var fields = OrderedFields(records);
-                    var sbCsv = new StringBuilder();
-                    sbCsv.AppendLine(string.Join(",", fields.Select(Escape)));
-                    foreach (var r in records)
-                        sbCsv.AppendLine(string.Join(",", fields.Select(f => Escape(r.TryGetValue(f, out var v) ? EscapeFlattened(v) : ""))));
-                    File.WriteAllText(path, sbCsv.ToString(), Encoding.UTF8);
-                }
-                else
-                {
-                    var fields = OrderedFields(records);
-                    var sbMd = new StringBuilder();
-                    sbMd.AppendLine("# NEXT4 N4-6 — Экспорт объектов (коллективная инвентаризация)");
-                    sbMd.AppendLine($"*Сгенерирован: {DateTime.Now:yyyy-MM-dd HH:mm:ss}*");
-                    sbMd.AppendLine($"*Объектов: {count} ({mode})*");
-                    sbMd.AppendLine();
-                    for (int i = 0; i < records.Count; i++)
+                    switch (o.Format)
                     {
-                        var r = records[i];
-                        var nm = EscapeFlattened(r.TryGetValue("Name", out var n) ? n : "(без имени)");
-                        sbMd.AppendLine($"## {i + 1}. {nm}");
-                        sbMd.AppendLine();
-                        foreach (var f in fields)
-                        {
-                            if (!r.TryGetValue(f, out var v)) continue;
-                            if (string.IsNullOrWhiteSpace(v)) v = "—";
-                            sbMd.AppendLine($"- **{FieldLabel(f)}:** {EscapeMd(v)}");
-                        }
-                        sbMd.AppendLine();
+                        case ExportFormat.Markdown:
+                        case ExportFormat.Csv:
+                        case ExportFormat.Json:
+                            WritePlainExport(path, rows, o);
+                            break;
+                        case ExportFormat.SqlInsert:
+                        case ExportFormat.SqlUpdate:
+                        case ExportFormat.SqlCheck:
+                            WriteSqlExport(path, rows, o);
+                            break;
+                        case ExportFormat.Html:
+                            File.WriteAllText(path,
+                                ExportFormats.BuildHtml(BuildWikiRecords(rows, o), "Таблицы для системы AIS (выгрузка ДО_NEXT)"),
+                                Encoding.UTF8);
+                            break;
+                        case ExportFormat.Xls:
+                            File.WriteAllText(path,
+                                ExportFormats.BuildXls(BuildWikiRecords(rows, o), "Таблицы для системы AIS"),
+                                new UTF8Encoding(true));
+                            break;
                     }
-                    File.WriteAllText(path, sbMd.ToString(), Encoding.UTF8);
+                }
+                catch (Exception ex)
+                {
+                    Dispatcher.Invoke(() =>
+                    {
+                        ShowProgress("Ошибка экспорта", false);
+                        MessageBox.Show("Ошибка экспорта: " + ex.Message, "Экспорт", MessageBoxButton.OK, MessageBoxImage.Error);
+                    });
+                    return;
                 }
                 Dispatcher.Invoke(() => ShowProgress("Экспорт завершен", false));
             });
-            MessageBox.Show($"Экспортировано объектов: {count} ({mode})\nФайл: {Path.GetFileName(path)}");
-            StatusDetails.Text = $"Экспорт: {count} объектов -> {Path.GetFileName(path)}";
+            MessageBox.Show($"Экспортировано объектов: {rows.Count} ({mode})\nФормат: {o.FormatLabel()}\nФайл: {Path.GetFileName(path)}");
+            StatusDetails.Text = $"Экспорт: {rows.Count} объектов -> {Path.GetFileName(path)}";
+        }
+
+        // MD/CSV/JSON — прежние форматы (поля реестра ДО_NEXT).
+        void WritePlainExport(string path, List<object> rows, ExportOptions o)
+        {
+            var records = rows.Select(ToExportRecord).Where(d => d.Count > 0).ToList();
+            var count = records.Count;
+            if (o.Format == ExportFormat.Json)
+            {
+                var data = new { generated = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), count, objects = records };
+                File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(data,
+                    new System.Text.Json.JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
+                return;
+            }
+            if (o.Format == ExportFormat.Csv)
+            {
+                var fields = OrderedFields(records);
+                var sbCsv = new StringBuilder();
+                sbCsv.AppendLine(string.Join(",", fields.Select(Escape)));
+                foreach (var r in records)
+                    sbCsv.AppendLine(string.Join(",", fields.Select(f => Escape(r.TryGetValue(f, out var v) ? EscapeFlattened(v) : ""))));
+                File.WriteAllText(path, sbCsv.ToString(), Encoding.UTF8);
+                return;
+            }
+            var fieldsMd = OrderedFields(records);
+            var sbMd = new StringBuilder();
+            sbMd.AppendLine("# NEXT4 N4-6 — Экспорт объектов (коллективная инвентаризация)");
+            sbMd.AppendLine($"*Сгенерирован: {DateTime.Now:yyyy-MM-dd HH:mm:ss}*");
+            sbMd.AppendLine($"*Объектов: {count}*");
+            sbMd.AppendLine();
+            for (int i = 0; i < records.Count; i++)
+            {
+                var r = records[i];
+                var nm = EscapeFlattened(r.TryGetValue("Name", out var n) ? n : "(без имени)");
+                sbMd.AppendLine($"## {i + 1}. {nm}");
+                sbMd.AppendLine();
+                foreach (var f in fieldsMd)
+                {
+                    if (!r.TryGetValue(f, out var v)) continue;
+                    if (string.IsNullOrWhiteSpace(v)) v = "—";
+                    sbMd.AppendLine($"- **{FieldLabel(f)}:** {EscapeMd(v)}");
+                }
+                sbMd.AppendLine();
+            }
+            File.WriteAllText(path, sbMd.ToString(), Encoding.UTF8);
+        }
+
+        // SQL INSERT / UPDATE / с проверкой -> файл .sql (Windows-1251 без BOM, для isql/dbArtisan).
+        void WriteSqlExport(string path, List<object> rows, ExportOptions o)
+        {
+            const string table = "AS_1892_DescribeAIS_Report";
+            var recs = BuildWikiRecords(rows, o);
+            string sql = o.Format switch
+            {
+                ExportFormat.SqlInsert => ExportFormats.BuildSqlInsert(recs, table),
+                ExportFormat.SqlUpdate => ExportFormats.BuildSqlUpdate(recs, table),
+                _ => ExportFormats.BuildSqlCheck(recs, table)
+            };
+            File.WriteAllBytes(path, Encoding.GetEncoding(1251).GetBytes(sql));
+        }
+
+        // Строки реестра в wiki-записи (18 колонок + BaseDb) с правилами полей аНАЛИТИКА.
+        List<WikiRec> BuildWikiRecords(List<object> rows, ExportOptions o)
+        {
+            var recs = new List<WikiRec>(rows.Count);
+            int num = 0;
+            foreach (var r in rows)
+                recs.Add(WikiRec.FromRow(r, ++num, IsConfirmedRow(r), o.ApplyWikiRules));
+            return recs;
+        }
+
+        // Данные для вкладки «🛰 Wiki»: SQL Table «Используется в АИС» (правила полей применены).
+        List<WikiRec> BuildWikiData()
+        {
+            var recs = new List<WikiRec>();
+            int num = 0;
+            foreach (var r in ConfirmedAll)
+            {
+                if (!string.Equals(r.Kind, "SQL", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!string.Equals(r.ObjType, "Table", StringComparison.OrdinalIgnoreCase)) continue;
+                recs.Add(WikiRec.FromRow(r, ++num, true, true));
+            }
+            return recs;
         }
 
         // ===================== ИТОГОВЫЙ ОТЧЁТ =====================

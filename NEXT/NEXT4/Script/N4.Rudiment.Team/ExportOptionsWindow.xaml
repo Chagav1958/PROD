@@ -1,0 +1,96 @@
+<Window x:Class="N4.Rudiment.Team.ExportOptionsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Параметры выгрузки" Width="480" Height="620"
+        WindowStartupLocation="CenterOwner" Background="#F5F7FA"
+        ResizeMode="NoResize" ShowInTaskbar="False" FontFamily="Segoe UI">
+    <Window.Resources>
+        <Style TargetType="Button" x:Key="ToolBtn">
+            <Setter Property="Margin" Value="4,2"/>
+            <Setter Property="Padding" Value="14,6"/>
+            <Setter Property="Background" Value="#1A3A60"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style TargetType="Button" x:Key="ActionBtn" BasedOn="{StaticResource ToolBtn}">
+            <Setter Property="Background" Value="#2D7D2D"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style TargetType="TextBlock" x:Key="Hint">
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Foreground" Value="#4A5568"/>
+            <Setter Property="Margin" Value="4,1"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style TargetType="Label">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="#2D3748"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Margin" Value="4,2"/>
+            <Setter Property="Padding" Value="4,2"/>
+            <Setter Property="MinWidth" Value="220"/>
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="14">
+        <!-- Кнопки -->
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Style="{StaticResource ActionBtn}" x:Name="BtnOk" Content="Экспорт" Click="Ok_Click" IsDefault="True"/>
+            <Button Style="{StaticResource ToolBtn}" x:Name="BtnCancel" Content="Отмена" Click="Cancel_Click" IsCancel="True" Margin="10,2,0,2"/>
+        </StackPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <GroupBox Header="Параметры (фильтр объектов)" Margin="0,0,0,12">
+                    <StackPanel Margin="6,4">
+                        <Label Content="Вид объекта (PB/SQL):" ToolTip="По умолчанию — SQL"/>
+                        <ComboBox x:Name="CbKind" ToolTip="Вид: Все / PB / SQL"/>
+                        <Label Content="Тип объекта:" ToolTip="По умолчанию — Table"/>
+                        <ComboBox x:Name="CbType" ToolTip="Тип: Table / Procedure и др."/>
+                        <Label Content="База данных (для SQL):" ToolTip="По умолчанию — golden"/>
+                        <ComboBox x:Name="CbDb" ToolTip="БД объекта: Все / golden / mis"/>
+                        <Label Content="Статус использования:" ToolTip="Статус из вкладок ДО_NEXT"/>
+                        <ComboBox x:Name="CbStatus" ToolTip="Все / Используется в АИС / Островной / Не используется"/>
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox Header="Формат файла" Margin="0,0,0,12">
+                    <Grid Margin="6,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <RadioButton x:Name="RdoMd" Content="Markdown (.md)" GroupName="Fmt" Margin="4,2" Checked="Fmt_Checked"/>
+                            <RadioButton x:Name="RdoCsv" Content="CSV (.csv)" GroupName="Fmt" Margin="4,2" Checked="Fmt_Checked"/>
+                            <RadioButton x:Name="RdoJson" Content="JSON (.json)" GroupName="Fmt" Margin="4,2" Checked="Fmt_Checked"/>
+                            <RadioButton x:Name="RdoSqlIns" Content="SQL INSERT (ASA)" GroupName="Fmt" Margin="4,2" Checked="Fmt_Checked"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <RadioButton x:Name="RdoSqlUpd" Content="SQL UPDATE (ASA)" GroupName="Fmt" Margin="4,2" Checked="Fmt_Checked"/>
+                            <RadioButton x:Name="RdoSqlChk" Content="SQL с проверкой (ASA)" GroupName="Fmt" Margin="4,2" Checked="Fmt_Checked"
+                                         ToolTip="Есть строка в таблице — UPDATE, нет — INSERT"/>
+                            <RadioButton x:Name="RdoHtml" Content="HTML" GroupName="Fmt" Margin="4,2" Checked="Fmt_Checked"/>
+                            <RadioButton x:Name="RdoXls" Content="XLS (Excel 2003 XML)" GroupName="Fmt" Margin="4,2" Checked="Fmt_Checked"/>
+                        </StackPanel>
+                    </Grid>
+                </GroupBox>
+
+                <CheckBox x:Name="CbRules" Content="Заполнять поля wiki-реестра (для объектов «Используется в АИС»)" Margin="4,2"
+                          FontSize="11" IsChecked="True"
+                          ToolTip="Для SQL-таблиц со статусом «Используется в АИС»: «Что переносить в PostgreSQL» = DDL/Данные, «УЖЕ ОПИСАНА РАНЕЕ» = YES, «Мастер система» = AIS (golden) / SYBASE (mis)"/>
+                <TextBlock Style="{StaticResource Hint}" Margin="4,8,4,2">
+                    HTML и XLS — таблица из 18 колонок как на странице wiki «Таблицы для системы AIS».
+                    SQL-выгрузки (INSERT / UPDATE / с проверкой) предназначены для таблицы AS_1892_DescribeAIS_Report
+                    (проверка: строка по obj_name есть — UPDATE, нет — INSERT; строго ASA/Sybase).
+                    Файлы .sql записываются в кодировке Windows-1251 (для isql/dbArtisan), остальные — UTF-8.
+                </TextBlock>
+                <TextBlock Style="{StaticResource Hint}" Foreground="#C0392B" Margin="4,4">
+                    По умолчанию: SQL / Table / golden / все статусы. Параметры можно изменять и комбинировать.
+                </TextBlock>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

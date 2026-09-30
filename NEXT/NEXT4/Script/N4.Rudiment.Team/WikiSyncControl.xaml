@@ -1,0 +1,95 @@
+<UserControl x:Class="N4.Rudiment.Team.WikiSyncControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Segoe UI" Background="#F5F7FA">
+    <DockPanel>
+        <!-- 1. Настройки подключения к Confluence -->
+        <Border DockPanel.Dock="Top" Background="#E3F2FD" BorderBrush="#90CAF9" BorderThickness="0,0,0,1" Padding="6">
+            <WrapPanel>
+                <Label Content="URL:"/>
+                <TextBox x:Name="TbUrl" Width="230" VerticalContentAlignment="Center" Margin="0,2" ToolTip="Адрес wiki (без /rest/...): https://wiki.renins.com"/>
+                <Label Content="PageId:"/>
+                <TextBox x:Name="TbPageId" Width="90" VerticalContentAlignment="Center" Margin="0,2" ToolTip="ID страницы Confluence (985143066)"/>
+                <Label Content="User:"/>
+                <TextBox x:Name="TbUser" Width="130" VerticalContentAlignment="Center" Margin="0,2" ToolTip="Логин для Confluence API (Basic auth)"/>
+                <TextBlock Text="Пароль — файл %USERPROFILE%\.ais-secrets\opencode\confluence_password.txt (1 строка, вне git; значение не показываем)"
+                           VerticalAlignment="Center" Margin="10,0" FontSize="10" Foreground="#4A5568" TextWrapping="Wrap" MaxWidth="430"/>
+            </WrapPanel>
+        </Border>
+
+        <!-- 2. Кнопки действий -->
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,6">
+            <Button x:Name="BtnRefresh" Content="🔄 Обновить данные" Click="Refresh_Click" Margin="0,0,6,0" Padding="12,6" Background="#1A3A60" Foreground="White" BorderThickness="0" Cursor="Hand" FontSize="12"
+                    ToolTip="Пересобрать наши записи (SQL Table «Используется в АИС» + правила полей)"/>
+            <Button x:Name="BtnFetch" Content="📥 Скачать с wiki" Click="Fetch_Click" Margin="0,0,6,0" Padding="12,6" Background="#1A3A60" Foreground="White" BorderThickness="0" Cursor="Hand" FontSize="12"
+                    ToolTip="GET страницы (body.storage+version) и парсинг таблицы (18 колонок)"/>
+            <Button x:Name="BtnDiff" Content="🔍 Расхождения" Click="Diff_Click" Margin="0,0,6,0" Padding="12,6" Background="#1A3A60" Foreground="White" BorderThickness="0" Cursor="Hand" FontSize="12"
+                    ToolTip="Сравнить наши данные с текущими wiki: новых / изменённых / совпавших"/>
+            <Button x:Name="BtnBackup" Content="💾 Бэкап прежних данных" Click="Backup_Click" Margin="0,0,6,0" Padding="12,6" Background="#2D7D2D" Foreground="White" BorderThickness="0" Cursor="Hand" FontSize="12"
+                    ToolTip="Сохранить текущее (скачанное) состояние страницы в backups\" />
+            <Button x:Name="BtnApply" Content="🚀 Применить изменения" Click="Apply_Click" Margin="0,0,6,0" Padding="12,6" Background="#2D7D2D" Foreground="White" BorderThickness="0" Cursor="Hand" FontSize="12" FontWeight="Bold"
+                    ToolTip="Merge: прежние строки wiki + обновлённые поля + новые строки; авто-бэкап; PUT версии+1"/>
+            <Button x:Name="BtnRestore" Content="♻ Восстановить из бэкапа" Click="Restore_Click" Margin="0,0,6,0" Padding="12,6" Background="#B26A00" Foreground="White" BorderThickness="0" Cursor="Hand" FontSize="12"
+                    ToolTip="Вернуть прежние данные из выбранного бэкапа (PUT)"/>
+        </StackPanel>
+
+        <!-- 3. Статус -->
+        <Border DockPanel.Dock="Top" Background="#FFF8E1" BorderBrush="#FFE082" BorderThickness="0,0,0,1" Padding="8,4">
+            <TextBlock x:Name="WikiStatus" FontWeight="Bold" Foreground="#6D4C00" FontSize="11"
+                       Text="Сервис синхронизации с wiki. Скачайте текущие данные, проверьте расхождения, сделайте бэкап, примените изменения."/>
+        </Border>
+
+        <!-- 4. Гриды данных -->
+        <Grid Margin="8,6,8,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="360"/>
+            </Grid.ColumnDefinitions>
+
+            <GroupBox Grid.Column="0" Header="Наши данные (подготовка)" Margin="0,0,4,0">
+                <DataGrid x:Name="GridOurs" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended"
+                          RowHeaderWidth="0" FontSize="11">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="№" Binding="{Binding Num}" Width="36"/>
+                        <DataGridTextColumn Header="ИМЯ ТАБЛИЦЫ" Binding="{Binding ObjName}" Width="150"/>
+                        <DataGridTextColumn Header="УЖЕ ОПИСАНА" Binding="{Binding DescribedEarlier}" Width="80"/>
+                        <DataGridTextColumn Header="ОПИСАНИЕ" Binding="{Binding Description}" Width="220"/>
+                        <DataGridTextColumn Header="Мастер система" Binding="{Binding MasterSystem}" Width="90"/>
+                        <DataGridTextColumn Header="Перенос в PG" Binding="{Binding ToPostgres}" Width="90"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </GroupBox>
+
+            <GroupBox Grid.Column="1" Header="Текущие данные wiki" Margin="4,0">
+                <DataGrid x:Name="GridWiki" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended"
+                          RowHeaderWidth="0" FontSize="11">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="№" Binding="{Binding Num}" Width="36"/>
+                        <DataGridTextColumn Header="ИМЯ ТАБЛИЦЫ" Binding="{Binding ObjName}" Width="150"/>
+                        <DataGridTextColumn Header="УЖЕ ОПИСАНА" Binding="{Binding DescribedEarlier}" Width="80"/>
+                        <DataGridTextColumn Header="ОПИСАНИЕ" Binding="{Binding Description}" Width="220"/>
+                        <DataGridTextColumn Header="Мастер система" Binding="{Binding MasterSystem}" Width="90"/>
+                        <DataGridTextColumn Header="Перенос в PG" Binding="{Binding ToPostgres}" Width="90"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </GroupBox>
+
+            <GroupBox Grid.Column="2" Header="Бэкапы (для восстановления)" Margin="4,0,0,0">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Bottom" FontSize="10" Foreground="#4A5568" TextWrapping="Wrap" Margin="0,6,0,0">
+                        Бэкапы хранятся в backups\ рядом с exe (JSON: id, version, title, bodyHtml).
+                        Для восстановления выберите бэкап и нажмите «Восстановить из бэкапа».
+                    </TextBlock>
+                    <ListBox x:Name="LbBackups" FontSize="11" DisplayMemberPath="Name" ToolTip="Список бэкапов"/>
+                </DockPanel>
+            </GroupBox>
+        </Grid>
+
+        <!-- 5. Журнал -->
+        <TextBox x:Name="WikiLog" DockPanel.Dock="Bottom" IsReadOnly="True" TextWrapping="Wrap"
+                 FontFamily="Consolas" FontSize="11" Background="#FAFAFA" BorderBrush="#D0D8E0"
+                 BorderThickness="1" Padding="6" MinHeight="110" Margin="8,0,8,8"
+                 VerticalScrollBarVisibility="Auto"/>
+    </DockPanel>
+</UserControl>

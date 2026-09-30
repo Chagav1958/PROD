@@ -1,0 +1,110 @@
+================================================================================
+ПЛАН РЕАЛИЗАЦИИ: AS-1892-N4-7 — Доработки ДО_NEXT (N4.Rudiment.Team)
+Дата: 30.09.2026 | Статус: в работе (утверждён ответами пользователя 30.09.2026)
+================================================================================
+
+ЦЕЛЬ
+----
+1. Кнопки ЭКСПОРТ ВЫБРАННЫХ / ЭКСПОРТ ВСЕГО: по умолчанию выгружать объекты
+   SQL типа Table БД golden; предусмотреть диалог «Параметры выгрузки»
+   (Вид PB/SQL, Тип, БД golden/mis, Статус, применение правил полей, Формат).
+2. Новые форматы выгрузки: SQL INSERT, SQL UPDATE, SQL с проверкой
+   (есть строка -> UPDATE, нет -> INSERT; ASA), html, xls.
+   Таблица назначения SQL-выгрузок: AS_1892_DescribeAIS_Report (golden).
+   html/xls — 18 колонок как таблица wiki «Таблицы для системы AIS»
+   (pageId 985143066).
+3. Сервис wiki (вкладка в ДО_NEXT): подготовка данных -> проверка расхождений ->
+   бэкап прежних данных -> подтверждение -> обновление страницы Confluence
+   (REST API). Восстановление прежних данных по команде из бэкапа.
+   Бэкапы: папка backups\ рядом с exe (JSON с датой/временем).
+4. Правила заполнения полей ТОЛЬКО для объектов со статусом «Используется в АИС»
+   (SQL Table):
+     - «Что переносить в PostgreSQL» (to_postgres) = 'DDL/Данные'
+     - «УЖЕ ОПИСАНА РАНЕЕ» (described_earlier) = 'YES'
+     - «Мастер система» (master_system) = 'AIS' если Db=golden, иначе 'SYBASE' (mis)
+
+ВЫБОРЫ ПОЛЬЗОВАТЕЛЯ (30.09.2026)
+---------------------------------
+- Параметры выгрузки: диалог (Вид/Тип/БД/Статус/Формат).
+- SQL-выгрузки -> таблица AS_1892_DescribeAIS_Report.
+- html/xls -> колонки как таблица wiki (18).
+- Сервис wiki -> вкладка в ДО_NEXT; обновление через REST; токен/пароль локально
+  (вне git): %USERPROFILE%\.ais-secrets\opencode\confluence_password.txt (1 строка,
+  8 символов, без логина); логин (User) — в param.ini секция [CONFLUENCE].
+- Правила полей (п.4) -> только «Используется в АИС».
+- Бэкап -> папка приложения backups\.
+
+ЭТАПЫ
+-----
+[x] Э0. Исследование: код экспорта (MD/CSV/JSON), модель RudimentRow,
+    статусы (ConfirmStatus: Используется в АИС/Островной/Не используется,
+    набор _confirmedSet), wiki-страница 985143066 (18 колонок = колонки
+    AS_1892_DescribeAIS_Report), секреты Confluence. План утверждён.
+[x] Э1. Диалог «Параметры выгрузки» ExportOptionsWindow (xaml/cs):
+     Вид (Все/PB/SQL), Тип (Все/Table/Procedure/Function/View/Trigger),
+     БД (Все/golden/mis), Статус (Все/Используется в АИС/Островной/Не используется),
+     галка «Правила полей wiki» (вкл), Формат
+     (md/csv/json/sql-insert/sql-update/sql-check/html/xls).
+     Интеграция: BtnExportSel/BtnExportAll -> открыть диалог -> фильтрация строк
+     -> вызов ExportAsync с параметрами. По умолчанию: SQL, Table, golden, Все статусы.
+ [x] Э2. Генераторы SQL (ExportFormats.cs): INSERT / UPDATE / с проверкой (ASA)
+     в AS_1892_DescribeAIS_Report. Экранирование ' (удвоение), пустые varchar -> NULL,
+     в UPDATE — обновлять только НЕПУСТЫЕ поля (не затирать данные wiki),
+     в INSERT — все колонки (пустые -> NULL). obj_num = № по порядку.
+     Кодировка: Windows-1251 без BOM (CodePagesEncodingProvider, пакет 6.0.0).
+     Проверено self-test'ом (3 стаба: golden/mis/PB; экранирование, NULL, no-op, go).
+ [x] Э3. HTML (18 колонок wiki) + XLS (SpreadsheetML 2003 XML, без NuGet-пакетов).
+     Проверено self-test'ом: 18 колонок, кириллица в UTF-8, xls — с BOM.
+ [x] Э4. Правила полей wiki (общий компонент WikiRec.FromRow): для строк
+     «Используется в АИС» + SQL: to_postgres='DDL/Данные',
+     described_earlier='YES', master_system='AIS'/'SYBASE' (по Db);
+     используется во всех форматах и в сервисе wiki.
+ [x] Э5. Сервис wiki: ConfluenceApi.cs (GET страницы body.storage+version, PUT
+     с X-Atlassian-Token: nocheck), парсер HTML-таблицы (18 колонок),
+     сравнение по имени (новые/изменённые/совпавшие/расхождения),
+     бэкап в backups\wiki_<дата-время>.json, предпросмотр и подтверждение,
+     применение (дополнение таблицы нашими строками; замена ТОЛЬКО таблицы
+     «ИМЯ ТАБЛИЦЫ» в body), восстановление из бэкапа (список бэкапов).
+     Вкладка «🛰 Wiki» в MainTabControl (UserControl WikiSyncControl, 6 кнопок:
+     Обновить данные / Скачать с wiki / Расхождения / Бэкап / Применить /
+     Восстановить; настройки Url/PageId/User из [CONFLUENCE] параметров, пароль —
+     секретный файл вне git). Сборка Debug: 0 ошибок. Live-проверка REST —
+     при первом запуске пользователем (нужен доступ к wiki и файл секрета).
+ [ ] Э6. Сборка: Stop-Process прежнего экземпляра + dotnet publish single-file;
+     раскладка в 4 папки (\\servdev\Software\AI\AS-1892, C:\AIS\Tools\N4.Rudiment.Team,
+     Z:\AI\AS-1892, publish); param.ini + секция [CONFLUENCE]; README/INSTRUCTION.
+ [ ] Э7. Знания MCP (сводная запись) + локальные коммиты (без push).
+
+СЛЕДУЮЩИЙ ШАГ
+-------------
+Э6 (в работе): Stop-Process прежнего экземпляра + dotnet publish single-file
+(Release) в 4 папки (\\servdev\Software\AI\AS-1892, C:\AIS\Tools\N4.Rudiment.Team,
+Z:\AI\AS-1892, publish); секция [CONFLUENCE] уже добавлена в publish\param.ini
+(User= пустой — впишется при установке; пароль — секретный файл вне git);
+README/INSTRUCTION с инструкцией по секрету Confluence (opencode setup).
+После Э6 — Э7: сводное знание MCP (не дробить) + локальные коммиты (без push).
+
+ОЧЕРЕДЬ ДОРОГИХ ПОДЗАДАЧ
+-------------------------
+(нет — задача решается «дешёвой» LLM поэтапно)
+
+ОГРАНИЧЕНИЯ И ЗАМЕТКИ
+---------------------
+- .ps1 НЕ создавать (правило AGENTS).
+- Секреты в git НЕ попадают: пароль Confluence читается из
+  %USERPROFILE%\.ais-secrets\opencode\confluence_password.txt; sql-пароль — env ODBC_PWD.
+- xls без NuGet-пакетов (кэша NPOI/ClosedXML/EPPlus нет) -> SpreadsheetML 2003.
+- Перед dotnet build: убить запущенный N4.Rudiment.Team.exe.
+- Статус «Используется в АИС» в коде: ConfirmStatus == "Используется в АИС"
+  (BuildAllRows: confirmed.Contains -> status="Используется в АИС") либо _confirmedSet.
+- Wiki-страница: title «Таблицы для системы AIS», space SybaseBA, version 2,
+  18 колонок таблицы (№№, ИМЯ ТАБЛИЦЫ, УЖЕ ОПИСАНА РАНЕЕ, ОПИСАНИЕ,
+  КОЛИЧЕСТВО ПОЛЕЙ, КОЛИЧЕСТВО ИНДЕКСОВ, КОЛИЧЕСТВО ЧТЕНИЙ, РАЗМЕР ТАБЛИЦЫ (KB),
+  КОЛ.СТРОК В ТАБЛИЦЕ, CRUD/ONLY READ, Мастер система, Что переносить в PostgreSQL,
+  Перенесено в PostgreSQL (DDL), Репликация, Синхронизация данных,
+  Время выгрузки/загрузки/построение индексов (мин.), ПРИЗНАК PROXY, КУДА СМОТРИТ PROXY).
+- Соответствие колонок таблице AS_1892_DescribeAIS_Report:
+  obj_name|described_earlier|obj_desc|fields_cnt|indexes_cnt|reads_cnt|size_kb|
+  rows_cnt|crud_read_only|master_system|to_postgres|moved_postgres_ddl|
+  replication_flag|data_sync|load_time_min|is_proxy|proxy_target|base_db.
+================================================================================
