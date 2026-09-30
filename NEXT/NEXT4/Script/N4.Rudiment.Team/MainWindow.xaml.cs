@@ -81,6 +81,12 @@ namespace N4.Rudiment.Team
         // Согласовано / СТАТУС (ObjManual)
         HashSet<string> _approvedSet = new(StringComparer.OrdinalIgnoreCase);
         Dictionary<string, string> _manualStatus = new(StringComparer.OrdinalIgnoreCase);
+        // Ручное перекрытие расчётного статуса использования (Э9): name -> «Используется в АИС»/«Не используется».
+        // Хранится в AS_1892_DescribeAIS_ObjManual.om_status_override; '' = нет перекрытия (по расчёту).
+        Dictionary<string, string> _overrideStatus = new(StringComparer.OrdinalIgnoreCase);
+        // Доступна ли колонка om_status_override в текущей БД (сервер мог быть без миграции):
+        // при отсутствии приложение работает, но перекрытие статуса недоступно.
+        bool _overrideColAvailable = true;
         bool _isLoadingData; // защита от параллельных загрузок (общие HashSet не потокобезопасны)
         Dictionary<string, List<RudimentRow>> _rowsByName = new(StringComparer.OrdinalIgnoreCase);
         bool _approvedSyncing;
@@ -536,16 +542,20 @@ namespace N4.Rudiment.Team
             {
                 // Тяжёлая работа (БД + расчёты) — в фоновом потоке и ТОЛЬКО в локальных коллекциях:
                 // общие поля-коллекции из фонового потока не трогаем (HashSet/Dictionary не потокобезопасны).
-                var (allRows, verRows, confirmed, island, reason, approve, status) = await Task.Run(() =>
+                var (allRows, verRows, confirmed, island, reason, approve, status, overrideStatus) = await Task.Run(() =>
                 {
                     var locApprove = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     var locStatus = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                    LoadDictionary(locApprove, locStatus); // объекты, связи, кэши + Согласовано/СТАТУС из БД
-                    ApplyPendingToState(locApprove, locStatus); // несохранённые ручные правки не теряются
+                    var locOverride = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    LoadDictionary(locApprove, locStatus, locOverride); // объекты, связи, кэши + Согласовано/СТАТУС/перекрытие из БД
+                    ApplyPendingToState(locApprove, locStatus, locOverride); // несохранённые ручные правки не теряются
                     var locConfirmed = BuildConfirmedSet(); // локальные наборы «Используются в АИС»
+                    // Э9: ручное перекрытие расчётного статуса (om_status_override) поверх набора,
+                    // чтобы колонка «Статус», фильтры, вкладка «Используются в АИС» и правила wiki были согласованы.
+                    ApplyOverrideToSets(locOverride, locConfirmed.Confirmed, locConfirmed.Island, locConfirmed.Reason);
                     var ver = BuildVersionedRows();
                     var all = BuildAllRows(locConfirmed.Confirmed, locConfirmed.Island, locConfirmed.Reason, locApprove, locStatus);
-                    return (all, ver, locConfirmed.Confirmed, locConfirmed.Island, locConfirmed.Reason, locApprove, locStatus);
+                    return (all, ver, locConfirmed.Confirmed, locConfirmed.Island, locConfirmed.Reason, locApprove, locStatus, locOverride);
                 });
 
                 // UI-поток (после await контекст WPF возвращается): атомарная публикация готовых наборов —
@@ -555,6 +565,7 @@ namespace N4.Rudiment.Team
                 _confirmReason = reason;
                 _approvedSet = approve;
                 _manualStatus = status;
+                _overrideStatus = overrideStatus;
 
                 // UI-поток (после await WPF-контекст возвращается на UI)
                 AllObjects.Clear(); ConfirmedAll.Clear(); UnconfirmedAll.Clear(); VersionedTables.Clear();
@@ -607,7 +618,7 @@ namespace N4.Rudiment.Team
         // Объекты каталога + кэши ИСТОЧНИК/СОСТАВ/DESCRIBE + точки входа + очередь.
         // Согласовано/СТАТУС (approvedOut/manualOut) — в ПЕРЕДАННЫЕ локальные контейнеры:
         // фоновый поток не пишет в общие поля-коллекции (защита от concurrent update).
-        void LoadDictionary(HashSet<string> approvedOut, Dictionary<string, string> manualOut)
+        void LoadDictionary(HashSet<string> approvedOut, Dictionary<string, string> manualOut, Dictionary<string, string> overrideOut)
         {
             _allObj.Clear(); _objIdByName.Clear(); _entryPoints.Clear();
             _sendersCache.Clear(); _usedCache.Clear(); _describeCache.Clear();
@@ -722,19 +733,19 @@ namespace N4.Rudiment.Team
                     _usedCache[rec.Name] = "";
             }
 
-            // -- ObjManual: Согласовано и СТАТУС --
-            using (var cmd = _conn.CreateCommand())
+            // -- ObjManual: Согласовано / СТАТУС / перекрытие статуса --
+            // Э9: если колонка om_status_override отсутствует (сервер без миграции), работаем без перекрытия.
+            try
             {
-                cmd.CommandText = @"SELECT om_obj_id, om_approved, om_status FROM AS_1892_DescribeAIS_ObjManual";
-                using var rd = cmd.ExecuteReader();
-                while (rd.Read())
-                {
-                    var objId = Convert.ToInt32(rd.GetValue(0));
-                    var name = _objIdByName.FirstOrDefault(kv => kv.Value == objId).Key;
-                    if (name == null) continue;
-                    if (!rd.IsDBNull(1) && Convert.ToInt32(rd.GetValue(1)) == 1) approvedOut.Add(name);
-                    if (!rd.IsDBNull(2)) manualOut[name] = GetS(rd, 2);
-                }
+                ReadObjManual(@"SELECT om_obj_id, om_approved, om_status, om_status_override FROM AS_1892_DescribeAIS_ObjManual",
+                    approvedOut, manualOut, overrideOut);
+                _overrideColAvailable = true;
+            }
+            catch (System.Data.Odbc.OdbcException)
+            {
+                _overrideColAvailable = false;
+                ReadObjManual(@"SELECT om_obj_id, om_approved, om_status FROM AS_1892_DescribeAIS_ObjManual",
+                    approvedOut, manualOut, overrideOut);
             }
 
             // -- StatusList --
@@ -751,6 +762,25 @@ namespace N4.Rudiment.Team
             }
         }
 
+        // Чтение ObjManual (Согласовано/СТАТУС/перекрытие). Используется и для старой схемы
+        // без колонки om_status_override (rd.FieldCount > 3 защищает от отсутствия 4-й колонки).
+        void ReadObjManual(string sql, HashSet<string> approvedOut, Dictionary<string, string> manualOut, Dictionary<string, string> overrideOut)
+        {
+            using var cmd = _conn.CreateCommand();
+            cmd.CommandText = sql;
+            using var rd = cmd.ExecuteReader();
+            while (rd.Read())
+            {
+                var objId = Convert.ToInt32(rd.GetValue(0));
+                var name = _objIdByName.FirstOrDefault(kv => kv.Value == objId).Key;
+                if (name == null) continue;
+                if (!rd.IsDBNull(1) && Convert.ToInt32(rd.GetValue(1)) == 1) approvedOut.Add(name);
+                if (!rd.IsDBNull(2)) manualOut[name] = GetS(rd, 2);
+                if (rd.FieldCount > 3 && !rd.IsDBNull(3) && !string.IsNullOrEmpty(GetS(rd, 3)))
+                    overrideOut[name] = GetS(rd, 3).Trim();
+            }
+        }
+
         static string GetS(OdbcDataReader rd, int i)
         {
             try { return rd.IsDBNull(i) ? "" : Convert.ToString(rd.GetValue(i)) ?? ""; }
@@ -760,7 +790,7 @@ namespace N4.Rudiment.Team
         // Восстановление несохранённых ручных правок после (пере)загрузки данных:
         // LoadDictionary считывает Согласовано/СТАТУС из ObjManual, поэтому накопленные правки
         // (_pending) накладываем поверх прочитанного состояния. Работаем с локальными контейнерами.
-        void ApplyPendingToState(HashSet<string> approve, Dictionary<string, string> status)
+        void ApplyPendingToState(HashSet<string> approve, Dictionary<string, string> status, Dictionary<string, string> overrideOut)
         {
             foreach (var pc in _pending.Values)
             {
@@ -768,6 +798,64 @@ namespace N4.Rudiment.Team
                 { if (pc.NewApproved.Value) approve.Add(pc.Name); else approve.Remove(pc.Name); }
                 if (!string.IsNullOrEmpty(pc.NewStatus))
                     status[pc.Name] = pc.NewStatus;
+                if (pc.OverrideChanged)
+                {
+                    if (!string.IsNullOrEmpty(pc.NewOverride)) overrideOut[pc.Name] = pc.NewOverride;
+                    else overrideOut.Remove(pc.Name);
+                }
+            }
+        }
+
+        // Э9: ручное перекрытие расчётного статуса (om_status_override) поверх набора
+        // «Используются в АИС»/островных. Допустимые значения: «Используется в АИС» / «Не используется».
+        static void ApplyOverrideToSets(IReadOnlyDictionary<string, string> over,
+            ISet<string> confirmed, ISet<string> island, IDictionary<string, string> reason)
+        {
+            if (over == null) return;
+            foreach (var kv in over)
+            {
+                var name = kv.Key;
+                if (string.IsNullOrEmpty(name)) continue;
+                if (string.Equals(kv.Value, "Используется в АИС", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (confirmed.Add(name))
+                        reason[name] = "ручное перекрытие аналитиком";
+                    else if (island.Remove(name))
+                        reason[name] = "ручное перекрытие аналитиком (расчёт: Островной)";
+                }
+                else if (string.Equals(kv.Value, "Не используется", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (confirmed.Remove(name))
+                        reason[name] = "ручное перекрытие аналитиком (расчёт: Используется в АИС)";
+                    island.Remove(name);
+                }
+            }
+        }
+
+        // Э9: пересчёт статуса одной строки с учётом ручного перекрытия (для живой правки без перезагрузки данных).
+        (string status, string rsn) CalcStatusWithOverride(string name)
+        {
+            if (_overrideStatus.TryGetValue(name, out var ov) && !string.IsNullOrEmpty(ov))
+            {
+                if (string.Equals(ov, "Используется в АИС", StringComparison.OrdinalIgnoreCase))
+                    return (ov, "ручное перекрытие аналитиком");
+                return (ov, "ручное перекрытие аналитиком (расчёт снят)");
+            }
+            var st = _confirmedSet.Contains(name) ? "Используется в АИС"
+                : _islandSet.Contains(name) ? "Островной" : "Не используется";
+            var rs = _confirmReason.TryGetValue(name, out var rr) ? rr : "";
+            return (st, rs);
+        }
+
+        void RefreshOverrideDisplay(string name)
+        {
+            if (!_rowsByName.TryGetValue(name, out var list) || list.Count == 0) return;
+            foreach (var r in list)
+            {
+                var (st, rs) = CalcStatusWithOverride(r.Name);
+                r.ConfirmStatus = st;
+                r.ConfirmReason = rs;
+                r.RaiseTooltipChanged();
             }
         }
 
@@ -971,17 +1059,18 @@ namespace N4.Rudiment.Team
             try
             {
                 BuildLibTypeTabs(ConfirmedPbLibTabs, ConfirmedPbTypeTabs, ConfirmedAll.Where(r => r.Kind == "PB"));
-                BuildLibTypeTabs(ConfirmedSqlLibTabs, ConfirmedSqlTypeTabs, ConfirmedAll.Where(r => r.Kind == "SQL"));
+                BuildLibTypeTabs(ConfirmedSqlLibTabs, ConfirmedSqlTypeTabs, ConfirmedAll.Where(r => r.Kind == "SQL"), splitSqlByDb: true);
                 BuildLibTypeTabs(UnconfirmedPbLibTabs, UnconfirmedPbTypeTabs, UnconfirmedAll.Where(r => r.Kind == "PB"));
-                BuildLibTypeTabs(UnconfirmedSqlLibTabs, UnconfirmedSqlTypeTabs, UnconfirmedAll.Where(r => r.Kind == "SQL"));
-                // Замечание 3: подпапки во вкладке «Все объекты» — как в «Возможно рудименты»
-                BuildLibTypeTabs(AllPbLibTabs, AllPbTypeTabs, AllObjects.Where(r => r.Kind == "PB"));
-                BuildLibTypeTabs(AllSqlLibTabs, AllSqlTypeTabs, AllObjects.Where(r => r.Kind == "SQL"));
+                BuildLibTypeTabs(UnconfirmedSqlLibTabs, UnconfirmedSqlTypeTabs, UnconfirmedAll.Where(r => r.Kind == "SQL"), splitSqlByDb: true);
+                // Замечание 3: подпапки во вкладке «Все объекты» — как в «Возможно рудименты».
+                // Э9.1: фильтр «⚙ Фильтр» (Объект/Источник/Состав/...) применяется и к этим подвкладкам.
+                BuildLibTypeTabs(AllPbLibTabs, AllPbTypeTabs, AllObjects.Where(r => IsAllFilterMatch(r) && r.Kind == "PB"));
+                BuildLibTypeTabs(AllSqlLibTabs, AllSqlTypeTabs, AllObjects.Where(r => IsAllFilterMatch(r) && r.Kind == "SQL"), splitSqlByDb: true);
             }
             catch { }
         }
 
-        void BuildLibTypeTabs(TabControl libTabs, TabControl typeTabs, IEnumerable<RudimentRow> source)
+        void BuildLibTypeTabs(TabControl libTabs, TabControl typeTabs, IEnumerable<RudimentRow> source, bool splitSqlByDb = false)
         {
             libTabs.Items.Clear(); typeTabs.Items.Clear();
             var list = source.ToList();
@@ -1002,16 +1091,40 @@ namespace N4.Rudiment.Team
             var byType = list.GroupBy(r => r.ObjType).OrderByDescending(g => g.Count());
             foreach (var g in byType)
             {
-                var libInfo = g.GroupBy(x => string.IsNullOrEmpty(x.Lib) ? "(без)" : x.Lib).OrderByDescending(x => x.Count()).Select(x => $"{x.Key}:{x.Count()}");
-                var info = $"Объектов: {g.Count()} | Библиотеки: {string.Join(", ", libInfo.Take(5))}";
-                var grid = CreateSimpleGrid(g.ToList());
                 var headerTb = new TextBlock { Text = g.Key };
                 var panel = new DockPanel();
-                var infoTb = new TextBlock { Text = info, Margin = new Thickness(4, 2, 4, 2), FontSize = 10, Foreground = Brushes.Black };
+                var infoTb = new TextBlock { Text = "", Margin = new Thickness(4, 2, 4, 2), FontSize = 10, Foreground = Brushes.Black };
                 DockPanel.SetDock(infoTb, Dock.Top);
                 panel.Children.Add(infoTb);
-                panel.Children.Add(grid);
-                typeTabs.Items.Add(new TabItem { Header = headerTb, ToolTip = info, Content = panel });
+                if (splitSqlByDb)
+                {
+                    // Э9: внутри типа — разделение по БД (golden/mis)
+                    var byDb = g.GroupBy(x => string.IsNullOrEmpty(x.Db) ? "(без БД)" : x.Db)
+                                .OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
+                                .ThenByDescending(x => x.Count()).ToList();
+                    infoTb.Text = $"Объектов: {g.Count()} | БД: {string.Join(", ", byDb.Select(x => x.Key))}";
+                    var inner = new TabControl { Margin = new Thickness(0, 4, 0, 0) };
+                    foreach (var dbg in byDb)
+                    {
+                        var dbLibInfo = dbg.GroupBy(x => string.IsNullOrEmpty(x.Lib) ? "(без)" : x.Lib)
+                            .OrderByDescending(x => x.Count()).Select(x => $"{x.Key}:{x.Count()}");
+                        var dbInfo = $"БД {dbg.Key} | Объектов: {dbg.Count()} | Библиотеки: {string.Join(", ", dbLibInfo.Take(5))}";
+                        var dbPanel = new DockPanel();
+                        var dbInfoTb = new TextBlock { Text = dbInfo, Margin = new Thickness(4, 2, 4, 2), FontSize = 10, Foreground = Brushes.Black };
+                        DockPanel.SetDock(dbInfoTb, Dock.Top);
+                        dbPanel.Children.Add(dbInfoTb);
+                        dbPanel.Children.Add(CreateSimpleGrid(dbg.ToList()));
+                        inner.Items.Add(new TabItem { Header = new TextBlock { Text = dbg.Key }, ToolTip = dbInfo, Content = dbPanel });
+                    }
+                    panel.Children.Add(inner);
+                }
+                else
+                {
+                    var libInfo = g.GroupBy(x => string.IsNullOrEmpty(x.Lib) ? "(без)" : x.Lib).OrderByDescending(x => x.Count()).Select(x => $"{x.Key}:{x.Count()}");
+                    infoTb.Text = $"Объектов: {g.Count()} | Библиотеки: {string.Join(", ", libInfo.Take(5))}";
+                    panel.Children.Add(CreateSimpleGrid(g.ToList()));
+                }
+                typeTabs.Items.Add(new TabItem { Header = headerTb, ToolTip = infoTb.Text, Content = panel });
             }
         }
 
@@ -1148,13 +1261,14 @@ namespace N4.Rudiment.Team
             if (string.IsNullOrEmpty(objDb))
                 objDb = _allObj.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase))?.Db ?? "";
             var (isProxy, proxyTarget) = ProxyInfo(objDb, name);
-            var win = new EditObjectWindow(name, approved, status, describe, statuses, confirmStatus, isProxy, proxyTarget);
+            string statusOverride = _overrideStatus.TryGetValue(name, out var ov) ? ov : "";
+            var win = new EditObjectWindow(name, approved, status, describe, statuses, confirmStatus, isProxy, proxyTarget, statusOverride);
             win.Owner = this;
             if (win.ShowDialog() != true) return;
-            ApplyObjectEdit(objId, name, win.ResultApproved, win.ResultStatus, win.ResultDescribe);
+            ApplyObjectEdit(objId, name, win.ResultApproved, win.ResultStatus, win.ResultDescribe, win.ResultOverride);
         }
 
-        void ApplyObjectEdit(int objId, string name, bool approved, string statusCode, string describe)
+        void ApplyObjectEdit(int objId, string name, bool approved, string statusCode, string describe, string overrideVal)
         {
             _rowsByName.TryGetValue(name, out var list);
             // Согласовано — через строки (SyncApproved разнесёт по всем копиям + очередь _pending)
@@ -1174,6 +1288,20 @@ namespace N4.Rudiment.Team
                 if (!_suppressSave) MarkStatusDirty(name, objId, statusCode ?? "", oldStatus);
                 _manualStatus[name] = statusCode ?? "";
                 if (list != null) foreach (var r in list) { r.ManualStatus = statusCode ?? ""; r.RaiseTooltipChanged(); }
+            }
+            // Э9: перекрытие расчётного статуса (om_status_override) — в очередь _pending + живое обновление строк
+            // (только если колонка доступна в БД; при старой схеме перекрытие игнорируется).
+            if (_overrideColAvailable)
+            {
+                var oldOverride = _overrideStatus.TryGetValue(name, out var ov2) ? ov2 : "";
+                var newOverride = overrideVal ?? "";
+                if (!string.Equals(oldOverride, newOverride, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!_suppressSave) MarkOverrideDirty(name, objId, newOverride, oldOverride);
+                    if (string.IsNullOrEmpty(newOverride)) _overrideStatus.Remove(name);
+                    else _overrideStatus[name] = newOverride;
+                    RefreshOverrideDisplay(name);
+                }
             }
             // DESCRIBE — сразу в каталог Obj
             var oldDesc = _describeCache.TryGetValue(name, out var od) ? od : "";
@@ -1339,6 +1467,25 @@ namespace N4.Rudiment.Team
             pc.NewStatus = statusCode;
         }
 
+        // Э9: ручное перекрытие расчётного статуса (om_status_override) — в очередь _pending.
+        void MarkOverrideDirty(string name, int objId, string overrideVal, string oldVal)
+        {
+            if (!_pending.TryGetValue(objId, out var pc))
+            {
+                pc = new PendingChange
+                {
+                    ObjId = objId,
+                    Name = name,
+                    OldApproved = _approvedSet.Contains(name),
+                    OldStatus = _manualStatus.TryGetValue(name, out var st) ? st : "",
+                    OldOverride = oldVal
+                };
+                _pending[objId] = pc;
+            }
+            if (string.IsNullOrEmpty(pc.OldOverride)) pc.OldOverride = oldVal;
+            pc.NewOverride = overrideVal ?? "";
+        }
+
         // Кнопка «Сохранить изменения»: записать накопленные ручные изменения в ObjManual + ChangeLog
         void BtnSave_Click(object sender, RoutedEventArgs e)
         {
@@ -1376,12 +1523,21 @@ namespace N4.Rudiment.Team
                 string curStatus = !string.IsNullOrEmpty(pc.NewStatus)
                     ? pc.NewStatus
                     : (_manualStatus.TryGetValue(pc.Name, out var st) ? st : "");
-                string note = pc.ApprovedChanged && pc.StatusChanged ? "Ручная обработка участником"
-                    : pc.ApprovedChanged ? "Согласовано установлено участником"
-                    : "СТАТУС установлен участником";
+                string curOverride = pc.OverrideChanged
+                    ? pc.NewOverride
+                    : (_overrideStatus.TryGetValue(pc.Name, out var ov) ? ov : "");
+                string note;
+                if (pc.ApprovedChanged && pc.StatusChanged && pc.OverrideChanged) note = "Ручная обработка участником";
+                else if (pc.OverrideChanged) note = string.IsNullOrEmpty(curOverride)
+                    ? "Перекрытие статуса снято участником (по расчёту)"
+                    : $"Перекрытие расчётного статуса: {curOverride}";
+                else if (pc.ApprovedChanged && pc.StatusChanged) note = "Ручная обработка участником";
+                else if (pc.ApprovedChanged) note = "Согласовано установлено участником";
+                else note = "СТАТУС установлен участником";
 
                 UpsertObjManual(objId, curApproved ? 1 : 0,
-                    string.IsNullOrEmpty(curStatus) ? null : curStatus, note);
+                    string.IsNullOrEmpty(curStatus) ? null : curStatus,
+                    string.IsNullOrEmpty(curOverride) ? null : curOverride, note);
 
                 if (pc.ApprovedChanged)
                     InsertChangeLog(objId, pc.Name, "approved",
@@ -1397,6 +1553,17 @@ namespace N4.Rudiment.Team
                         string.IsNullOrEmpty(pc.OldStatus) ? 1 : 0,
                         pc.NewStatus, 0,
                         "status", $"СТАТУС = {pc.NewStatus}");
+
+                if (pc.OverrideChanged && _overrideColAvailable)
+                    InsertChangeLog(objId, pc.Name, "status_override",
+                        string.IsNullOrEmpty(pc.OldOverride) ? null : pc.OldOverride,
+                        string.IsNullOrEmpty(pc.OldOverride) ? 1 : 0,
+                        string.IsNullOrEmpty(curOverride) ? null : curOverride,
+                        string.IsNullOrEmpty(curOverride) ? 1 : 0,
+                        string.IsNullOrEmpty(curOverride) ? "clear" : "set",
+                        string.IsNullOrEmpty(curOverride)
+                            ? "Перекрытие статуса снято (по расчёту)"
+                            : $"Перекрытие расчётного статуса = {curOverride}");
             }
             _pending.Clear();
             StatusDetails.Text = $"Сохранено изменений: {list.Count}";
@@ -1423,26 +1590,37 @@ namespace N4.Rudiment.Team
             return r == MessageBoxResult.No; // Cancel -> не закрывать окно
         }
 
-        void UpsertObjManual(int objId, int? approved, string status, string note)
+        void UpsertObjManual(int objId, int? approved, string status, string statusOverride, string note)
         {
+            // Э9: при старой схеме БД (нет om_status_override) записываем без этой колонки.
+            var hasOvr = _overrideColAvailable;
             using (var upd = _conn.CreateCommand())
             {
-                upd.CommandText = @"UPDATE AS_1892_DescribeAIS_ObjManual
+                upd.CommandText = hasOvr
+                    ? @"UPDATE AS_1892_DescribeAIS_ObjManual
+                                    SET om_approved = ?, om_status = ?, om_status_override = ?, om_by = ?, om_at = getdate(), om_note = ?
+                                    WHERE om_obj_id = ?"
+                    : @"UPDATE AS_1892_DescribeAIS_ObjManual
                                     SET om_approved = ?, om_status = ?, om_by = ?, om_at = getdate(), om_note = ?
                                     WHERE om_obj_id = ?";
                 upd.Parameters.Add("?", OdbcType.Int).Value = (object)approved ?? DBNull.Value;
                 upd.Parameters.Add("?", OdbcType.VarChar, 16).Value = (object)status ?? DBNull.Value;
+                if (hasOvr) upd.Parameters.Add("?", OdbcType.VarChar, 30).Value = (object)statusOverride ?? DBNull.Value;
                 upd.Parameters.Add("?", OdbcType.VarChar, 32).Value = _userName;
                 upd.Parameters.Add("?", OdbcType.VarChar, 255).Value = (object)note ?? DBNull.Value;
                 upd.Parameters.Add("?", OdbcType.Int).Value = objId;
                 if (upd.ExecuteNonQuery() > 0) return;
             }
             using var ins = _conn.CreateCommand();
-            ins.CommandText = @"INSERT INTO AS_1892_DescribeAIS_ObjManual (om_obj_id, om_approved, om_status, om_by, om_at, om_note)
+            ins.CommandText = hasOvr
+                ? @"INSERT INTO AS_1892_DescribeAIS_ObjManual (om_obj_id, om_approved, om_status, om_status_override, om_by, om_at, om_note)
+                                VALUES (?, ?, ?, ?, ?, getdate(), ?)"
+                : @"INSERT INTO AS_1892_DescribeAIS_ObjManual (om_obj_id, om_approved, om_status, om_by, om_at, om_note)
                                 VALUES (?, ?, ?, ?, getdate(), ?)";
             ins.Parameters.Add("?", OdbcType.Int).Value = objId;
             ins.Parameters.Add("?", OdbcType.Int).Value = (object)approved ?? DBNull.Value;
             ins.Parameters.Add("?", OdbcType.VarChar, 16).Value = (object)status ?? DBNull.Value;
+            if (hasOvr) ins.Parameters.Add("?", OdbcType.VarChar, 30).Value = (object)statusOverride ?? DBNull.Value;
             ins.Parameters.Add("?", OdbcType.VarChar, 32).Value = _userName;
             ins.Parameters.Add("?", OdbcType.VarChar, 255).Value = (object)note ?? DBNull.Value;
             ins.ExecuteNonQuery();
@@ -1518,18 +1696,35 @@ namespace N4.Rudiment.Team
         void ApplyAllFilter()
         {
             if (_allView == null || AllFilterBox == null || AllFilterField == null) return;
-            _allView.Filter = o =>
-            {
-                if (o is not RudimentRow r) return false;
-                var f = AllFilterBox.Text?.ToLower() ?? "";
-                var field = GetSearchFieldTag(AllFilterField);
-                if (!string.IsNullOrEmpty(f) && !MatchesField(r, f, field)) return false;
-                var k = (AllKindFilter.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "all";
-                if (k != "all" && r.Kind != k) return false;
-                if (AllOnlyWithLinks.IsChecked == true && string.IsNullOrEmpty(r.Sources) && string.IsNullOrEmpty(r.Used)) return false;
-                return true;
-            };
+            _allView.Filter = o => o is RudimentRow r && IsAllFilterMatch(r);
+            RebuildAllSubTabs();
             UpdateVisibleCounts();
+        }
+
+        // Э9.1: предикат фильтра «Все объекты» (Объект/Источник/Состав/Библиотека/Тип/Согласовано + Вид + Только со связями).
+        bool IsAllFilterMatch(RudimentRow r)
+        {
+            if (r == null) return false;
+            var f = AllFilterBox?.Text?.ToLower() ?? "";
+            var field = GetSearchFieldTag(AllFilterField);
+            if (!string.IsNullOrEmpty(f) && !MatchesField(r, f, field)) return false;
+            var k = (AllKindFilter.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "all";
+            if (k != "all" && r.Kind != k) return false;
+            if (AllOnlyWithLinks?.IsChecked == true && string.IsNullOrEmpty(r.Sources) && string.IsNullOrEmpty(r.Used)) return false;
+            return true;
+        }
+
+        // Э9.1: перестроить подвкладки «Все объекты» (PB/SQL → По библиотекам / По типам) по фильтру.
+        // Раньше фильтр применялся только к гриду «Всё», подвкладки показывали все объекты без фильтра.
+        void RebuildAllSubTabs()
+        {
+            try
+            {
+                if (AllObjects == null || AllPbLibTabs == null || AllSqlLibTabs == null) return;
+                BuildLibTypeTabs(AllPbLibTabs, AllPbTypeTabs, AllObjects.Where(r => IsAllFilterMatch(r) && r.Kind == "PB"));
+                BuildLibTypeTabs(AllSqlLibTabs, AllSqlTypeTabs, AllObjects.Where(r => IsAllFilterMatch(r) && r.Kind == "SQL"), splitSqlByDb: true);
+            }
+            catch { }
         }
         void AllFilterClear_Click(object sender, RoutedEventArgs e) { AllFilterBox.Text = ""; AllFilterField.SelectedIndex = 0; }
         void AllKindFilter_SelectionChanged(object sender, SelectionChangedEventArgs e) => ApplyAllFilter();
@@ -3064,9 +3259,13 @@ namespace N4.Rudiment.Team
             public bool? NewApproved { get; set; }
             public string OldStatus { get; set; } = "";
             public string NewStatus { get; set; } = "";
+            // Ручное перекрытие расчётного статуса (Э9): null = не менялось, "" = сбросить (по расчёту)
+            public string OldOverride { get; set; } = "";
+            public string NewOverride { get; set; } = "";
 
             public bool ApprovedChanged => OldApproved != NewApproved;
             public bool StatusChanged => !string.Equals(OldStatus, NewStatus, StringComparison.OrdinalIgnoreCase);
+            public bool OverrideChanged => !string.Equals(OldOverride, NewOverride ?? "", StringComparison.OrdinalIgnoreCase);
         }
     }
 }

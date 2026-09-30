@@ -1,7 +1,7 @@
 <Window x:Class="N4.Rudiment.Team.EditObjectWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="✏ Редактирование объекта" Width="580" Height="520"
+        Title="✏ Редактирование объекта" Width="600" Height="660"
         WindowStartupLocation="CenterOwner" Background="#F5F7FA">
     <DockPanel Margin="10">
         <Border DockPanel.Dock="Top" Background="#1A3A60" Padding="8" CornerRadius="4">
@@ -22,7 +22,12 @@
                     <TextBlock x:Name="TbConfirmStatus" FontSize="13" FontWeight="Bold" Foreground="#1A3A60" TextWrapping="Wrap"/>
                 </Border>
                 <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="#4A5568" TextWrapping="Wrap"
-                           Text="Рассчитывается автоматически («Используется в АИС» / «Островной» / «Не используется») — здесь не меняется."/>
+                           Text="Рассчитывается автоматически («Используется в АИС» / «Островной» / «Не используется»). Ниже можно перекрыть его вручную."/>
+                <Label Content="Перекрытие расчётного статуса (опционально):" FontWeight="Bold" Margin="0,10,0,0"/>
+                <ComboBox x:Name="CbOverride" Padding="4"
+                          ToolTip="Ручное перекрытие расчётного статуса «Используется в АИС» / «Не используется» (решение аналитика). Сохраняется в ObjManual.om_status_override по кнопке «💾 Сохранить изменения»; перебивает расчёт в списках, фильтрах, выгрузках и wiki"/>
+                <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="#4A5568" TextWrapping="Wrap"
+                           Text="Если сканер рассчитал статус неверно (связь не выявлена и т.п.) — отметьте объект вручную. «(по расчёту)» — вернуть автоматический статус. Перекрытие видно в колонке «Статус» и по причине «ручное перекрытие аналитиком»."/>
                 <Label Content="СТАТУС (ручной, колонка «СТАТУС» в списке):" FontWeight="Bold" Margin="0,10,0,0"/>
                 <ComboBox x:Name="CbStatus" Padding="4"
                           ToolTip="Ручной статус из справочника StatusList. Сохраняется в ObjManual по кнопке «💾 Сохранить изменения». Виден в колонке «СТАТУС»"/>

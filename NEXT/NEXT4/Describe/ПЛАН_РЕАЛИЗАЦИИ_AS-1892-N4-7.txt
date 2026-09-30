@@ -105,6 +105,39 @@
         (exe 155 061 829 байт, 30.09.2026 16:37); смоук-тест запуска (PID есть,
         память 434 МБ, завершён); INSTRUCTION.md дополнен (п.5) и разложен;
       - знание ais-catalog: сводная запись по Э8 (не дробить id 227).
+ [x] Э9. Фильтр «Все объекты» + «По типам» (SQL) по БД + ручное перекрытие статуса (30.09.2026):
+      - баг: «⚙ Фильтр» (Объект=Param и т.п.) применялся только к гриду «Всё»
+        (_allView.Filter), подвкладки PB/SQL строились из полного AllObjects.
+        Исправление: предикат IsAllFilterMatch вынесен; ApplyAllFilter перестраивает
+        подвкладки (RebuildAllSubTabs) — фильтр действует везде во «Все объекты»;
+      - «По типам» SQL: BuildLibTypeTabs(+splitSqlByDb) — внутри типа вкладки
+        golden/mis (с инфо о количестве и библиотеках); применено к AllSql/ConfirmedSql/
+        UnconfirmedSql type-tabs; PB без изменений (нет Db);
+      - ручное перекрытие расчётного статуса (om_status_override varchar(30)):
+        * DDL: import\alter_om_status_override.sql (идемпотентный EXEC ALTER) —
+          применён к dev_golden (проверка: колонка есть); ddl_ais1892.sql обновлён;
+        * код: LoadDictionary(+rd 4-я колонка), ApplyPendingToState(+override),
+          ApplyOverrideToSets (перекрытие набора confirmed/island ПЕРЕД BuildAllRows),
+          CalcStatusWithOverride/RefreshOverrideDisplay (живая правка строк без
+          перезагрузки), MarkOverrideDirty + PendingChange.Old/NewOverride +
+          OverrideChanged, SavePending (note, ChangeLog поле status_override,
+          UpsertObjManual + om_status_override), EditObjectWindow «Перекрытие
+          расчётного статуса» (по расчёту / Используется в АИС / Не используется);
+        * виден в колонке «Статус», причине строки («ручное перекрытие
+          аналитиком»), фильтрах, вкладке «Используются в АИС», выгрузках и wiki;
+          в разделе UI подтверждения — пока только строки, наборы обновляются
+          при «Обновить данные»;
+      - СБОЙ В ПРОДЕ: «Invalid column name om_status_override» — DDL применён только к
+        dev_golden, а приложение ходит в galaxy.golden (где AS_1892_*). Исправление:
+        (1) миграция применена к dev_golden И galaxy (idempotent ALTER); (2) КОД СТАЛ
+        УСТОЙЧИВЫМ: LoadDictionary -> try 4-колоночный SELECT, при OdbcException фолбэк на
+        3-колоночный + флаг _overrideColAvailable=false; ReadObjManual защищена
+        FieldCount>3; UpsertObjManual пишет без om_status_override при старой схеме;
+        SavePending/ApplyObjectEdit гейтятся флагом. Сборка 0 ошибок; publish;
+        раскладка 4 папки (exe 155 070 021, 17:26); смоук-тест OK;
+      - сборка Release 0 ошибок (126 предупреждений — прежние nullable);
+        publish single-file; раскладка 4 папки (exe 155 068 997); смоук-тест запуска OK;
+        INSTRUCTION.md п.6; знание ais-catalog: сводная запись по Э9.
 
 СЛЕДУЮЩИЙ ШАГ
 -------------

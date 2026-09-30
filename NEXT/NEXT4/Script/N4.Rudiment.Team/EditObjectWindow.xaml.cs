@@ -15,21 +15,31 @@ namespace N4.Rudiment.Team
         public bool ResultApproved { get; private set; }
         public string ResultStatus { get; private set; } = "";
         public string ResultDescribe { get; private set; } = "";
+        public string ResultOverride { get; private set; } = "";
 
         public EditObjectWindow(string name, bool approved, string statusCode, string describe,
                                 List<(string code, string title)> statuses, string confirmStatus,
-                                string isProxy = "", string proxyTarget = "")
+                                string isProxy = "", string proxyTarget = "", string statusOverride = "")
         {
             InitializeComponent();
             HeaderText.Text = $"Редактирование объекта: {name}";
             TbName.Text = name;
             CbApproved.IsChecked = approved;
             TbDescribe.Text = describe ?? "";
-            // Расчётный статус из главного окна (колонка «Статус») — только для сведения, не редактируется.
+            // Расчётный статус из главного окна (колонка «Статус») — только для сведения.
             TbConfirmStatus.Text = string.IsNullOrEmpty(confirmStatus) ? "(не рассчитан)" : confirmStatus;
             // PROXY (AS-1892): признак Proxy = Yes + куда смотрит (ProxyCatalog, только чтение).
             TbIsProxy.Text = string.IsNullOrEmpty(isProxy) ? "— (не прокси)" : isProxy;
             TbProxyTarget.Text = string.IsNullOrEmpty(proxyTarget) ? "—" : proxyTarget;
+            // Э9: перекрытие расчётного статуса (om_status_override): «» = по расчёту.
+            CbOverride.Items.Add(new ComboBoxItem { Content = "(по расчёту)", Tag = "" });
+            CbOverride.Items.Add(new ComboBoxItem { Content = "Используется в АИС", Tag = "Используется в АИС" });
+            CbOverride.Items.Add(new ComboBoxItem { Content = "Не используется", Tag = "Не используется" });
+            CbOverride.SelectedIndex = 0;
+            var ov = statusOverride ?? "";
+            for (int i = 0; i < CbOverride.Items.Count; i++)
+                if ((CbOverride.Items[i] as ComboBoxItem)?.Tag as string == ov)
+                { CbOverride.SelectedIndex = i; break; }
 
             CbStatus.Items.Add(new ComboBoxItem { Content = "(не задан)", Tag = "" });
             CbStatus.SelectedIndex = 0;
@@ -54,6 +64,7 @@ namespace N4.Rudiment.Team
         {
             ResultApproved = CbApproved.IsChecked == true;
             ResultStatus = (CbStatus.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+            ResultOverride = (CbOverride.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
             ResultDescribe = TbDescribe.Text ?? "";
             DialogResult = true;
             Close();
