@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Анализ структуры T:\Chaga\Wiki.xlsx (без openpyxl): листы, колонки, примеры значений.
+r"""Анализ структуры T:\Chaga\Wiki.xlsx (без openpyxl): листы, колонки, примеры значений.
 Распаковываем xlsx как zip и читаем workbook.xml, sharedStrings.xml, sheetN.xml.
 Результат пишем в файл рядом со скриптом (utf-8)."""
 import io, os, re, sys, zipfile, xml.etree.ElementTree as ET
