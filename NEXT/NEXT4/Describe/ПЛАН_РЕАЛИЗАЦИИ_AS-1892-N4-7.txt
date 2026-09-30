@@ -1,6 +1,6 @@
 ================================================================================
 ПЛАН РЕАЛИЗАЦИИ: AS-1892-N4-7 — Доработки ДО_NEXT (N4.Rudiment.Team)
-Дата: 30.09.2026 | Статус: в работе (утверждён ответами пользователя 30.09.2026)
+Дата: 30.09.2026 | Статус: завершено (ожидает live-проверки wiki пользователем)
 ================================================================================
 
 ЦЕЛЬ
@@ -70,19 +70,24 @@
      Восстановить; настройки Url/PageId/User из [CONFLUENCE] параметров, пароль —
      секретный файл вне git). Сборка Debug: 0 ошибок. Live-проверка REST —
      при первом запуске пользователем (нужен доступ к wiki и файл секрета).
- [ ] Э6. Сборка: Stop-Process прежнего экземпляра + dotnet publish single-file;
-     раскладка в 4 папки (\\servdev\Software\AI\AS-1892, C:\AIS\Tools\N4.Rudiment.Team,
-     Z:\AI\AS-1892, publish); param.ini + секция [CONFLUENCE]; README/INSTRUCTION.
- [ ] Э7. Знания MCP (сводная запись) + локальные коммиты (без push).
+ [x] Э6. Сборка: Stop-Process прежнего экземпляра + dotnet publish single-file
+     (win-x64, self-contained); раскладка в 4 папки (\\servdev\Software\AI\AS-1892,
+     C:\AIS\Tools\N4.Rudiment.Team, Z:\AI\AS-1892, publish) — exe/pdb/appsettings/
+     INSTRUCTION.md; секция [CONFLUENCE] добавлена в param.ini всех 4 папок
+     (скрипт Script\merge_deploy.py; рабочие настройки WORKPLACE* не затронуты);
+     INSTRUCTION.md (форматы + секрет Confluence) — UTF-8 с BOM (правило .md).
+ [x] Э7. Сводное знание ais-catalog id 227 (30.09.2026, не дробили) + якорь
+     rules\pending-tasks.md («продолжить AS-1892-N4-7») + локальный коммит b58bd32
+     (12 файлов, 1892 вставки; push запрещён — не выполнялся).
 
 СЛЕДУЮЩИЙ ШАГ
 -------------
-Э6 (в работе): Stop-Process прежнего экземпляра + dotnet publish single-file
-(Release) в 4 папки (\\servdev\Software\AI\AS-1892, C:\AIS\Tools\N4.Rudiment.Team,
-Z:\AI\AS-1892, publish); секция [CONFLUENCE] уже добавлена в publish\param.ini
-(User= пустой — впишется при установке; пароль — секретный файл вне git);
-README/INSTRUCTION с инструкцией по секрету Confluence (opencode setup).
-После Э6 — Э7: сводное знание MCP (не дробить) + локальные коммиты (без push).
+Live-проверка пользователем (по INSTRUCTION.md): создать секрет-файл пароля
+%USERPROFILE%\.ais-secrets\opencode\confluence_password.txt, вписать логин в
+секцию [CONFLUENCE] param.ini, запустить ДО_NEXT -> вкладка «🛰 Wiki» ->
+«Скачать с wiki» (авторизация) -> «Расхождения» -> «Применить изменения»
+(авто-бэкап). При замечаниях — продолжить по команде «продолжить AS-1892-N4-7»
+(якорь: rules\pending-tasks.md; знание ais-catalog id 227).
 
 ОЧЕРЕДЬ ДОРОГИХ ПОДЗАДАЧ
 -------------------------

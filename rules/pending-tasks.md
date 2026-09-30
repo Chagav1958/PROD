@@ -1,37 +1,124 @@
 ﻿# Отложенные задачи
 
+### NEXT - перенос в Sybase AIS и PostgreSQL (24.09.2026)
+
+- **Статус:** [x] NEXT4 - **миграция завершена** (24.09.2026), по этапам N4-0..N4-6.
+- **Задачи:** NEXT1 - перенос схем и данных; NEXT2 - перенос хранимых процедур;
+  NEXT3 - перенос Web Services (SOAP); NEXT4 - перенос отчетов - **завершена**.
+- **NEXT4:** N4-обследование, N4-1 каталог Т_ПБ/Т_ASA (7017 объектов, next4.db),
+  N4-2 разбор отчётов (18 433 строки, N4.Scan), N4-3 LLM-классификация (5955, N4.Analyze),
+  N4-4 WPF - окно 2 (N4.GUI), N4-5 отчёты - unused_sql_tables 567, isolated_pb 822,
+  versioned_tables ~300, N4-6 удаление мусора - N4.Rudiment (по кнопке, не на старте).
+- **Итог N4-6:** SQL ~300 удалений, PB ~600 удалений, ~250 переименований объектов.
+- **NEXT4 (продолжение, 25-28.09.2026):** 4 цепочки диалогов для ревью -
+  перенос отчёта (MCP id 183), «наименование - противоречие» (id 189),
+  команда + remote/proxy-вызовы (id 199, 200), эталон + ошибки (id 204).
+- **Согласование:** по N4-6 - ревью изменений -> 0 (кандидатов 521); утверждено -
+  коммит `confirmed_only.pbl`, пересобрать движок и golden-тесты (59 тестов зелёные).
+  В остальном этапы NEXT1/2/3 - в текущем состоянии закрывать нельзя.
+- **MCP:** `ais-catalog_search_knowledge("NEXT4")` - записи id 175..204.
+- **Точка возобновления:**
+  `C:\AIS\AI\Prod\NEXT\NEXT4\Describe\MD_SESS_2026_09_28.md`
+
+### MOVE_ARCH - перенос старых данных в архив + реестр сервисов (29.09.2026)
+
+- **Задача:** [~] этапы Э1-Э9 выполнены, приёмка пройдена; ждёт решений пользователя и MCP
+- **Что сделано:** сервис `C:\AIS\AI\Prod\scripts\MoveArch\` (C#/.NET 6) с режимами
+  `--plan` / `--apply` / `--restore`, журналом `move-arch_run-*.jsonl` и описью md/csv/json.
+  Реестр сервисов в GUI: категории, короткая команда, полная команда запуска, аналоги,
+  дата сборки. Вкладка «Опись переноса» (R28).
+- **Перенос выполнен 29.09.2026:** 22 579 файлов / 981 МБ в `C:\AIS\AI_Archieve`
+  (Delete 129,8 МБ, SNAPSHOT 850,9 МБ), 0 ошибок, 0 пропущено. Локально осталось
+  ровно 2 снимка. Каталог переиндексирован. `spec_check` OK=21 FAIL=0, покрытие 21/26.
+- **Исправленные дефекты:** правило «2 последние копии снимка» (единица снимка = папка
+  с меткой времени); раздувание `Prod\reports` до 2 226 МБ (исправлено, удалено 2 619 МБ);
+  `spec_check` молча пропускал блоки с ключами `R..` вместо `S..`.
+- **ЖДЁТ ПОЛЬЗОВАТЕЛЯ (6 вопросов):** В1 корзины `Work` (1,1 ГБ) и `Шум`;
+  В2 `Prod\Restore\OLD` (4 889 МБ, opencode.db); В3 `C:\AIS\AI\OLD` (698 PB-объектов);
+  В4 границы `protectedRoots` для других проектов; В5 сжатие архива; В6 запись знаний.
+- **ТОЧКА ВОЗОБНОВЛЕНИЯ:**
+  `C:\AIS\AI\Prod\tasks\MOVE_ARCH\Describe\MD_СЕССИЯ_2026-09-29_после_перезагрузки.md`
+- **Знания для MCP:** `C:\AIS\AI\Prod\tasks\MOVE_ARCH\Describe\ЗНАНИЯ_ais-catalog.md`
+- **Спека:** `C:\AIS\AI\Prod\openspec\changes\move-arch-and-service-registry\spec.md`
+- **Знания сохранены:** `ais-catalog` **id 215**, теги `MOVE_ARCH, MoveArch, Katalog,
+  archieve` (30.09.2026). Сохранено напрямую через прокси мимо привязки MCP;
+  проверено чтением. Инструмент обхода: `C:\AIS\AI\Prod\scripts\mcp_direct_call.py`
+  (`python mcp_direct_call.py health`).
+- **MCP проверен 30.09.2026:** прокси и 8 из 9 серверов исправны (ais-objects 12,
+  sybase-docs 11, ais-catalog 10, rules-mcp 6, opencode-mcp 6, ai-agents 6,
+  atlassian 4, ews 66 - последний стартует дольше таймаута прокси 60 сек).
+  Упал `konflikt` (цепочка проверена экспериментом 30.09): запускается системным
+  Python, а прокси работает под SYSTEM, поэтому пользовательские пакеты не видны.
+  Без `PYTHONPATH` - нет `mcp`; с добавленным `PYTHONPATH` - нет `pywintypes`
+  (он в `win32\lib` и подключается `.pth` файлом, который под SYSTEM не читается).
+  Переключать на чужой venv нельзя: везде `mcp 1.28.0`, а konflikt требует
+  `mcp 2.2.0` (`mcp.server.mcpserver`). Исправление: в `env` конфига
+  `C:\AIS\AI\mcp-proxy\mcp_proxy.py` заменить `PYTHONPATH` на
+  `APPDATA=C:\Users\vchaga\AppData\Roaming` плюс SystemRoot, WINDIR, PATH -
+  тогда сработает `.pth` pywin32 (проверено: сервер отвечает на initialize).
+- **Промпты для новых сессий (30.09.2026):**
+  продолжение этой задачи - `C:\AIS\AI\Prod\tasks\MOVE_ARCH\Describe\ПРОМПТ_новая_сессия_MOVE_ARCH.md`;
+  починка konflikt (в сессии проекта Konflikt) - `C:\AIS\AI\Prod\tasks\MOVE_ARCH\Describe\ПРОМПТ_сессия_KONFLIKT.md`
+- **Инструменты MCP не появились в сессии:** привязка инструментов происходит
+  один раз при создании сессии, эта сессия создана до перезагрузки. Нужен
+  **новый чат**, не перезапуск окна.
+
+### DOKI_AIS — Цикл документации бизнес-логики проекта AIS (22.09.2026)
+
+- **Статус:** [~] механизм готов (Фаза 0); наполнение — по темам пользователя.
+- **Суть:** систематическое документирование бизнес-логики AIS: один документ = один бизнес-процесс
+  (бизнес-логика + объекты PB + объекты SQL + особенности обработки). Источники: wiki (Confluence),
+  анализ PB/SQL (выгрузки `PB_Main`/`PB_Current`/`BD`), ТЗ Jira. Новые знания сравнивать с MCP и дополнять.
+- **Механизм:**
+  - Скилл: `C:\AIS\AI\Prod\.opencode\skills\biz-doc-skill\SKILL.md`
+  - Правило: `C:\AIS\AI\Prod\.opencode\biz-doc-rules.mdc`
+  - Спека: `C:\AIS\AI\Prod\DOKI_AIS\СПЕКА.md`; шаблон `_шаблон.md`; индекс `INDEX.md` (P-1..P-11)
+  - Скрипты: `C:\AIS\AI\Prod\DOKI_AIS\Script\` — C# основной (`bin\DokiAis.Build.exe`, исходники `DokiAis.Build\`),
+    Python-вариант сохранён (`build_docs.py`, `gen_pdf.py`, `check_links.py`, `build_chm.py`), `_hhw\` (hhc.exe)
+  - Продукт: `C:\AIS\AI\Prod\DOKI_AIS\Docs\` (md/html/pdf + `chm_out\doki-ais.chm`)
+- **MCP:** `ais-catalog_search_knowledge("DOKI_AIS")` — сводная запись (актуализируется).
+- **Confluence: РАБОТАЕТ** (22.09.2026, восстановлено). Проверка: `probe_confluence_now.py` → `200 | anonymous=False`;
+  `atlassian_confluence_search` и `atlassian_jira_search` отвечают. При 401 (смена пароля домена) —
+  `rules-mcp_get_full_rule("atlassian")`, §6 (обновить «Confluence пароль» через «ПАРОЛЬ» → перезапуск).
+- **Продолжение только по команде** «продолжить DOKI_AIS». Автопродолжение запрещено.
+
 ### dwDebug — сервис снимка/сравнения состояния объекта w_dwdebug (18.09.2026)
 
-- **Статус:** [~] в работе — этап 1 (анализ и проектирование XML-схемы снимка) выполнен; ждёт утверждения схемы.
+- **Статус:** [~] код готов (этапы 1-5), передан на тестирование (этап 6). Все 7 объектов в `C:\AIS\AI\Prod\tasks\dwDebug\Test_2026_09_18__22_00\_dwdebugger\`: `w_dwdebug.srw` (+кнопки «Снимок XML»/«Сравнить XML»), `w_debug_diff.srw`, `n_cst_debug_snapshot.sru`, `n_cst_debug_xml.sru`, `n_cst_debug_diff.sru`, `str_debug_node.srs`, `str_debug_diff.srs`. Линтер чист.
 - **Задача:** доработать `w_dwdebug` (библиотека `dwdebugger`/`_dwdebugger`): сервис выгрузки состояния объекта в XML + сервис сравнения двух снимков (норма/баг) с отчётом «какой параметр изменился и на сколько».
-- **Ключевое ограничение PB:** `Describe`/`Attributes`/`DataWindow.Objects` только для DataWindow; для контролов/окна/instance variables рефлексии в PB 12.5 нет — фиксированный список свойств или явный хук окна.
-- **Папка задачи:** `C:\AIS\AI\Prod\tasks\dwDebug` (`Describe\ПЛАН_РЕАЛИЗАЦИИ.txt`, `Describe\w_dwdebug_анализ.txt`, `Git_2026_09_18\_dwdebugger` — 25 файлов оригиналов).
-- **Точка возобновления:** утвердить XML-схему + перечень свойств контролов → этап 2 (`n_cst_debug_snapshot`).
+- **Ключевое ограничение PB:** `Describe`/`Attributes`/`DataWindow.Objects` только для DataWindow; для контролов/окна/instance variables рефлексии в PB 12.5 нет — фиксированный список свойств или явный хук окна (`uf_debug_get_data`, по умолчанию выключен).
+- **Папка задачи:** `C:\AIS\AI\Prod\tasks\dwDebug`. Описания — `Describe\dwDebug_объекты.txt`; инструкция — `Describe\ИНСТРУКЦИЯ_тестирования.txt`; план — `Describe\ПЛАН_РЕАЛИЗАЦИИ.txt`; оригиналы — `Git_2026_09_18\_dwdebugger`.
+- **Точка возобновления (этап 6):** собрать библиотеку с объектами из `Test_2026_09_18__22_00` и выполнить сценарий норма/баг по `Describe\ИНСТРУКЦИЯ_тестирования.txt`; при успехе — `Ready_` (по команде) и Jira-таблица.
 - **Продолжение только по команде:** «продолжить dwDebug».
-- **MCP:** `ais-catalog_search_knowledge("dwDebug")`.
+- **MCP:** `ais-catalog_search_knowledge("dwDebug")` — id 116/117 (актуализируется).
 
-### DOKI — Документация по сервисам PFC в проекте AIS (17.09.2026)
+### DOKI — Документация по сервисам PFC в проекте AIS (ЗАВЕРШЕНА 21.09.2026)
 
-- **Статус:** [~] в работе — **серия собрана** (md+html+pdf+chm). Блок 1 (parmlinkage/resize/sort/rowmanager/extra/**rowselection**/**printpreview**) и Блок 2 (общее использование PFC) готовы. **Задача A (18.09.2026):** CHM через `hhc.exe` 4.74 — панели «Содержание» (иерархическая) / «Указатель» / «Поиск», русский заголовок. **Доработка (18.09.2026):** документы разбиты на темы (как PB docs), указатель/поиск ведут на страницы разделов. **Задача B (18.09.2026):** ревизия 8 документов (5 исправлений), перегенерация, 0 проблем ссылок. **Этап 13 (18.09.2026, ВЫПОЛНЕН):** новый документ **rowselection** (Блок 1.6). **Этап 14 (18.09.2026, ВЫПОЛНЕН):** новый документ **printpreview** (Блок 1.7) + проверка оставшихся dwsrv (фильтр/поиск/отчёт/reqcolumn не используются, свои окна).
-- **Продукт:** `C:\AIS\AI\Prod\DOKI\Docs\` (index, pfc-dwsrv-overview, pfc-dwsrv-parmlinkage, pfc-dwsrv-resize, pfc-dwsrv-sort, pfc-dwsrv-rowmanager, **pfc-dwsrv-rowselection**, **pfc-dwsrv-printpreview**, pfc-dwsrv-extra, pfc-overview — каждый .md/.html/.pdf; CHM `Docs\chm_out\pfc-docs.chm`).
-- **Инструменты:** `C:\AIS\AI\Prod\DOKI\Script\` (PfcDocs.Build.exe — C# MD→HTML, au_audit_dwsrv.py, au_dump_signatures.py, gen_pdf.py, build_pfc_chm.py, check_links.py; набор `_hhw\` — hhc.exe+hha.dll+itcc.dll+itircl.dll).
-- **Ключ CHM (18.09.2026):** hhc.exe требует регистрации `itcc/itircl` (SysWOW64 regsvr32) и CRLF в `.hhp/.hhc/.hhk`; на этой система возвращает `rc=1` и при успехе (норма). Секция `[WINDOWS]` `0x2420` даёт панель навигации. См. Bug-077.
-- **MCP:** `ais-catalog_search_knowledge("DOKI")` — id 98 (спека), 99 (аудит), сводка v1.0.
-- **Сервисное MCP-знание (18.09.2026):** atlassian MCP починен (Bug-078, `C:\AIS\AI\atlassian-mcp\.venv` вместо uvx; требуется перезапуск OpenCode и проверка появления `jira_*/confluence_*`). Диагностика — `C:\AIS\AI\Prod\MCP_DIAG\Script\`.
-- **Этап 13 (18.09.2026):** ВЫПОЛНЕН. Выбор сервиса по grep-паттернам (не по `inv_*`): `of_SetRowSelect(TRUE)` — 202 строки в 160 файлах (186 активных), `of_setstyle` — 203, `of_selectedcount` — 22, `of_rowselect` — 32, `inv_rowselect` — 261. Выпущен `pfc-dwsrv-rowselection.md` (Блок 1.6) во всех форматах; CHM пересобран (229 898 байт, 16 подтем). Реестр `index.md` и отчёт обновлены.
-- **Этап 14 (18.09.2026):** ВЫПОЛНЕН. Проверены остальные dwsrv: filter/find/report/reqcolumn — прикладных обращений 0 (их функции — собственные окна `w_find_dw`/`w_print_parameters`, меню `m_dw` → `n_cst_dw_manager`). Реально используется **printpreview**: `of_SetPrintPreview` — 4 включения (`w_gold_*`), печать `pfc_printImmediate` — 3 окна `golden_report`, `Print.Preview.*` — 8. Выпущен `pfc-dwsrv-printpreview.md` (Блок 1.7); HTML/PDF 10/10, check_links 0 проблем, CHM пересобран (255 962 байт, 13 подтем printpreview). Реестр `index.md` дополнен.
+- **Статус:** [x] завершена. Серия v1.3 полная: 30 документов (md/html/pdf) + CHM.
+- **Продукт:** `C:\AIS\AI\Prod\DOKI\Docs\` (30 документов: index + 29 тематических — каждый .md/.html/.pdf; CHM 276 910 байт). Блоки 1–6: DW-сервисы (1.1–1.15), обзор PFC (2.1–2.2), интеграции (3.1), NVO (4.1–4.7), окна фильтрации/поиска (5.1–5.2), отладка (6.1).
+- **Инструменты:** `C:\AIS\AI\Prod\DOKI\Script\` (PfcDocs.Build.exe, au_audit_dwsrv.py, au_dump_signatures.py, gen_pdf.py, build_pfc_chm.py, check_links.py; `_hhw\` — hhc.exe 4.74).
+- **CHM (hhc.exe 4.74):** панели «Содержание» (иерархическая, 123+ узла) / «Указатель» (1240 ключей) / «Поиск»; документы разбиты на 84 темы (по h2); указатель — терминологический; переход на контекст с JS-подсветкой.
+- **Этапы 18–22 (21.09.2026):** v1.2 (Блоки 1.14–1.15, 4.1–4.3); v1.3 (Блоки 4.4–4.7, 5, 6); HTML 30/30, PDF 30/30, check_links 0 проблем; CHM 276 910 байт.
+- **MCP:** `ais-catalog_search_knowledge("DOKI")` → id 132 (сводка v1.3, 30 документов), 104 (v1.0+), 98 (спека), 99 (аудит), 105/107/108 (этапы 13/14/15).
+- **Сервисное MCP:** atlassian MCP починен (Bug-078, `C:\AIS\AI\atlassian-mcp\.venv`).
 - **Папка задачи:** `C:\AIS\AI\Prod\DOKI\`
-- **Точка возобновления (Этап 15):** продолжить по команде «продолжить DOKI». Состав Блока 1 исчерпан (новых dwsrv с подтверждённым использованием нет). Возможные направления: (а) ревизия/читка Блока 2 и index; (б) справочная тема «фильтрация и поиск в проекте» (собственные окна `w_find_dw`, `w_print_parameters`, меню `m_dw`/`n_cst_dw_manager`); (в) закрытие задачи с финальным отчётом. Обновить MCP `ais-catalog` после следующего этапа (id 108).
-- **Продолжение только по команде** «продолжить DOKI». Автопродолжение запрещено.
+- **Отчёт:** `C:\AIS\AI\Prod\DOKI\Describe\ОТЧЁТ_DOKI.md` (финальный); ревизии — `Ревизия_DOKI_2026_09_18.md`, `Ревизия_DOKI_2026_09_21.md`.
+- **Продолжение:** только по команде «продолжить DOKI» (новые материалы).
 
 ### SUPRT-19132 — Ошибка отправки акта ДВОУ в ЛК (rep_id=2614404) (папка: SUPRT-19132, 16.09.2026)
 
-- **Статус:** [~] в работе — анализ кода выполнен, подготовлена спека для продолжения в новой сессии (MCP не был доступен в сессии 16.09.2026).
+- **Статус:** [~] в работе — Задание 1 ВЫПОЛНЕНО; Задание 2: команды подготовлены (по списку аналитика), НЕ запущены.
 - **Ошибка:** «Контроль Итоговой суммы КВ не прошёл: ld_total_excel = 64007,00 ld_total = 32016,00» при «Отправить PDF» акта ДВОУ в ЛК.
-- **Суть:** проверка в `uf_print_dvou2020` (n_cst_golden.sru, стр. 17507-17519) сверяет SUM Excel (колонка D, строка 10+ll_rowcount) с `premium_sum_all[1]` из `usp_dvou_final @mode=2`. Расхождение ≈2x. Комментарий SUPRT-16767 (стр. 17512-17514): в `ais_dvou_final` для одного rep_id может быть НЕСКОЛЬКО строк sort_id=1 (старые данные не чистятся), предложен `@mode = 7`.
-- **MCP:** знания НЕ сохранены (MCP недоступен). После решения — `ais-catalog_save_knowledge` (теги: SUPRT-19132, uf_print_dvou2020, usp_dvou_final, ais_dvou_final).
-- **Папка задачи:** `C:\AIS\1 Release\SUPRT-19132\`
-- **Точка возобновления:** `C:\AIS\1 Release\SUPRT-19132\Describe\СПЕКА_SUPRT-19132.md` (Шаги 1-5: Knowledge First → прочитать usp_dvou_final.sql → SELECT по ais_dvou_final для rep_id=2614404 → выбрать вариант исправления A/B/C/D → реализовать).
+- **Суть:** в `ais_dvou_final` для одного rep_id может быть НЕСКОЛЬКО строк sort_id=1 (старые данные не чистятся, SUPRT-16767). Найдено 10 отчётов 07.09.2026 с двойным подбором; аналитик подтвердил 9 (2613504..2614723), удалять по списку её номеров полисов; 2614677 («Только реклама») — под вопросом.
+- **Задание 1 (скрипт исправления)** — ✅ выполнено: `C:\AIS\AI\Prod\SUPRT-19132\Script\fix_dvou_dups.sql` (ланер: run_isql.py).
+- **Задание 2 (команды исправления)** — подготовлены, запуск за пользователем:
+  - `C:\AIS\AI\Prod\SUPRT-19132\Script\step1_preview.sql` (предпросмотр + имитация ПОСЛЕ)
+  - `C:\AIS\AI\Prod\SUPRT-19132\Script\step2_fix.sql` (UPDATE откат кандидатов + DELETE по `#del_polis` — полисы аналитика)
+  - `C:\AIS\AI\Prod\SUPRT-19132\Script\step3_check.sql` (контроль)
+  - Отчёт команд: `C:\AIS\1 Release\SUPRT-19132\Describe\ОТЧЁТ_ЗАДАНИЕ_2_КОМАНДЫ.md`
+- **MCP:** `ais-catalog` знания id=95, 96, 97, 140 (точка возобновления).
+- **Папка задачи:** `C:\AIS\1 Release\SUPRT-19132\Describe\` (info) + `C:\AIS\AI\Prod\SUPRT-19132\Script\` (исполняемые).
+- **Важно:** `run_isql.py` у модели НЕ работает (расшифровка пароля сломана) — диагностику в PROD выполняет пользователь. Правки .sr*/.sql только через MCP-валидацию; подзапрос в GROUP BY запрещён (derived table); корреляция в DELETE — только через алиасы (ошибка 107).
 - **Продолжение только по команде** «продолжить SUPRT-19132». Автопродолжение запрещено.
 
 ### OPENCODE-ENFORCER-PLAN — антивирус-устойчивость + энфорсер валидации (09.09.2026)
@@ -50,12 +137,14 @@
 
 ### SYBASE-19922 — BSI-9729 «Дата акта» (external_date) (папка: SYBASE-19922, 02.09.2026)
 
-- **Статус:** [~] в работе — **НОВЫЙ раунд замечаний тестировщика** (Jira SYBASE-19922, комментарии с 08/сен/26 18:35 и позже). Предыдущие замечания (07.09) устранены, смоук-тест 08.09 пройден.
+- **Статус:** [~] в работе — замечания 14.09 (комм. 1494151) и 23.09 (комм. 1498945: R1 дата акта, R2 dblclick, R3 «Expression is not valid.») устранены; баг «Обновить» устранён; SQL-фикс автогенерации внедрён. Открытые вопросы В-1..В-4 закрыты 21.09.2026. **24.09.2026:** восстановлен после порчи кодировки `usp_generate_report_2020_9490.sql`; создан сервис `scripts\sqlsafe.py` (+`sql-safe.bat`); актуальный комплект `Test_2026_09_24__13_30` (итерация 2: исправлен Баг 3 — «Expression is not valid.» при «Обновить»). Ожидает тестирования (SYBASE-19925).
 - **Суть:** Внешняя «дата акта» (ais_cat_pdf_location.external_date='1') в автогенерацию и ручную генерацию отчётов: параметр @external_date_override, отсев КВ по paym_date, расчёт даты = последний день пред. месяца.
-- **MCP:** `ais-catalog_search_knowledge("SYBASE-19922")` → знание **id 106** (ТОЧКА ВОЗОБНОВЛЕНИЯ 18.09.2026, полный контекст: ShareData dw_card, ue_refresh vs pfc_retrieve, dblclick parmlinkage, кодировки, комплект Test_2026_09_18__13_00). Также id 19, 62-66.
+- **MCP:** `ais-catalog_search_knowledge("SYBASE-19922")` → **id 124** (разбор бага ue_refresh: pfc_Retrieve vs Retrieve), **id 125** (общий механизм uf_key_columns/uf_key_find), **id 128** (внедрение SQL-фикса автогенерации), а также id 106 (контекст), 19, 62-66.
 - **MCP atlassian:** Bug-078 решён — venv `C:\AIS\AI\atlassian-mcp\.venv` вместо uvx, конфиги обновлены. **Перед работой с Jira — перезапуск OpenCode** (иначе старые процессы uvx без jira_*/confluence_*). Диагностика: `C:\AIS\AI\Prod\MCP_DIAG\Script\`.
-- **Папка задачи:** `C:\AIS\1 Release\SYBASE-19922`; актуальный комплект `Test_2026_09_18__13_00`, исходники Extract `Extract_2026_09_18__13_00` (w_sprw_all.srw 163297 б, правлен 18.09 13:33).
-- **Следующий шаг:** 1) прочитать знание id 106 (Knowledge First); 2) `jira_get_issue(key="SYBASE-19922")` — прочитать комментарии тестировщика с 08/сен 18:35 и позже; 3) разобрать замечания по объектам; 4) внести правки в объекты папки Test_ (или свежую Test_YYYY_MM_DD__hh_mm); 5) пересинхронизировать копии, обновить Describe\ и план; 6) обновить знание id 106 (не дробить).
+- **Папка задачи:** `C:\AIS\1 Release\SYBASE-19922`; комплект `Test_2026_09_24__15_45` (Баг 3 устранён) и улучшенный `Test_2026_09_24__16_00` (позиционирование по ключу); сравнение — `DIAG_2026_09_24_16_00` / `DIAG_2026_09_24_15_45`; расширенная диагностика — `DIAG_2026_09_24_15_49`; папки `Ready_`/`Read_` на этапе тестирования НЕ создаются; журнал вопросов `Describe\SYBASE-19922_ОТКРЫТЫЕ_ВОПРОСЫ.md`; таблица объектов Jira `Describe\SYBASE-19922_ТАБЛИЦА_ОБЪЕКТОВ_JIRA.md`.
+- **Следующий шаг:** подтвердить Баг 3 на `Test_2026_09_24__15_45`/`16_00` (ошибка «Expression is not valid.» устранена — подтверждено тестировщиком); **Баг 1 (дата акта) — открыт**, описание даст пользователь; ответить в Jira по комментарию 1498945. **Точка возобновления:** `C:\AIS\1 Release\SYBASE-19922\Describe\ТОЧКА_ВОЗОБНОВЛЕНИЯ_SYBASE-19922_24.09.2026.md`.
+- **Баг 3 (24.09, УСТРАНЁН):** причина — `dw_list.Find("location_id = ", …)` с ПУСТЫМ значением. Расширенный DIAG показал: `GetItemString` для числовой колонки `location_id` возвращает ПУСТО (`str=[]`), а `GetItemNumber` — значение (`num=[1499]`). Итог: (1) `uf_key_find` читает числовой ключ через `GetItemNumber`; (2) пустое значение не подставляется (колонка пропускается); (3) `ue_refresh` не вызывает `Find` при пустом/незавершённом выражении. Скрипты: `Script\fix_bug3_find3.py`, `fix_bug3_find2.py`, `diag_bug3_markers2.py`.
+- **Сервис (безопасная работа с SQL):** `scripts\sqlsafe.py` / `scripts\sql-safe.bat` — check / check-tree / ansi / patch / rebuild / db-export (выгрузка из БД через сервис МОРДА, пароль Sybase из `config\.local_secrets.json`, DPAPI). Не править `.sql` инструментами UTF-8 (была порча U+FFFD).
 - **Продолжение только по команде** «продолжить SYBASE-19922». Автопродолжение запрещено.
 
 ### ais-objects-init — наполнение MCP-сервера ais-objects (папка: ais-objects-init, 02.08.2026)
@@ -135,6 +224,27 @@
 - **Следующий шаг:** уточнить у аналитика вариант A/B/C и сверить постановку (по коду `w_rule_dimension_select` читает `rule_dimension`, а не view); по правилу TASK выгрузить оригиналы в `Git_YYYY_MM_DD`; реализовать; регресс расшифровки условий ДО/ПОСЛЕ.
 - **Рекомендация:** Вариант B (нормализовать значения в таблицу `rule_dim_dictionary_values` + задействовать `dictionary_table`, настройка только через `w_rule_dimension`).
 
+### NEXT4 / AS-1892 — ДО_NEXT «N4.Rudiment.Team»: форматы выгрузки + сервис wiki (30.09.2026)
+
+- **Статус:** [x] реализация N4-7 завершена (Э0–Э7); осталась live-проверка wiki пользователем.
+- **Что сделано:** диалог «Параметры выгрузки» (Вид/Тип/БД/Статус/Формат; по умолчанию SQL+Table+golden);
+  форматы SQL INSERT / SQL UPDATE / SQL с проверкой (ASA) в `AS_1892_DescribeAIS_Report`, html,
+  xls (SpreadsheetML 2003) — 18 колонок как таблица wiki «Таблицы для системы AIS» (pageId 985143066);
+  правила полей (только «Используется в АИС» + SQL): to_postgres='DDL/Данные', described_earlier='YES',
+  master_system='AIS'/'SYBASE'; вкладка «🛰 Wiki» (GET/PUT Confluence REST, merge, бэкапы backups\wiki_*.json,
+  восстановление). Сборка Debug: 0 ошибок; publish single-file; раскладка в 4 папки
+  (\\servdev\Software\AI\AS-1892, Z:\AI\AS-1892, C:\AIS\Tools\N4.Rudiment.Team, publish).
+  Коммит b58bd32 (локальный, без push).
+- **ПРОВЕРИТЬ ПОЛЬЗОВАТЕЛЮ:** вкладка «🛰 Wiki» — создать секрет
+  `%USERPROFILE%\.ais-secrets\opencode\confluence_password.txt`, вписать логин в секцию
+  [CONFLUENCE] файла param.ini; затем «Скачать с wiki» (авторизация) → «Расхождения» →
+  «Применить изменения» (авто-бэкап).
+- **План:** `C:\AIS\AI\Prod\NEXT\NEXT4\Describe\ПЛАН_РЕАЛИЗАЦИИ_AS-1892-N4-7.txt`
+- **Инструкция:** `C:\AIS\AI\Prod\NEXT\NEXT4\Describe\INSTRUCTION.md`
+- **Папка проекта:** `C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment.Team\`
+- **Точка возобновления:** live-проверка wiki по INSTRUCTION.md; при замечаниях — продолжить по плану.
+- **Продолжение только по команде** «продолжить AS-1892-N4-7». Автопродолжение запрещено.
+
 ### Отложенные задачи (08.07.2026)
 
 #### 1. API-ключ Anthropic (Claude) через прокси artemox.com
@@ -153,3 +263,6 @@
 - **Панель управления:** https://artemox.com/ui (user: z2036w9gjzce5r-20jcjq6@artemox.com)
 - **Статус:** не работает — SSL/TLS connection timeout (firewall блокирует artemox.com)
 - **Для решения:** открыть доступ к api.artemox.com в корпоративном firewall или получить другой ключ
+
+- [x] Спека KES R1-R8 (AV-устойчивость JSON, Katalog): ГОТОВО — реализация R1-R8 + приёмка S2-S4 (S2: досье 120 событий + фикстура 3/3; S3: 10/10 восстановлены; S4: снапшот 8237 VERIFY + restore 8237/8237 diff 0), аудит R2: 8237 файлов остаток 0, секция AGENTS.md, статус спеки. Исправления при приёмке: pid-путь C# + атомарный pid-guard, aware-даты и живой пересчёт missing в report, ASCII-вывод отчёта. Итог: C:\AIS\AI\Prod\openspec\changes\resume-kes-r1-r8.md (2026-09-23)
+esume-kes-r1-r8.md (2026-09-23)
