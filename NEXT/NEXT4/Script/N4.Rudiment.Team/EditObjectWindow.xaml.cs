@@ -17,7 +17,8 @@ namespace N4.Rudiment.Team
         public string ResultDescribe { get; private set; } = "";
 
         public EditObjectWindow(string name, bool approved, string statusCode, string describe,
-                                List<(string code, string title)> statuses, string confirmStatus)
+                                List<(string code, string title)> statuses, string confirmStatus,
+                                string isProxy = "", string proxyTarget = "")
         {
             InitializeComponent();
             HeaderText.Text = $"Редактирование объекта: {name}";
@@ -26,6 +27,9 @@ namespace N4.Rudiment.Team
             TbDescribe.Text = describe ?? "";
             // Расчётный статус из главного окна (колонка «Статус») — только для сведения, не редактируется.
             TbConfirmStatus.Text = string.IsNullOrEmpty(confirmStatus) ? "(не рассчитан)" : confirmStatus;
+            // PROXY (AS-1892): признак Proxy = Yes + куда смотрит (ProxyCatalog, только чтение).
+            TbIsProxy.Text = string.IsNullOrEmpty(isProxy) ? "— (не прокси)" : isProxy;
+            TbProxyTarget.Text = string.IsNullOrEmpty(proxyTarget) ? "—" : proxyTarget;
 
             CbStatus.Items.Add(new ComboBoxItem { Content = "(не задан)", Tag = "" });
             CbStatus.SelectedIndex = 0;

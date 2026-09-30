@@ -222,6 +222,7 @@
                             <DataGridTextColumn Header="Тип" Binding="{Binding ObjType}" Width="90"/>
                             <DataGridTextColumn Header="Библиотека" Binding="{Binding Lib}" Width="120"/>
                             <DataGridTextColumn Header="БД" Binding="{Binding Db}" Width="60"/>
+                            <DataGridTextColumn Header="PROXY" Binding="{Binding ProxyMark}" Width="60"/>
                             <DataGridTextColumn Header="Статус" Binding="{Binding ConfirmStatus}" Width="110"/>
                             <DataGridTextColumn Header="СТАТУС" Binding="{Binding ManualStatus}" Width="90"/>
                             <DataGridTextColumn Header="Источник (кто использовал)" Binding="{Binding Sources}" Width="250"/>
@@ -320,6 +321,7 @@
                                         <DataGridTextColumn Header="Тип" Binding="{Binding ObjType}" Width="90"/>
                                         <DataGridTextColumn Header="Библиотека" Binding="{Binding Lib}" Width="120"/>
                                         <DataGridTextColumn Header="БД" Binding="{Binding Db}" Width="60"/>
+                                        <DataGridTextColumn Header="PROXY" Binding="{Binding ProxyMark}" Width="60"/>
                                         <DataGridTextColumn Header="СТАТУС" Binding="{Binding ManualStatus}" Width="90"/>
                                         <DataGridTextColumn Header="Источник" Binding="{Binding Sources}" Width="220"/>
                                         <DataGridTextColumn Header="Состав" Binding="{Binding Used}" Width="220"/>
@@ -421,6 +423,7 @@
                                         <DataGridTextColumn Header="Тип" Binding="{Binding ObjType}" Width="90"/>
                                         <DataGridTextColumn Header="Библиотека" Binding="{Binding Lib}" Width="120"/>
                                         <DataGridTextColumn Header="БД" Binding="{Binding Db}" Width="60"/>
+                                        <DataGridTextColumn Header="PROXY" Binding="{Binding ProxyMark}" Width="60"/>
                                         <DataGridTextColumn Header="Статус" Binding="{Binding ConfirmStatus}" Width="110"/>
                                         <DataGridTextColumn Header="СТАТУС" Binding="{Binding ManualStatus}" Width="90"/>
                                         <DataGridTextColumn Header="Источник" Binding="{Binding Sources}" Width="220"/>

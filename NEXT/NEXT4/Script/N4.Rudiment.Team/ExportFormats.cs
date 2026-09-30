@@ -107,28 +107,29 @@ namespace N4.Rudiment.Team
     /// </summary>
     public class WikiRec
     {
-        // 18 колонок таблицы wiki (порядок как на странице 985143066)
-        public string Num = "";               // №№
-        public string ObjName = "";           // ИМЯ ТАБЛИЦЫ
-        public string DescribedEarlier = "";  // УЖЕ ОПИСАНА РАНЕЕ
-        public string Description = "";       // ОПИСАНИЕ
-        public string FieldsCnt = "";         // КОЛИЧЕСТВО ПОЛЕЙ
-        public string IndexesCnt = "";        // КОЛИЧЕСТВО ИНДЕКСОВ
-        public string ReadsCnt = "";          // КОЛИЧЕСТВО ЧТЕНИЙ
-        public string SizeKb = "";            // РАЗМЕР ТАБЛИЦЫ (KB)
-        public string RowsCnt = "";           // КОЛ.СТРОК В ТАБЛИЦЕ
-        public string CrudReadOnly = "";      // CRUD/ONLY READ
-        public string MasterSystem = "";      // Мастер система
-        public string ToPostgres = "";        // Что переносить в PostgreSQL
-        public string MovedPostgresDdl = "";  // Перенесено в PostgreSQL (DDL)
-        public string Replication = "";       // Репликация
-        public string DataSync = "";          // Синхронизация данных
-        public string LoadTimeMin = "";       // Время выгрузки/загрузки/построение индексов (мин.)
-        public string IsProxy = "";           // ПРИЗНАК PROXY
-        public string ProxyTarget = "";       // КУДА СМОТРИТ PROXY
+        // 18 колонок таблицы wiki (порядок как на странице 985143066).
+        // СВОЙСТВА (не поля!) — их читает WPF-биндинг колонок на вкладке «🛰 Wiki».
+        public string Num { get; set; } = "";               // №№
+        public string ObjName { get; set; } = "";           // ИМЯ ТАБЛИЦЫ
+        public string DescribedEarlier { get; set; } = "";  // УЖЕ ОПИСАНА РАНЕЕ
+        public string Description { get; set; } = "";       // ОПИСАНИЕ
+        public string FieldsCnt { get; set; } = "";         // КОЛИЧЕСТВО ПОЛЕЙ
+        public string IndexesCnt { get; set; } = "";        // КОЛИЧЕСТВО ИНДЕКСОВ
+        public string ReadsCnt { get; set; } = "";          // КОЛИЧЕСТВО ЧТЕНИЙ
+        public string SizeKb { get; set; } = "";            // РАЗМЕР ТАБЛИЦЫ (KB)
+        public string RowsCnt { get; set; } = "";           // КОЛ.СТРОК В ТАБЛИЦЕ
+        public string CrudReadOnly { get; set; } = "";      // CRUD/ONLY READ
+        public string MasterSystem { get; set; } = "";      // Мастер система
+        public string ToPostgres { get; set; } = "";        // Что переносить в PostgreSQL
+        public string MovedPostgresDdl { get; set; } = "";  // Перенесено в PostgreSQL (DDL)
+        public string Replication { get; set; } = "";       // Репликация
+        public string DataSync { get; set; } = "";          // Синхронизация данных
+        public string LoadTimeMin { get; set; } = "";       // Время выгрузки/загрузки/построение индексов (мин.)
+        public string IsProxy { get; set; } = "";           // ПРИЗНАК PROXY
+        public string ProxyTarget { get; set; } = "";       // КУДА СМОТРИТ PROXY
 
         // Служебное (НЕ входит в 18 колонок wiki): БД объекта golden/mis для колонки base_db таблицы отчёта
-        public string BaseDb = "";
+        public string BaseDb { get; set; } = "";
 
         public static readonly string[] Header =
         {
@@ -156,8 +157,13 @@ namespace N4.Rudiment.Team
             catch { return ""; }
         }
 
-        /// <summary>Построить запись из строки ДО_NEXT (RudimentRow/VersionedRow).</summary>
-        public static WikiRec FromRow(object item, int num, bool confirmed, bool applyRules)
+        /// <summary>
+        /// Построить запись из строки ДО_NEXT (RudimentRow/VersionedRow).
+        /// proxy — справочник ProxyCatalog (ключ "db|имя"), откуда берутся
+        /// «ПРИЗНАК PROXY» / «КУДА СМОТРИТ PROXY» (AS-1892, 30.09.2026).
+        /// </summary>
+        public static WikiRec FromRow(object item, int num, bool confirmed, bool applyRules,
+                                      IReadOnlyDictionary<string, string> proxy = null)
         {
             var rec = new WikiRec
             {
@@ -166,6 +172,13 @@ namespace N4.Rudiment.Team
                 Description = Prop(item, "Describe"),
                 BaseDb = Prop(item, "Db"),
             };
+            // ПРИЗНАК PROXY / КУДА СМОТРИТ PROXY — таблицы с Proxy = Yes (sysstat2 & 2048).
+            if (proxy != null && !string.IsNullOrEmpty(rec.ObjName) &&
+                proxy.TryGetValue(ProxyCatalog.Key(rec.BaseDb, rec.ObjName), out var target))
+            {
+                rec.IsProxy = "Yes";
+                rec.ProxyTarget = target ?? "";
+            }
             var kind = Prop(item, "Kind");
             // Правила АНАЛИТИКА (30.09.2026): только «Используется в АИС» + SQL
             if (applyRules && confirmed && string.Equals(kind, "SQL", StringComparison.OrdinalIgnoreCase))

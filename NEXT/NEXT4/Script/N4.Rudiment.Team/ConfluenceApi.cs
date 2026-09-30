@@ -215,15 +215,16 @@ namespace N4.Rudiment.Team
                 if (oursByName.TryGetValue(w.ObjName, out var o))
                 {
                     var changed = false;
-                    if (UpdateNonEmpty(ref rec.DescribedEarlier, o.DescribedEarlier)) changed = true;
-                    if (UpdateNonEmpty(ref rec.Description, o.Description)) changed = true;
-                    if (UpdateNonEmpty(ref rec.CrudReadOnly, o.CrudReadOnly)) changed = true;
-                    if (UpdateNonEmpty(ref rec.MasterSystem, o.MasterSystem)) changed = true;
-                    if (UpdateNonEmpty(ref rec.ToPostgres, o.ToPostgres)) changed = true;
-                    if (UpdateNonEmpty(ref rec.Replication, o.Replication)) changed = true;
-                    if (UpdateNonEmpty(ref rec.DataSync, o.DataSync)) changed = true;
-                    if (UpdateNonEmpty(ref rec.IsProxy, o.IsProxy)) changed = true;
-                    if (UpdateNonEmpty(ref rec.ProxyTarget, o.ProxyTarget)) changed = true;
+                    string v;
+                    if (Merge(rec.DescribedEarlier, o.DescribedEarlier, out v)) { rec.DescribedEarlier = v; changed = true; }
+                    if (Merge(rec.Description, o.Description, out v)) { rec.Description = v; changed = true; }
+                    if (Merge(rec.CrudReadOnly, o.CrudReadOnly, out v)) { rec.CrudReadOnly = v; changed = true; }
+                    if (Merge(rec.MasterSystem, o.MasterSystem, out v)) { rec.MasterSystem = v; changed = true; }
+                    if (Merge(rec.ToPostgres, o.ToPostgres, out v)) { rec.ToPostgres = v; changed = true; }
+                    if (Merge(rec.Replication, o.Replication, out v)) { rec.Replication = v; changed = true; }
+                    if (Merge(rec.DataSync, o.DataSync, out v)) { rec.DataSync = v; changed = true; }
+                    if (Merge(rec.IsProxy, o.IsProxy, out v)) { rec.IsProxy = v; changed = true; }
+                    if (Merge(rec.ProxyTarget, o.ProxyTarget, out v)) { rec.ProxyTarget = v; changed = true; }
                     if (changed)
                     {
                         preview.ChangedCount++;
@@ -253,11 +254,13 @@ namespace N4.Rudiment.Team
             return (body, preview);
         }
 
-        static bool UpdateNonEmpty(ref string target, string value)
+        // Обновить поле непустым значением из записи wiki (WikiRec — свойства, ref недопустим).
+        static bool Merge(string target, string value, out string result)
         {
+            result = target;
             if (string.IsNullOrEmpty(value)) return false;
             if (string.Equals(target, value, StringComparison.Ordinal)) return false;
-            target = value;
+            result = value;
             return true;
         }
 

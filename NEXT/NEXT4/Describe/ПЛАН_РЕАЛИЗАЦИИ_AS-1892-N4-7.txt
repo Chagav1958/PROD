@@ -79,6 +79,32 @@
  [x] Э7. Сводное знание ais-catalog id 227 (30.09.2026, не дробили) + якорь
      rules\pending-tasks.md («продолжить AS-1892-N4-7») + локальный коммит b58bd32
      (12 файлов, 1892 вставки; push запрещён — не выполнялся).
+ [x] Э8. PROXY в окнах ДО_NEXT (30.09.2026 16:37):
+      - источник: признак Proxy = Yes -> sysobjects.sysstat2 & 2048
+        (golden 31 таблица, mis 30; выбор пользователя — обе БД);
+        remote-цель (proxy_target) -> sp_helpobjectdef БЕЗ параметров
+        (1 EXEC на БД; в sysattributes remote-имени НЕТ — проверено select *,
+        документация ASE: определения лежат в sysattributes);
+        для mis нужно подключение Database=mis (иначе «Object does not exist»);
+      - новый Script\N4.Rudiment.Team\ProxyCatalog.cs: ключ «db|имя» (lowercase,
+        коллизии имён между БД реальны: dif_proxy_prod_lnx_mis_city), ленивая
+        загрузка 1 раз на сессию (сброс в Connect), потокобезопасный lazy;
+      - WikiRec.FromRow + BuildWikiRecords/BuildWikiData -> IsProxy=Yes,
+        ProxyTarget=<pathname> -> колонки 17-18 в SQL/html/xls и в merge wiki;
+        WikiRec: поля -> свойства (иначе WPF-биндинг колонок вкладки Wiki
+        молча пустой), UpdateNonEmpty(ref) -> Merge(..., out) в ConfluenceApi;
+      - отображение «в окнах» (выбор пользователя: везде):
+        * главный список (3 грида) — колонка PROXY (Yes/пусто),
+          цель proxy — в тултипе строки;
+        * окно «Редактировать объект…» — блок «ПРИЗНАК PROXY» и
+          «КУДА СМОТРИТ PROXY» (только чтение), конструктор +2 параметра;
+        * вкладка «🛰 Wiki» — колонки «ПРИЗНАК PROXY» / «КУДА СМОТРИТ PROXY»
+          в обеих группах («Наши данные» + «Текущие данные wiki»);
+      - сборка Release 0 ошибок; publish single-file (win-x64,
+        IncludeNativeLibrariesForSelfExtract); раскладка 4 папки
+        (exe 155 061 829 байт, 30.09.2026 16:37); смоук-тест запуска (PID есть,
+        память 434 МБ, завершён); INSTRUCTION.md дополнен (п.5) и разложен;
+      - знание ais-catalog: сводная запись по Э8 (не дробить id 227).
 
 СЛЕДУЮЩИЙ ШАГ
 -------------

@@ -32,6 +32,16 @@
                 <TextBox x:Name="TbDescribe" AcceptsReturn="True" TextWrapping="Wrap" Height="170"
                          VerticalScrollBarVisibility="Auto" Padding="4" FontFamily="Segoe UI"
                          ToolTip="Описание объекта. Записывается в каталог (Obj) сразу при нажатии OK"/>
+                <Label Content="ПРИЗНАК PROXY:" FontWeight="Bold" Margin="0,10,0,0"/>
+                <Border Background="#E8EDF3" BorderBrush="#D0D8E0" BorderThickness="1" CornerRadius="3" Padding="6">
+                    <TextBlock x:Name="TbIsProxy" FontSize="13" FontWeight="Bold" Foreground="#1A3A60" TextWrapping="Wrap"/>
+                </Border>
+                <Label Content="КУДА СМОТРИТ PROXY:" FontWeight="Bold" Margin="0,10,0,0"/>
+                <Border Background="#E8EDF3" BorderBrush="#D0D8E0" BorderThickness="1" CornerRadius="3" Padding="6">
+                    <TextBlock x:Name="TbProxyTarget" FontSize="12" Foreground="#1A3A60" TextWrapping="Wrap" FontFamily="Consolas"/>
+                </Border>
+                <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="#4A5568" TextWrapping="Wrap"
+                           Text="Из справочника прокси-таблиц БД (sysstat2 &amp; 2048 + sp_helpobjectdef) — только чтение. Значение попадает в колонки «ПРИЗНАК PROXY» / «КУДА СМОТРИТ PROXY» выгрузок и wiki. Если признак пуст — объект не прокси."/>
                 <TextBlock Margin="0,10,0,0" FontSize="11" Foreground="#4A5568" TextWrapping="Wrap"
                            Text="Согласовано и СТАТУС попадут в очередь несохранённых изменений (кнопка «💾 Сохранить изменения» в главном окне). DESCRIBE записывается в каталог сразу."/>
             </StackPanel>

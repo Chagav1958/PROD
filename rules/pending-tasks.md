@@ -226,7 +226,8 @@
 
 ### NEXT4 / AS-1892 — ДО_NEXT «N4.Rudiment.Team»: форматы выгрузки + сервис wiki (30.09.2026)
 
-- **Статус:** [x] реализация N4-7 завершена (Э0–Э7); осталась live-проверка wiki пользователем.
+- **Статус:** [x] реализация N4-7 завершена (Э0–Э7 + Э8 «PROXY в окнах», 30.09.2026 16:37);
+  осталась live-проверка wiki пользователем.
 - **Что сделано:** диалог «Параметры выгрузки» (Вид/Тип/БД/Статус/Формат; по умолчанию SQL+Table+golden);
   форматы SQL INSERT / SQL UPDATE / SQL с проверкой (ASA) в `AS_1892_DescribeAIS_Report`, html,
   xls (SpreadsheetML 2003) — 18 колонок как таблица wiki «Таблицы для системы AIS» (pageId 985143066);
@@ -235,6 +236,15 @@
   восстановление). Сборка Debug: 0 ошибок; publish single-file; раскладка в 4 папки
   (\\servdev\Software\AI\AS-1892, Z:\AI\AS-1892, C:\AIS\Tools\N4.Rudiment.Team, publish).
   Коммит b58bd32 (локальный, без push).
+- **Э8 «PROXY в окнах» (30.09.2026):** признак Proxy = Yes = `sysobjects.sysstat2 & 2048`
+  (golden 31, mis 30); remote-цель `proxy_target` = `sp_helpobjectdef` БЕЗ параметров (1 EXEC на БД;
+  в sysattributes/sysobjects remote-имени нет — проверено; для mis подключение Database=mis).
+  Новый `Script\N4.Rudiment.Team\ProxyCatalog.cs` (ключ «db|имя», ленивый кэш на сессию);
+  `WikiRec.FromRow` заполняет IsProxy/ProxyTarget → колонки 17–18 в SQL/html/xls и merge wiki;
+  WikiRec поля → свойства (WPF-биндинг). Отображение: колонка «PROXY» в 3 списках главного окна
+  (цель в тултипе), блок «ПРИЗНАК PROXY»/«КУДА СМОТРИТ PROXY» в окне «Редактировать объект…»,
+  колонки на вкладке «🛰 Wiki» (обе группы). Сборка 0 ошибок; publish; раскладка 4 папки
+  (exe 155 061 829, 16:37); смоук-тест запуска OK; INSTRUCTION.md п.5.
 - **ПРОВЕРИТЬ ПОЛЬЗОВАТЕЛЮ:** вкладка «🛰 Wiki» — создать секрет
   `%USERPROFILE%\.ais-secrets\opencode\confluence_password.txt`, вписать логин в секцию
   [CONFLUENCE] файла param.ini; затем «Скачать с wiki» (авторизация) → «Расхождения» →

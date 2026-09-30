@@ -236,9 +236,39 @@ namespace N4.Rudiment.Team
         void Connect(string server, string database, string login, string pwd)
         {
             if (_conn != null) { try { _conn.Close(); } catch { } _conn = null; }
+            _proxyTargets = null; // новый сервер/БД — справочник прокси-таблиц загрузить заново
             var cs = BuildConnectionString(server, database, login, pwd);
             _conn = new OdbcConnection(cs);
             _conn.Open();
+        }
+
+        // ===================== SPRAVOCHNIK PROXY-TABLITS (AS-1892) =====================
+        // Ключ "db|имя" -> pathname (куда смотрит proxy). Источник: ProxyCatalog
+        // (sysstat2 & 2048 + sp_helpobjectdef, см. ProxyCatalog.cs). Ленивая загрузка
+        // один раз на сессию подключения (1 EXEC на БД), сброс в Connect().
+        Dictionary<string, string> _proxyTargets;
+        readonly object _proxyLock = new object();
+        Dictionary<string, string> ProxyTargets
+        {
+            get
+            {
+                if (_proxyTargets == null)
+                    lock (_proxyLock)
+                        if (_proxyTargets == null)
+                            _proxyTargets = _conn != null
+                                ? ProxyCatalog.Load(_conn.ConnectionString, "golden", "mis")
+                                : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                return _proxyTargets;
+            }
+        }
+
+        // Признак и цель proxy для объекта ("db|имя"); прокси -> ("Yes", pathname).
+        (string isProxy, string target) ProxyInfo(string db, string name)
+        {
+            if (string.IsNullOrEmpty(name)) return ("", "");
+            if (ProxyTargets.TryGetValue(ProxyCatalog.Key(db, name), out var t))
+                return ("Yes", t ?? "");
+            return ("", "");
         }
 
         string BuildConnectionString(string server, string database, string login, string pwd)
@@ -836,6 +866,7 @@ namespace N4.Rudiment.Team
                     reasonText = "нет Источника — кандидат в рудименты";
                 }
 
+                var (proxyMark, proxyTarget) = ProxyInfo(o.Db, o.Name);
                 rows.Add(new RudimentRow
                 {
                     ObjId = o.Id,
@@ -853,6 +884,8 @@ namespace N4.Rudiment.Team
                     ConfirmReason = reasonText,
                     Approved = approve.Contains(o.Name),
                     ManualStatus = manualStatus.TryGetValue(o.Name, out var st) ? st : "",
+                    ProxyMark = proxyMark,
+                    ProxyTarget = proxyTarget,
                 });
             }
             return rows;
@@ -1109,7 +1142,13 @@ namespace N4.Rudiment.Team
             if (string.IsNullOrEmpty(confirmStatus))
                 confirmStatus = _confirmedSet.Contains(name) ? "Используется в АИС"
                     : _islandSet.Contains(name) ? "Островной" : "Не используется";
-            var win = new EditObjectWindow(name, approved, status, describe, statuses, confirmStatus);
+            // PROXY (AS-1892): признак + куда смотрит (ProxyCatalog), источник — БД объекта.
+            string objDb = "";
+            if (_rowsByName.TryGetValue(name, out var dbl) && dbl.Count > 0) objDb = dbl[0].Db;
+            if (string.IsNullOrEmpty(objDb))
+                objDb = _allObj.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase))?.Db ?? "";
+            var (isProxy, proxyTarget) = ProxyInfo(objDb, name);
+            var win = new EditObjectWindow(name, approved, status, describe, statuses, confirmStatus, isProxy, proxyTarget);
             win.Owner = this;
             if (win.ShowDialog() != true) return;
             ApplyObjectEdit(objId, name, win.ResultApproved, win.ResultStatus, win.ResultDescribe);
@@ -2800,8 +2839,9 @@ namespace N4.Rudiment.Team
         {
             var recs = new List<WikiRec>(rows.Count);
             int num = 0;
+            var proxy = ProxyTargets;
             foreach (var r in rows)
-                recs.Add(WikiRec.FromRow(r, ++num, IsConfirmedRow(r), o.ApplyWikiRules));
+                recs.Add(WikiRec.FromRow(r, ++num, IsConfirmedRow(r), o.ApplyWikiRules, proxy));
             return recs;
         }
 
@@ -2810,11 +2850,12 @@ namespace N4.Rudiment.Team
         {
             var recs = new List<WikiRec>();
             int num = 0;
+            var proxy = ProxyTargets;
             foreach (var r in ConfirmedAll)
             {
                 if (!string.Equals(r.Kind, "SQL", StringComparison.OrdinalIgnoreCase)) continue;
                 if (!string.Equals(r.ObjType, "Table", StringComparison.OrdinalIgnoreCase)) continue;
-                recs.Add(WikiRec.FromRow(r, ++num, true, true));
+                recs.Add(WikiRec.FromRow(r, ++num, true, true, proxy));
             }
             return recs;
         }
@@ -2926,6 +2967,10 @@ namespace N4.Rudiment.Team
             public string ConfirmStatus { get; set; } = "";
             public string ConfirmReason { get; set; } = "";
             public string ManualStatus { get; set; } = "";
+            // ПРИЗНАК PROXY (Yes/пусто) и КУДА СМОТРИТ PROXY — источник ProxyCatalog
+            // (sysstat2 & 2048 + sp_helpobjectdef), см. колонку «PROXY» и окно редактирования.
+            public string ProxyMark { get; set; } = "";
+            public string ProxyTarget { get; set; } = "";
             public bool Selected { get; set; }
 
             bool _approved;
@@ -2958,6 +3003,7 @@ namespace N4.Rudiment.Team
                     if (!string.IsNullOrEmpty(ConfirmReason)) sb.AppendLine($"Причина: {ConfirmReason}");
                     sb.AppendLine($"Согласовано: {(Approved ? "ДА" : "нет")}");
                     if (!string.IsNullOrEmpty(ManualStatus)) sb.AppendLine($"Ручной СТАТУС: {ManualStatus}");
+                    if (!string.IsNullOrEmpty(ProxyMark)) sb.AppendLine($"PROXY: {ProxyMark} -> {ProxyTarget}");
                     sb.AppendLine($"ИСТОЧНИК (кто использовал): {Cap(Sources, 300)}");
                     sb.AppendLine($"СОСТАВ (что использовал): {Cap(Used, 300)}");
                     sb.AppendLine($"DESCRIBE: {Cap(Describe, 500)}");
