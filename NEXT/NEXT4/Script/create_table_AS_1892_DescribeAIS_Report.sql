@@ -47,7 +47,7 @@ create table AS_1892_DescribeAIS_Report
     master_system      varchar(128) null,                     -- Мастер система
     to_postgres        varchar(20)  null,                     -- Что переносить в PostgreSQL
     moved_postgres_ddl datetime     null,                     -- Перенесено в PostgreSQL (DDL) - дата переноса
-    replication        varchar(20)  null,                     -- Репликация
+    replication_flag        varchar(20)  null,                     -- Репликация
     data_sync          varchar(20)  null,                     -- Синхронизация данных
     load_time_min      int          null,                     -- Время выгрузки/загрузки/построение индексов (мин.)
     is_proxy           varchar(10)  null,                     -- ПРИЗНАК PROXY ('YES'/NULL)
