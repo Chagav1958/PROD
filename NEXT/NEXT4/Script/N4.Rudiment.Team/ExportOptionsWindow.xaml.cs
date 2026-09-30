@@ -13,30 +13,43 @@ namespace N4.Rudiment.Team
         public ExportOptions Options { get; private set; } = new ExportOptions();
         public string SelectedFormatHint { get; private set; } = "";
 
-        public ExportOptionsWindow(List<string> knownTypes, List<string> knownDbs)
+        /// <summary>
+        /// Конструктор диалога параметров выгрузки.
+        /// selectedMode = true → дефолт «Все» по всем колонкам (пользователь уже выбрал
+        /// строки сам, дополнительный фильтр отсечёт лишнее; замечание пользователя
+        /// 30.09.2026: «формируются SQL команды только для одной строки»).
+        /// selectedMode = false (по умолчанию) → дефолт SQL/Table/golden для «ЭКСПОРТ ВСЕГО».
+        /// </summary>
+        public ExportOptionsWindow(List<string> knownTypes, List<string> knownDbs, bool selectedMode = false)
         {
             InitializeComponent();
 
             CbKind.ItemsSource = new[] { "Все", "PB", "SQL" };
-            CbKind.SelectedItem = "SQL";
+            CbKind.SelectedItem = selectedMode ? "Все" : "SQL";
 
             var types = new List<string> { "Все" };
             types.AddRange(knownTypes.Where(t => !string.IsNullOrEmpty(t))
                                      .Distinct()
                                      .OrderBy(x => x, System.StringComparer.OrdinalIgnoreCase));
             CbType.ItemsSource = types;
-            CbType.SelectedItem = "Table";
+            CbType.SelectedItem = selectedMode ? "Все" : "Table";
 
             var dbs = new List<string> { "Все" };
             dbs.AddRange(knownDbs.Where(d => !string.IsNullOrEmpty(d)).Distinct());
             CbDb.ItemsSource = dbs;
-            CbDb.SelectedItem = "golden";
+            CbDb.SelectedItem = selectedMode ? "Все" : "golden";
 
             CbStatus.ItemsSource = new[] { "Все", "Используется в АИС", "Островной", "Не используется" };
             CbStatus.SelectedItem = "Все";
 
-            CbRules.IsChecked = true;
-            RdoMd.IsChecked = true;
+            // Правила wiki при «Экспорт выбранных» по умолчанию выключаем — пользователь
+            // уже выбрал строки сам, навязывать правила (to_postgres=DDL/Данные и т.п.) —
+            // неожиданное поведение. Если нужно — можно включить вручную.
+            CbRules.IsChecked = !selectedMode;
+
+            // SQL INSERT — формат по умолчанию; для выбранных удобен как «выдать SQL»
+            RdoSqlIns.IsChecked = true;
+            RdoMd.IsChecked = !selectedMode;
         }
 
         void Fmt_Checked(object sender, RoutedEventArgs e)

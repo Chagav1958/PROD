@@ -395,7 +395,7 @@ namespace N4.Rudiment.Team
             BtnClassify.ToolTip = "Доступно только ведущему (в полной версии N4.Rudiment)";
             BtnDescribe.ToolTip = "Доступно только ведущему (в полной версии N4.Rudiment)";
             BtnGenScript.ToolTip = "Доступно только ведущему (в полной версии N4.Rudiment)";
-            BtnExportSel.ToolTip = "Выгрузить выделенные объекты с полной информацией (MD/CSV/JSON)";
+            BtnExportSel.ToolTip = "Выгрузить выделенные объекты. Диалог открывается с дефолтом «Все» по всем колонкам (пользователь уже выбрал — не нужно дополнительно фильтровать); формат SQL INSERT. После экспорта выделение сохраняется (Э9.2).";
             BtnExportAll.ToolTip = "Выгрузить все объекты с полной информацией (MD/CSV/JSON)";
             BtnJournal.ToolTip = "Журнал изменений: кто, когда и что менял (Согласовано/СТАТУС)";
 
@@ -2064,8 +2064,17 @@ namespace N4.Rudiment.Team
 
         static string GetStringProp(object o, string prop)
         {
-            try { return o?.GetType().GetProperty(prop)?.GetValue(o)?.ToString(); }
-            catch { return null; }
+            // Возвращает СТРОКУ (не null), даже если свойство отсутствует или значение == null.
+            // Это критично для MatchesExport: string.Equals(null, "SQL") == false →
+            // строка ошибочно отбрасывалась. ExportFormats.cs Prop() так и делает (line 150).
+            if (o == null) return "";
+            try
+            {
+                var v = o.GetType().GetProperty(prop)?.GetValue(o);
+                if (v == null) return "";
+                return v.ToString() ?? "";
+            }
+            catch { return ""; }
         }
 
         DataGrid GridFromTag(string tag)
@@ -2695,23 +2704,43 @@ namespace N4.Rudiment.Team
         // По умолчанию (замечание 30.09.2026): SQL / Table / golden / все статусы.
         async void ExportSelected_Click(object sender, RoutedEventArgs e)
         {
-            var dlg = new ExportOptionsWindow(KnownExportTypes(), KnownExportDbs()) { Owner = this };
+            // Замечание 30.09.2026: «ЭКСПОРТ ВЫБРАННЫХ нескольких строк → только для одной
+            // SQL-команда». Причина — дефолт диалога SQL/Table/golden отбирает всё, кроме
+            // «кандидатов на перенос», а пользователь хочет выгрузить **именно то, что
+            // выделил**. Поэтому selectedMode:true → дефолт «Все» по всем колонкам.
+            var dlg = new ExportOptionsWindow(KnownExportTypes(), KnownExportDbs(), selectedMode: true) { Owner = this };
             if (dlg.ShowDialog() != true) return;
             var opts = dlg.Options;
 
+            // Сохраняем ключи выделенных ДО async-операции: после экспорта + MessageBox
+            // фокус может сбросить выделение (замечание пользователя 30.09.2026 —
+            // «после экспорта выделение автоматически снимается»).
+            var savedKeysByGrid = new Dictionary<DataGrid, List<string>>();
             var selected = new List<object>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var g in AllGrids())
             {
-                foreach (var it in g.SelectedItems) AddExportRow(selected, seen, it);
-                foreach (var cell in g.SelectedCells) AddExportRow(selected, seen, cell.Item);
+                var keys = new List<string>();
+                foreach (var it in g.SelectedItems)
+                {
+                    var k = ExportKey(it);
+                    keys.Add(k);
+                    AddExportRow(selected, seen, it);
+                }
+                foreach (var cell in g.SelectedCells)
+                {
+                    var k = ExportKey(cell.Item);
+                    if (!keys.Contains(k)) keys.Add(k);
+                    AddExportRow(selected, seen, cell.Item);
+                }
+                if (keys.Count > 0) savedKeysByGrid[g] = keys;
             }
             if (selected.Count == 0)
             {
                 StatusDetails.Text = "Экспорт выбранных: нет выделенных строк";
                 MessageBox.Show(
                     "Нет выделенных строк.\n\nВыделите строки в любом окне (клик по заголовку строки; несколько — через Shift/Ctrl) " +
-                    "и нажмите «Экспорт выбранных».\nЛибо используйте «Экспорт всего».",
+                    "и нажмите «Экспорт выбранных».\nЛибо используйте «Экспорт всего» или «Выделить всё (по фильтру)».",
                     "Экспорт выбранных", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -2728,6 +2757,80 @@ namespace N4.Rudiment.Team
             var path = AskExportSavePath(opts, "selected");
             if (path == null) return;
             await ExportAsync(path, filtered, $"по выделению строк ({filtered.Count} из {selected.Count})", opts);
+
+            // Восстановить выделение (после MessageBox фокус может сбросить selection).
+            foreach (var kv in savedKeysByGrid)
+            {
+                var dg = kv.Key;
+                if (dg == null || !dg.IsLoaded) continue;
+                var keys = new HashSet<string>(kv.Value, StringComparer.OrdinalIgnoreCase);
+                dg.SelectedItems.Clear();
+                foreach (var item in dg.Items)
+                {
+                    if (item != null && keys.Contains(ExportKey(item)))
+                        dg.SelectedItems.Add(item);
+                }
+            }
+            UpdateSelectedCounts();
+        }
+
+        // Ключ строки для дедупликации и восстановления выделения.
+        static string ExportKey(object item)
+        {
+            if (item == null) return "";
+            return $"{item.GetType().Name}|{GetStringProp(item, "Name")}|{GetStringProp(item, "Kind")}|{GetStringProp(item, "ObjType")}|{GetStringProp(item, "Lib")}|{GetStringProp(item, "Src")}";
+        }
+
+        // Э9.2: «Выделить всё (по фильтру)» — заполнить SelectedItems всеми видимыми строками активного грида.
+        void SelectAll_Click(object sender, RoutedEventArgs e)
+        {
+            var dg = ActiveDataGrid();
+            if (dg == null)
+            {
+                StatusDetails.Text = "Выделить всё: нет активного грида";
+                MessageBox.Show("Не найден активный DataGrid (откройте вкладку со списком и попробуйте снова).",
+                    "Выделить всё", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            int added = 0;
+            // SelectionUnit=CellOrRowHeader (стиль DataGrid) — добавляем через Items,
+            // DataGrid.SelectAll() сработает только при SelectionUnit=FullRow.
+            foreach (var it in dg.Items)
+            {
+                if (it == null) continue;
+                var k = ExportKey(it);
+                if (set.Add(k))
+                {
+                    dg.SelectedItems.Add(it);
+                    added++;
+                }
+            }
+            StatusDetails.Text = $"Выделить всё (по фильтру): добавлено {added} строк в грид «{dg.Name}»";
+            UpdateSelectedCounts();
+        }
+
+        // Активный DataGrid: с фокусом ввода; если фокус не на гриде, берём тот,
+        // у которого выделено больше всего строк (или первый из AllGrid по умолчанию).
+        DataGrid ActiveDataGrid()
+        {
+            try
+            {
+                var focused = Keyboard.FocusedElement as DataGrid;
+                if (focused != null) return focused;
+            }
+            catch { }
+            // запасной вариант: грид с наибольшим SelectedItems.Count
+            DataGrid best = null; int max = -1;
+            foreach (var dg in AllGrids())
+            {
+                int n = dg.SelectedItems?.Count ?? 0;
+                if (n > max) { max = n; best = dg; }
+            }
+            if (best != null) return best;
+            // последний резерв — AllGrid
+            return AllGrid;
         }
 
         // ЭКСПОРТ ВСЕГО: диалог «Параметры выгрузки» -> фильтр всех объектов.
@@ -2853,8 +2956,8 @@ namespace N4.Rudiment.Team
         void AddExportRow(List<object> rows, HashSet<string> seen, object item)
         {
             if (item == null) return;
-            var key = $"{item.GetType().Name}|{GetStringProp(item, "Name")}|{GetStringProp(item, "Kind")}|{GetStringProp(item, "ObjType")}|{GetStringProp(item, "Lib")}|{GetStringProp(item, "Src")}";
-            if (seen.Add(key)) rows.Add(item);
+            // Используем общий ExportKey для согласованности с восстановлением выделения.
+            if (seen.Add(ExportKey(item))) rows.Add(item);
         }
 
         static bool GetBoolProp(object o, string prop)
