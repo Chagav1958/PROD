@@ -1,0 +1,26 @@
+<Window x:Class="N4.Rudiment.Team.UpdateWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Обновление ПО — N4.Rudiment.Team"
+        Width="560" SizeToContent="Height"
+        WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
+        ShowInTaskbar="True" Topmost="True"
+        Closing="Window_Closing">
+    <StackPanel Margin="16">
+        <TextBlock Text="Обновление ПО N4.Rudiment.Team" FontSize="15" FontWeight="Bold" Foreground="#1A3A60"/>
+        <TextBlock x:Name="StatusText" Margin="0,6,0,2" TextWrapping="Wrap" Foreground="#2D3748" FontSize="12" Text="Подготовка к обновлению..."/>
+        <TextBlock x:Name="DetailText" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="#718096" FontSize="11" Text=""/>
+        <ItemsControl x:Name="StepsList" Margin="0,4,0,0">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel Margin="0,4,0,0">
+                        <TextBlock Text="{Binding Label}" FontSize="11" Foreground="#4A5568"/>
+                        <ProgressBar Height="12" Minimum="0" Maximum="100"
+                                     Value="{Binding Progress}"
+                                     IsIndeterminate="{Binding Busy}"/>
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</Window>

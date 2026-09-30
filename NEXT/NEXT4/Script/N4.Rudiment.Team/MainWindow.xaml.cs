@@ -11,10 +11,12 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Data;
 using System.Data.Odbc;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
@@ -82,6 +84,8 @@ namespace N4.Rudiment.Team
         Dictionary<int, PendingChange> _pending = new();
         bool _suppressSave;
         bool _isFirstConnect = true; // первое успешное подключение: перейти на вкладку «Возможно рудименты»
+        bool _updating;              // идёт обновление ПО: закрытие без вопроса о несохранённых (уже обработано)
+        string _savedEncryptedPwd = ""; // ранее сохранённый зашифрованный пароль (не стирать при выключенной галочке)
 
         public MainWindow()
         {
@@ -92,13 +96,14 @@ namespace N4.Rudiment.Team
             Closing += (s, e) =>
             {
                 // Перед закрытием: если есть несохранённые ручные изменения — спросить
-                if (!ConfirmSavePendingOnExit()) { e.Cancel = true; return; }
+                if (!_updating && !ConfirmSavePendingOnExit()) { e.Cancel = true; return; }
                 _conn?.Close();
             };
         }
 
         async void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
+            bool restoreMode = !string.IsNullOrEmpty(App.RestoreFile);
             try
             {
                 LoadSettings();
@@ -110,6 +115,7 @@ namespace N4.Rudiment.Team
                     try
                     {
                         Connect();
+                        BtnRefresh.IsEnabled = true;
                     }
                     catch (Exception ex)
                     {
@@ -120,11 +126,16 @@ namespace N4.Rudiment.Team
                         return;
                     }
                     await LoadData();
-                    GoToUnconfirmedSqlTableType();
+                    if (restoreMode) ApplyRestoreAndMark();
+                    else GoToUnconfirmedSqlTableType();
                 }
                 else
                 {
                     ShowParamsTab();
+                    // Пароль был сохранён, но сейчас его нет (ранние версии умели стирать его
+                    // при выключенной галочке «Сохранить пароль») — подсказываем, что делать.
+                    if (_verified && !string.IsNullOrEmpty(_server) && !string.IsNullOrEmpty(_login))
+                        StatusDetails.Text = "Пароль не сохранён: введите его на вкладке «Параметры» и отметьте «Сохранить пароль»";
                 }
             }
             catch (Exception ex)
@@ -132,6 +143,35 @@ namespace N4.Rudiment.Team
                 MessageBox.Show($"Ошибка запуска ДО:\n{ex.Message}\n\n{ex.StackTrace}", "N4.Rudiment.Team",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
+            finally
+            {
+                // В режиме восстановления (--restore) в любом случае сообщаем обновлятору,
+                // что программа запущена: он не должен ждать данных дольше допустимого.
+                if (restoreMode) WriteRestoreMarkerSafe();
+            }
+        }
+
+        // Восстановление места работы после обновления ПО (по --restore <файл>) и маркер готовности
+        void ApplyRestoreAndMark()
+        {
+            try
+            {
+                var info = JsonSerializer.Deserialize<RestoreInfo>(File.ReadAllText(App.RestoreFile));
+                if (info?.Workplace != null) RestoreWorkplace(info.Workplace);
+            }
+            catch { }
+            WriteRestoreMarkerSafe();
+        }
+
+        void WriteRestoreMarkerSafe()
+        {
+            try
+            {
+                var info = JsonSerializer.Deserialize<RestoreInfo>(File.ReadAllText(App.RestoreFile));
+                if (info != null && !string.IsNullOrEmpty(info.MarkerFile))
+                    File.WriteAllText(info.MarkerFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+            }
+            catch { }
         }
 
         void Connect()
@@ -185,6 +225,7 @@ namespace N4.Rudiment.Team
                 _login = config["AppSettings:DefaultLogin"] ?? "";
                 _verified = bool.TryParse(config["AppSettings:Verified"], out var v) && v;
                 var encPwd = config["AppSettings:EncryptedPassword"];
+                _savedEncryptedPwd = encPwd ?? "";
                 if (!string.IsNullOrEmpty(encPwd))
                 {
                     try { _password = DpapiUnprotect(encPwd); } catch { _password = ""; }
@@ -213,6 +254,8 @@ namespace N4.Rudiment.Team
                 };
                 if (CbSavePwd.IsChecked == true && !string.IsNullOrEmpty(PbPassword.Password))
                     dict["AppSettings:EncryptedPassword"] = DpapiProtect(PbPassword.Password);
+                else if (!string.IsNullOrEmpty(_savedEncryptedPwd))
+                    dict["AppSettings:EncryptedPassword"] = _savedEncryptedPwd; // не стираем ранее сохранённый пароль
                 else
                     dict["AppSettings:EncryptedPassword"] = "";
 
@@ -262,7 +305,8 @@ namespace N4.Rudiment.Team
             }
 
             // Кнопки
-            BtnRefresh.ToolTip = "Доступно только ведущему (в полной версии N4.Rudiment)";
+            BtnRefresh.ToolTip = "Загрузить/обновить каталог объектов из galaxy.golden (заново читает AS_1892_DescribeAIS_*)";
+            BtnUpdateSoft.ToolTip = "Сервис «Обновить ПО»: скачивает новую версию из сетевой папки \\\\servdev\\Software\\AI\\AS-1892 и перезапускает программу с восстановлением места работы";
             BtnClassify.ToolTip = "Доступно только ведущему (в полной версии N4.Rudiment)";
             BtnDescribe.ToolTip = "Доступно только ведущему (в полной версии N4.Rudiment)";
             BtnGenScript.ToolTip = "Доступно только ведущему (в полной версии N4.Rudiment)";
@@ -344,6 +388,7 @@ namespace N4.Rudiment.Team
                 ShowProgress("Подключение и проверка таблиц...", true);
                 await Task.Run(() => Connect(server, database, login, pwd));
                 _verified = true;
+                BtnRefresh.IsEnabled = true;
                 SaveSettings();
                 ShowProgress("Подключение установлено, загрузка данных...", true);
                 LoadData();
@@ -1810,9 +1855,381 @@ namespace N4.Rudiment.Team
             });
         }
 
-        // ===================== НЕДОСТУПНЫЕ ДЕЙСТВИЯ ВЕДУЩЕГО =====================
-        void Refresh_Click(object sender, RoutedEventArgs e)
-            => LeadOnly("Обновить данные");
+        // ===================== ДЕЙСТВИЯ: ОБНОВИТЬ ДАННЫЕ / ОБНОВИТЬ ПО =====================
+        // Кнопка «Обновить данные» (замечание 2 раунда Team): заново читает каталог из galaxy.golden.
+        // Не переподключается и не перебрасывает пользователя с текущей вкладки.
+        async void Refresh_Click(object sender, RoutedEventArgs e)
+        {
+            if (_conn == null)
+            {
+                MessageBox.Show("Нет подключения к БД. Проверьте параметры на вкладке «Параметры».",
+                    "Обновить данные", MessageBoxButton.OK, MessageBoxImage.Information);
+                ShowParamsTab();
+                return;
+            }
+            try
+            {
+                StatusDetails.Text = "Обновление данных...";
+                await LoadData();
+            }
+            catch (Exception ex)
+            {
+                StatusDetails.Text = $"Ошибка обновления: {ex.Message}";
+                MessageBox.Show($"Ошибка обновления данных:\n{ex.Message}", "N4.Rudiment.Team",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        // Сетевая папка с дистрибутивом Team (единый источник обновлений)
+        const string TeamShareDir = @"\\servdev\Software\AI\AS-1892";
+
+        // ===================== СЕРВИС «ОБНОВИТЬ ПО» =====================
+        // Логика: проверка версии в сетевой папке → сохранение места работы → запуск обновлятора
+        // (отдельный процесс из %TEMP%\AisUpdater) → закрытие текущей программы.
+        // Обновлятор копирует файлы, запускает обновлённую версию с --restore <файл> и восстанавливает
+        // место работы (вкладка, подвкладка, сортировка, фильтр, текущая строка), не дожидаясь дольше 5 с.
+        async void BtnUpdateSoft_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string localDir = AppContext.BaseDirectory;
+                string mainExe = Path.GetFileName(Environment.ProcessPath ?? "") ?? "N4.Rudiment.Team.exe";
+
+                // 1. Программа не должна запускаться из сетевого диска
+                if (IsNetworkPath(localDir) || IsNetworkPath(Environment.CurrentDirectory))
+                {
+                    MessageBox.Show(
+                        "Программа запущена из сетевого диска — обновление невозможно.\n\n" +
+                        "Скопируйте папку программы на локальный диск (например C:\\AIS\\Tools\\N4.Rudiment.Team) " +
+                        "и запускайте обновление оттуда.",
+                        "Обновить ПО", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                // 2. Сетевая папка с ПО доступна?
+                string shareDir = TeamShareDir;
+                string shareExe = Path.Combine(shareDir, mainExe);
+                if (!Directory.Exists(shareDir) || !File.Exists(shareExe))
+                {
+                    MessageBox.Show(
+                        $"Сетевая папка с обновлением недоступна:\n{shareDir}\n\n" +
+                        "Проверьте доступ к серверу и повторите позже.",
+                        "Обновить ПО", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                // 3. Есть ли НОВОЕ ПО (сравнение контрольной суммы exe)
+                string localExe = Path.Combine(localDir, mainExe);
+                string shareStamp = File.GetLastWriteTime(shareExe).ToString("dd.MM.yyyy HH:mm");
+                bool sameVersion = File.Exists(localExe) && Sha256Of(localExe) == Sha256Of(shareExe);
+                if (sameVersion)
+                {
+                    var r = MessageBox.Show(
+                        $"Установлена последняя версия ПО (сборка от {shareStamp}).\n\n" +
+                        "Сетевая версия идентична локальной — обновление не требуется.\n" +
+                        "Продолжить принудительное обновление?",
+                        "Обновить ПО", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                    if (r != MessageBoxResult.Yes) return;
+                }
+                else
+                {
+                    var r = MessageBox.Show(
+                        $"В сетевой папке найдена новая версия ПО (сборка от {shareStamp}).\n\nОбновить сейчас?",
+                        "Обновить ПО", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                    if (r != MessageBoxResult.Yes) return;
+                }
+
+                // 4. Несохранённая ручная работа (Согласовано/СТАТУС)
+                if (_pending.Count > 0)
+                {
+                    var r = MessageBox.Show(
+                        $"Есть несохранённые изменения ручной обработки: {_pending.Count}.\n\n" +
+                        "Сохранить их в базу перед обновлением?",
+                        "Обновить ПО", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+                    if (r == MessageBoxResult.Yes)
+                    {
+                        try { SavePending(); }
+                        catch (Exception ex)
+                        {
+                            MessageBox.Show($"Не удалось сохранить изменения:\n{ex.Message}",
+                                "Обновить ПО", MessageBoxButton.OK, MessageBoxImage.Error);
+                            return;
+                        }
+                    }
+                    else if (r == MessageBoxResult.Cancel) return;
+                    else
+                    {
+                        var r2 = MessageBox.Show(
+                            "Внимание: несохранённые изменения (Согласовано/СТАТУС) будут потеряны " +
+                            "после перезапуска программы.\n\nПродолжить обновление?",
+                            "Обновить ПО", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                        if (r2 != MessageBoxResult.Yes) return;
+                    }
+                }
+
+                // 5. Готовим обновлятор во временной папке (копия exe — чтобы можно было
+                //    обновить файлы в папке программы, пока работает окно прогресса)
+                string tempDir = Path.Combine(Path.GetTempPath(), "AisUpdater");
+                Directory.CreateDirectory(tempDir);
+                string updaterExe = Path.Combine(tempDir, mainExe);
+                try
+                {
+                    // Копируем текущий exe в temp, если там ещё нет такой же версии
+                    if (!File.Exists(updaterExe) || Sha256Of(updaterExe) != Sha256Of(localExe))
+                    {
+                        try { File.Delete(updaterExe); } catch { }
+                        await Task.Run(() => File.Copy(localExe, updaterExe, true));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Не удалось подготовить обновлятор:\n{ex.Message}",
+                        "Обновить ПО", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+
+                // 6. Задание обновлятору + запуск + закрытие текущей программы
+                var task = new TaskInfo
+                {
+                    MainPid = Environment.ProcessId,
+                    LocalDir = localDir,
+                    ShareDir = shareDir,
+                    MainExe = mainExe,
+                    TempDir = tempDir,
+                    ShareStamp = shareStamp,
+                    Force = sameVersion, // пользователь настоял при совпадении версий
+                    Workplace = CaptureWorkplace(),
+                };
+                string taskFile = Path.Combine(tempDir, $"task_{Environment.ProcessId}.json");
+                File.WriteAllText(taskFile, JsonSerializer.Serialize(task));
+
+                _updating = true; // несохранённые уже обработаны выше — при закрытии не спрашивать
+                try
+                {
+                    var psi = new ProcessStartInfo(updaterExe, $"--updater \"{taskFile}\"")
+                    { WorkingDirectory = tempDir, UseShellExecute = false };
+                    Process.Start(psi);
+                }
+                catch (Exception ex)
+                {
+                    _updating = false;
+                    MessageBox.Show($"Не удалось запустить обновлятор:\n{ex.Message}",
+                        "Обновить ПО", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+                _conn?.Close();
+                Close();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Ошибка сервиса обновления:\n{ex.Message}", "Обновить ПО",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        // ===================== МЕСТО РАБОТЫ: СОХРАНЕНИЕ / ВОССТАНОВЛЕНИЕ =====================
+        // Какая вкладка, подвкладка, сортировка, фильтр, текущая строка активного грида.
+        WorkplaceDto CaptureWorkplace()
+        {
+            var d = new WorkplaceDto();
+            try { d.MainTab = MainTabControl.SelectedIndex; } catch { }
+            d.AllInner = SafeIdx(AllInner); d.AllPbInner = SafeIdx(AllPbInner); d.AllSqlInner = SafeIdx(AllSqlInner);
+            d.AllPbLib = SafeIdx(AllPbLibTabs); d.AllPbType = SafeIdx(AllPbTypeTabs);
+            d.AllSqlLib = SafeIdx(AllSqlLibTabs); d.AllSqlType = SafeIdx(AllSqlTypeTabs);
+            d.AllSearchField = GetSearchFieldTag(AllSearchField); d.AllSearchText = AllSearchBox?.Text ?? "";
+            d.AllFilterField = TagOf(AllFilterField); d.AllFilterText = AllFilterBox?.Text ?? "";
+            d.AllKindIndex = AllKindFilter?.SelectedIndex ?? -1; d.AllOnlyLinks = AllOnlyWithLinks?.IsChecked == true;
+
+            d.ConfInner = SafeIdx(ConfirmedInner); d.ConfPbInner = SafeIdx(ConfirmedPbInner); d.ConfSqlInner = SafeIdx(ConfirmedSqlInner);
+            d.ConfPbLib = SafeIdx(ConfirmedPbLibTabs); d.ConfPbType = SafeIdx(ConfirmedPbTypeTabs);
+            d.ConfSqlLib = SafeIdx(ConfirmedSqlLibTabs); d.ConfSqlType = SafeIdx(ConfirmedSqlTypeTabs);
+            d.ConfSearchField = GetSearchFieldTag(ConfSearchField); d.ConfSearchText = ConfSearchBox?.Text ?? "";
+            d.ConfFilterField = TagOf(ConfFilterField); d.ConfFilterText = ConfFilterBox?.Text ?? "";
+
+            d.UnconfInner = SafeIdx(UnconfirmedInner); d.UnconfPbInner = SafeIdx(UnconfirmedPbInner); d.UnconfSqlInner = SafeIdx(UnconfirmedSqlInner);
+            d.UnconfPbLib = SafeIdx(UnconfirmedPbLibTabs); d.UnconfPbType = SafeIdx(UnconfirmedPbTypeTabs);
+            d.UnconfSqlLib = SafeIdx(UnconfirmedSqlLibTabs); d.UnconfSqlType = SafeIdx(UnconfirmedSqlTypeTabs);
+            d.UnconfSearchField = GetSearchFieldTag(UnconfSearchField); d.UnconfSearchText = UnconfSearchBox?.Text ?? "";
+            d.UnconfFilterField = TagOf(UnconfFilterField); d.UnconfFilterText = UnconfFilterBox?.Text ?? "";
+
+            d.VerSearchText = VerSearchBox?.Text ?? "";
+
+            var grid = ActiveGrid();
+            if (grid != null)
+            {
+                if (CollectionViewSource.GetDefaultView(grid.ItemsSource) is ListCollectionView lcv && lcv.SortDescriptions.Count > 0)
+                {
+                    var sd = lcv.SortDescriptions[0];
+                    d.SortMember = sd.PropertyName; d.SortDir = sd.Direction.ToString();
+                }
+                var item = grid.SelectedItem ?? grid.SelectedCells.Select(c => c.Item).FirstOrDefault();
+                if (item != null) d.SelectedObj = GetStringProp(item, "Name");
+            }
+            return d;
+        }
+
+        void RestoreWorkplace(WorkplaceDto d)
+        {
+            if (d == null) return;
+            try
+            {
+                if (d.MainTab >= 0 && d.MainTab < MainTabControl.Items.Count) MainTabControl.SelectedIndex = d.MainTab;
+
+                SetIdx(AllInner, d.AllInner); SetIdx(AllPbInner, d.AllPbInner); SetIdx(AllSqlInner, d.AllSqlInner);
+                SetIdx(AllPbLibTabs, d.AllPbLib); SetIdx(AllPbTypeTabs, d.AllPbType);
+                SetIdx(AllSqlLibTabs, d.AllSqlLib); SetIdx(AllSqlTypeTabs, d.AllSqlType);
+                SetText(AllSearchBox, d.AllSearchText); SetTag(AllSearchField, d.AllSearchField);
+                SetText(AllFilterBox, d.AllFilterText); SetTag(AllFilterField, d.AllFilterField);
+                if (d.AllKindIndex >= 0 && d.AllKindIndex < AllKindFilter.Items.Count) AllKindFilter.SelectedIndex = d.AllKindIndex;
+                if (AllOnlyWithLinks != null) AllOnlyWithLinks.IsChecked = d.AllOnlyLinks;
+
+                SetIdx(ConfirmedInner, d.ConfInner); SetIdx(ConfirmedPbInner, d.ConfPbInner); SetIdx(ConfirmedSqlInner, d.ConfSqlInner);
+                SetIdx(ConfirmedPbLibTabs, d.ConfPbLib); SetIdx(ConfirmedPbTypeTabs, d.ConfPbType);
+                SetIdx(ConfirmedSqlLibTabs, d.ConfSqlLib); SetIdx(ConfirmedSqlTypeTabs, d.ConfSqlType);
+                SetText(ConfSearchBox, d.ConfSearchText); SetTag(ConfSearchField, d.ConfSearchField);
+                SetText(ConfFilterBox, d.ConfFilterText); SetTag(ConfFilterField, d.ConfFilterField);
+
+                SetIdx(UnconfirmedInner, d.UnconfInner); SetIdx(UnconfirmedPbInner, d.UnconfPbInner); SetIdx(UnconfirmedSqlInner, d.UnconfSqlInner);
+                SetIdx(UnconfirmedPbLibTabs, d.UnconfPbLib); SetIdx(UnconfirmedPbTypeTabs, d.UnconfPbType);
+                SetIdx(UnconfirmedSqlLibTabs, d.UnconfSqlLib); SetIdx(UnconfirmedSqlTypeTabs, d.UnconfSqlType);
+                SetText(UnconfSearchBox, d.UnconfSearchText); SetTag(UnconfSearchField, d.UnconfSearchField);
+                SetText(UnconfFilterBox, d.UnconfFilterText); SetTag(UnconfFilterField, d.UnconfFilterField);
+
+                SetText(VerSearchBox, d.VerSearchText);
+
+                var grid = ActiveGrid();
+                if (grid != null && !string.IsNullOrEmpty(d.SortMember)
+                    && CollectionViewSource.GetDefaultView(grid.ItemsSource) is ListCollectionView lcv)
+                {
+                    try
+                    {
+                        lcv.SortDescriptions.Clear();
+                        var dir = string.Equals(d.SortDir, "Descending", StringComparison.OrdinalIgnoreCase)
+                            ? ListSortDirection.Descending : ListSortDirection.Ascending;
+                        if (lcv.CanSort)
+                        {
+                            lcv.SortDescriptions.Add(new SortDescription(d.SortMember, dir));
+                            lcv.Refresh();
+                        }
+                    }
+                    catch { }
+                }
+
+                if (grid != null && !string.IsNullOrEmpty(d.SelectedObj))
+                {
+                    try
+                    {
+                        foreach (var it in grid.ItemsSource?.OfType<RudimentRow>() ?? Enumerable.Empty<RudimentRow>())
+                        {
+                            if (it != null && string.Equals(it.Name, d.SelectedObj, StringComparison.OrdinalIgnoreCase))
+                            {
+                                grid.SelectedItem = it;
+                                grid.ScrollIntoView(it);
+                                break;
+                            }
+                        }
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+        }
+
+        // Активный (видимый) грид по структуре вкладок
+        DataGrid? ActiveGrid()
+        {
+            try
+            {
+                switch (MainTabControl.SelectedIndex)
+                {
+                    case 0:
+                        switch (SafeIdx(AllInner))
+                        {
+                            case 0: return AllGrid;
+                            case 1: return FindGrid((AllPbInner.SelectedItem as TabItem)?.Content);
+                            case 2: return FindGrid((AllSqlInner.SelectedItem as TabItem)?.Content);
+                        }
+                        return AllGrid;
+                    case 1:
+                        switch (SafeIdx(ConfirmedInner))
+                        {
+                            case 0: return ConfirmedGrid;
+                            case 1: return FindGrid((ConfirmedPbInner.SelectedItem as TabItem)?.Content);
+                            case 2: return FindGrid((ConfirmedSqlInner.SelectedItem as TabItem)?.Content);
+                        }
+                        return ConfirmedGrid;
+                    case 2:
+                        switch (SafeIdx(UnconfirmedInner))
+                        {
+                            case 0: return UnconfirmedGrid;
+                            case 1: return FindGrid((UnconfirmedPbInner.SelectedItem as TabItem)?.Content);
+                            case 2: return FindGrid((UnconfirmedSqlInner.SelectedItem as TabItem)?.Content);
+                        }
+                        return UnconfirmedGrid;
+                    case 3: return VerGrid;
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        static DataGrid? FindGrid(object? content)
+        {
+            if (content is DataGrid dg) return dg;
+            if (content is DockPanel dp)
+                foreach (var ch in dp.Children) { var g = FindGrid(ch); if (g != null) return g; }
+            if (content is TabControl tc && tc.SelectedItem is TabItem ti) return FindGrid(ti.Content);
+            return null;
+        }
+
+        static int SafeIdx(TabControl? tc) => tc == null || tc.Items.Count == 0 ? -1 : tc.SelectedIndex;
+
+        static void SetIdx(TabControl? tc, int idx)
+        {
+            if (tc == null || tc.Items.Count == 0) return;
+            if (idx >= 0 && idx < tc.Items.Count) tc.SelectedIndex = idx;
+        }
+
+        static string TagOf(ComboBox? cb) => (cb?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "All";
+
+        static void SetTag(ComboBox? cb, string tag)
+        {
+            if (cb == null || string.IsNullOrEmpty(tag)) return;
+            for (int i = 0; i < cb.Items.Count; i++)
+                if ((cb.Items[i] as ComboBoxItem)?.Tag?.ToString() == tag) { cb.SelectedIndex = i; return; }
+        }
+
+        static void SetText(TextBox? tb, string? text)
+        {
+            if (tb != null && text != null && tb.Text != text) tb.Text = text;
+        }
+
+        static bool IsNetworkPath(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            if (path.StartsWith(@"\\", StringComparison.Ordinal)) return true;
+            try
+            {
+                var root = Path.GetPathRoot(path);
+                if (!string.IsNullOrEmpty(root))
+                    return new DriveInfo(root).DriveType == DriveType.Network;
+            }
+            catch { }
+            return false;
+        }
+
+        static string Sha256Of(string path)
+        {
+            try
+            {
+                using var fs = File.OpenRead(path);
+                using var sha = SHA256.Create();
+                return Convert.ToHexString(sha.ComputeHash(fs));
+            }
+            catch { return ""; }
+        }
+
+        // НЕДОСТУПНЫЕ ДЕЙСТВИЯ ВЕДУЩЕГО (остаются задизейбленными)
         void ClassifyAuto_Click(object sender, RoutedEventArgs e)
             => LeadOnly("Авто-классификация");
         void BuildDescribe_Click(object sender, RoutedEventArgs e)
