@@ -1,6 +1,14 @@
 # merge_deploy.py — Э6 AS-1892: инъекция [CONFLUENCE] в рабочие param.ini
 # и раскладка нового дистрибутива N4.Rudiment.Team в 4 папки.
 # Запуск: python C:\AIS\AI\Prod\NEXT\NEXT4\Script\merge_deploy.py
+#
+# ВАЖНО (Bug 30.09.2026, exe не стартовал): для WPF single-file ОБЯЗАТЕЛЕН флаг
+#   dotnet publish ... -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+# Без него нативные WPF-библиотеки (wpfgfx_cor3.dll, PresentationNative_cor3.dll,
+# D3DCompiler_47_cor3.dll, PenImc_cor3.dll, vcruntime140_cor3.dll) остаются ОТДЕЛЬНЫМИ
+# файлами рядом с exe, и раскладка одного exe без них = молчаливый отказ запуска.
+# Не использовать -p:IncludeAllContentForSelfExtract=true — он встраивает и
+# appsettings.json, который программа читает с диска рядом с exe.
 import io, os, shutil, sys
 
 SRC = r'C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment.Team\publish'
