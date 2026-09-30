@@ -75,6 +75,7 @@ namespace N4.Rudiment.Team
         // Согласовано / СТАТУС (ObjManual)
         HashSet<string> _approvedSet = new(StringComparer.OrdinalIgnoreCase);
         Dictionary<string, string> _manualStatus = new(StringComparer.OrdinalIgnoreCase);
+        bool _isLoadingData; // защита от параллельных загрузок (общие HashSet не потокобезопасны)
         Dictionary<string, List<RudimentRow>> _rowsByName = new(StringComparer.OrdinalIgnoreCase);
         bool _approvedSyncing;
         bool _statusMenusBuilt;
@@ -483,19 +484,38 @@ namespace N4.Rudiment.Team
         // ===================== ЗАГРУЗКА ДАННЫХ =====================
         async Task LoadData()
         {
+            if (_isLoadingData)
+            {
+                // Повторный «Обновить данные»/«Проверить подключение» во время загрузки — игнорируем:
+                // параллельные загрузки гоняются за общими HashSet («concurrent update corrupted state»).
+                return;
+            }
+            _isLoadingData = true;
             ShowProgress("Загрузка данных...", true);
             _rowsByName.Clear();
             try
             {
-                var (allRows, verRows) = await Task.Run(() =>
+                // Тяжёлая работа (БД + расчёты) — в фоновом потоке и ТОЛЬКО в локальных коллекциях:
+                // общие поля-коллекции из фонового потока не трогаем (HashSet/Dictionary не потокобезопасны).
+                var (allRows, verRows, confirmed, island, reason, approve, status) = await Task.Run(() =>
                 {
-                    LoadDictionary();
-                    ApplyPendingToState(); // несохранённые ручные правки не теряются при обновлении данных
-                    BuildConfirmedSet();
+                    var locApprove = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    var locStatus = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    LoadDictionary(locApprove, locStatus); // объекты, связи, кэши + Согласовано/СТАТУС из БД
+                    ApplyPendingToState(locApprove, locStatus); // несохранённые ручные правки не теряются
+                    var locConfirmed = BuildConfirmedSet(); // локальные наборы «Используются в АИС»
                     var ver = BuildVersionedRows();
-                    var all = BuildAllRows();
-                    return (all, ver);
+                    var all = BuildAllRows(locConfirmed.Confirmed, locConfirmed.Island, locConfirmed.Reason, locApprove, locStatus);
+                    return (all, ver, locConfirmed.Confirmed, locConfirmed.Island, locConfirmed.Reason, locApprove, locStatus);
                 });
+
+                // UI-поток (после await контекст WPF возвращается): атомарная публикация готовых наборов —
+                // присвоение ссылок (не копирование): UI всегда видит целостный «старый» или «новый» набор.
+                _confirmedSet = confirmed;
+                _islandSet = island;
+                _confirmReason = reason;
+                _approvedSet = approve;
+                _manualStatus = status;
 
                 // UI-поток (после await WPF-контекст возвращается на UI)
                 AllObjects.Clear(); ConfirmedAll.Clear(); UnconfirmedAll.Clear(); VersionedTables.Clear();
@@ -534,22 +554,26 @@ namespace N4.Rudiment.Team
             }
             catch (Exception ex)
             {
+                _isLoadingData = false;
                 MessageBox.Show($"Ошибка загрузки данных:\n{ex.Message}\n\n{ex.StackTrace}", "N4.Rudiment.Team",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
+            _isLoadingData = false;
             ShowProgress("Загрузка завершена", false);
             // Напоминание о несохранённых ручных правках (не теряются при обновлении)
             if (_pending.Count > 0 && !string.IsNullOrEmpty(StatusDetails.Text) && "Загрузка завершена".Equals(StatusDetails.Text))
                 StatusDetails.Text += $" | Несохранённых изменений: {_pending.Count} — кнопка «💾 Сохранить изменения»";
         }
 
-        // Объекты каталога + кэши ИСТОЧНИК/СОСТАВ/DESCRIBE + точки входа + очередь
-        void LoadDictionary()
+        // Объекты каталога + кэши ИСТОЧНИК/СОСТАВ/DESCRIBE + точки входа + очередь.
+        // Согласовано/СТАТУС (approvedOut/manualOut) — в ПЕРЕДАННЫЕ локальные контейнеры:
+        // фоновый поток не пишет в общие поля-коллекции (защита от concurrent update).
+        void LoadDictionary(HashSet<string> approvedOut, Dictionary<string, string> manualOut)
         {
             _allObj.Clear(); _objIdByName.Clear(); _entryPoints.Clear();
             _sendersCache.Clear(); _usedCache.Clear(); _describeCache.Clear();
             _uses.Clear(); _inherit.Clear(); _parentMap.Clear();
-            _approvedSet.Clear(); _manualStatus.Clear();
+            approvedOut.Clear(); manualOut.Clear();
             _statusList.Clear(); _statusTitles.Clear();
 
             // -- Объекты --
@@ -669,8 +693,8 @@ namespace N4.Rudiment.Team
                     var objId = Convert.ToInt32(rd.GetValue(0));
                     var name = _objIdByName.FirstOrDefault(kv => kv.Value == objId).Key;
                     if (name == null) continue;
-                    if (!rd.IsDBNull(1) && Convert.ToInt32(rd.GetValue(1)) == 1) _approvedSet.Add(name);
-                    if (!rd.IsDBNull(2)) _manualStatus[name] = GetS(rd, 2);
+                    if (!rd.IsDBNull(1) && Convert.ToInt32(rd.GetValue(1)) == 1) approvedOut.Add(name);
+                    if (!rd.IsDBNull(2)) manualOut[name] = GetS(rd, 2);
                 }
             }
 
@@ -695,23 +719,26 @@ namespace N4.Rudiment.Team
         }
 
         // Восстановление несохранённых ручных правок после (пере)загрузки данных:
-        // LoadDictionary очищает _approvedSet/_manualStatus, поэтому накопленные правки
-        // (_pending) накладываем поверх прочитанного из ObjManual состояния.
-        void ApplyPendingToState()
+        // LoadDictionary считывает Согласовано/СТАТУС из ObjManual, поэтому накопленные правки
+        // (_pending) накладываем поверх прочитанного состояния. Работаем с локальными контейнерами.
+        void ApplyPendingToState(HashSet<string> approve, Dictionary<string, string> status)
         {
             foreach (var pc in _pending.Values)
             {
                 if (pc.NewApproved.HasValue)
-                { if (pc.NewApproved.Value) _approvedSet.Add(pc.Name); else _approvedSet.Remove(pc.Name); }
+                { if (pc.NewApproved.Value) approve.Add(pc.Name); else approve.Remove(pc.Name); }
                 if (!string.IsNullOrEmpty(pc.NewStatus))
-                    _manualStatus[pc.Name] = pc.NewStatus;
+                    status[pc.Name] = pc.NewStatus;
             }
         }
 
-        // Используются в АИС = достижимы BFS от первоисточников с замыканием по предкам (PB ООП)
-        void BuildConfirmedSet()
+        // Используются в АИС = достижимы BFS от первоисточников с замыканием по предкам (PB ООП).
+        // Строит ЛОКАЛЬНЫЕ наборы: публикуются в поля на UI-потоке после await (защита от concurrent update).
+        (HashSet<string> Confirmed, HashSet<string> Island, Dictionary<string, string> Reason) BuildConfirmedSet()
         {
-            _confirmedSet.Clear(); _islandSet.Clear(); _confirmReason.Clear();
+            var confirmed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var island = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var reason = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var allNames = new HashSet<string>(_allObj.Select(o => o.Name), StringComparer.OrdinalIgnoreCase);
             var processed = new HashSet<string>(_allObj.Where(o => o.Status == "processed").Select(o => o.Name), StringComparer.OrdinalIgnoreCase);
 
@@ -720,15 +747,15 @@ namespace N4.Rudiment.Team
                 // Строгий режим: доверяем статусу processed + берём реального родителя из queue
                 foreach (var n in processed)
                 {
-                    _confirmedSet.Add(n);
-                    _confirmReason[n] = _parentMap.TryGetValue(n, out var par) && !string.IsNullOrEmpty(par)
+                    confirmed.Add(n);
+                    reason[n] = _parentMap.TryGetValue(n, out var par) && !string.IsNullOrEmpty(par)
                         ? par
                         : "processed (строгий BFS от первоисточников)";
                 }
                 foreach (var n in _entryPoints)
                 {
-                    if (_confirmedSet.Add(n)) _confirmReason[n] = "Первоисточник";
-                    else if (!_confirmReason.ContainsKey(n)) _confirmReason[n] = "Первоисточник";
+                    if (confirmed.Add(n)) reason[n] = "Первоисточник";
+                    else if (!reason.ContainsKey(n)) reason[n] = "Первоисточник";
                 }
             }
             else
@@ -746,8 +773,8 @@ namespace N4.Rudiment.Team
                     return res;
                 }
                 var q = new Queue<string>(_entryPoints.Where(n => allNames.Contains(n)));
-                foreach (var e in q) { _confirmedSet.Add(e); _confirmReason[e] = "Первоисточник"; }
-                foreach (var e in _entryPoints.ToList()) foreach (var a in AncestorsOf(e)) if (_confirmedSet.Add(a)) _confirmReason[a] = $"Предок {e}";
+                foreach (var e in q) { confirmed.Add(e); reason[e] = "Первоисточник"; }
+                foreach (var e in _entryPoints.ToList()) foreach (var a in AncestorsOf(e)) if (confirmed.Add(a)) reason[a] = $"Предок {e}";
                 while (q.Count > 0)
                 {
                     var cur = q.Dequeue();
@@ -755,10 +782,10 @@ namespace N4.Rudiment.Team
                     foreach (var nxt in tos)
                     {
                         if (!allNames.Contains(nxt)) continue;
-                        if (_confirmedSet.Add(nxt))
+                        if (confirmed.Add(nxt))
                         {
-                            _confirmReason[nxt] = cur;
-                            foreach (var a in AncestorsOf(nxt)) if (_confirmedSet.Add(a)) _confirmReason[a] = $"Предок {nxt}";
+                            reason[nxt] = cur;
+                            foreach (var a in AncestorsOf(nxt)) if (confirmed.Add(a)) reason[a] = $"Предок {nxt}";
                             q.Enqueue(nxt);
                         }
                     }
@@ -770,32 +797,34 @@ namespace N4.Rudiment.Team
             {
                 var src = _sendersCache.TryGetValue(name, out var s) ? s : "";
                 bool hasSource = !string.IsNullOrEmpty(src) && !src.StartsWith("—");
-                if (hasSource && !_confirmedSet.Contains(name))
-                    _islandSet.Add(name);
+                if (hasSource && !confirmed.Contains(name))
+                    island.Add(name);
             }
+            return (confirmed, island, reason);
         }
 
-        List<RudimentRow> BuildAllRows()
+        List<RudimentRow> BuildAllRows(HashSet<string> confirmed, HashSet<string> island, Dictionary<string, string> reason,
+            HashSet<string> approve, Dictionary<string, string> manualStatus)
         {
             var rows = new List<RudimentRow>(_allObj.Count);
             foreach (var o in _allObj.OrderBy(x => x.Kind).ThenBy(x => x.ObjType).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase))
             {
-                string status, reason;
-                if (_confirmedSet.Contains(o.Name))
+                string status, reasonText;
+                if (confirmed.Contains(o.Name))
                 {
                     status = "Используется в АИС";
-                    _confirmReason.TryGetValue(o.Name, out reason);
-                    reason = string.IsNullOrEmpty(reason) ? "достижим от первоисточника" : $"достижим: {reason}";
+                    reason.TryGetValue(o.Name, out reasonText);
+                    reasonText = string.IsNullOrEmpty(reasonText) ? "достижим от первоисточника" : $"достижим: {reasonText}";
                 }
-                else if (_islandSet.Contains(o.Name))
+                else if (island.Contains(o.Name))
                 {
                     status = "Островной";
-                    reason = "есть Источник, но НЕ достижим от первоисточников — проверить сканер (островной кластер)";
+                    reasonText = "есть Источник, но НЕ достижим от первоисточников — проверить сканер (островной кластер)";
                 }
                 else
                 {
                     status = "Не используется";
-                    reason = "нет Источника — кандидат в рудименты";
+                    reasonText = "нет Источника — кандидат в рудименты";
                 }
 
                 rows.Add(new RudimentRow
@@ -812,9 +841,9 @@ namespace N4.Rudiment.Team
                     Used = _usedCache.TryGetValue(o.Name, out var usd) ? usd : "",
                     Describe = _describeCache.TryGetValue(o.Name, out var dsc) ? dsc : "",
                     ConfirmStatus = status,
-                    ConfirmReason = reason,
-                    Approved = _approvedSet.Contains(o.Name),
-                    ManualStatus = _manualStatus.TryGetValue(o.Name, out var st) ? st : "",
+                    ConfirmReason = reasonText,
+                    Approved = approve.Contains(o.Name),
+                    ManualStatus = manualStatus.TryGetValue(o.Name, out var st) ? st : "",
                 });
             }
             return rows;

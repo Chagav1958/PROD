@@ -105,6 +105,31 @@
 
 ---
 
+## Хотфикс 30.09.2026 — гонка загрузок («concurrent update corrupted state»)
+
+Пользователем получена ошибка при загрузке данных:
+```
+Ошибка загрузки данных:
+Operations that change non-concurrent collections must have exclusive access. A concurrent update was performed on this collection and corrupted its state.
+   at System.Collections.Generic.HashSet`1.AddIfNotPresent(T value, Int32& location)
+   at N4.Rudiment.Team.MainWindow.BuildConfirmedSet()
+   at N4.Rudiment.Team.MainWindow.<LoadData>b__77_0()
+```
+
+| № | Причина | Статус | Детали |
+|---|---------|--------|--------|
+| 1 | **Две параллельные загрузки данных** | ✅ Исправлено | `LoadData` могла выполняться дважды одновременно (стартовая загрузка + «🔄 Обновить данные», либо повторный клик): обе задачи в `Task.Run` строили ОБЩИЙ `HashSet` `_confirmedSet` → гонка потоков → крах. Исправлено: флаг `_isLoadingData` — повторный вызов `LoadData` во время загрузки **игнорируется**. |
+| 2 | **Общие коллекции из фонового потока** | ✅ Исправлено | Вся тяжёлая работа (БД + расчёты) переведена на **локальные коллекции** внутри `Task.Run`: `LoadDictionary(approve, status)` пишет Согласовано/СТАТУС в переданные контейнеры; `BuildConfirmedSet()` возвращает кортеж `(Confirmed, Island, Reason)`; `BuildAllRows(...)` принимает наборы параметрами. Публикация в поля (`_confirmedSet`, `_islandSet`, `_confirmReason`, `_approvedSet`, `_manualStatus`) — **атомарное присвоение ссылок на UI-потоке** после `await`: UI всегда видит целостный «старый» или «новый» набор, никогда — частичное состояние. |
+| 3 | **Регресс-тест двойного обновления** | ✅ Проверено | Новый `uia_refresh_race_check.py`: двойной Invoke «Обновить данные» (второй — во время активной загрузки) → окно ошибки НЕ появляется, финальный статус «Загрузка завершена». **ИТОГ: OK.** Сборка 0 ошибок; загрузка даёт те же счётчики: «Согласовано: 2 из 8586 | Используются в АИС: 2406 | Островных: 1116» (результаты расчётов не изменились). |
+
+### Файлы хотфикса
+
+- `MainWindow.xaml.cs` — флаг `_isLoadingData`, локальные коллекции в `Task.Run`, атомарная публикация наборов, сигнатуры `LoadDictionary(HashSet, Dictionary)`, `ApplyPendingToState(HashSet, Dictionary)`, `BuildConfirmedSet()` → кортеж, `BuildAllRows(confirmed, island, reason, approve, status)`.
+- `uia_refresh_race_check.py` (новый, `Script\`) — регресс-тест гонки загрузок.
+- `INSTRUCTION_DEPLOY_TEAM.md` (v3.3) — раздел 8 «Устранение неисправностей»: новое решение по ошибке «concurrent update corrupted state».
+
+---
+
 ## Дополнительные улучшения
 
 - Убрано очевидное `MessageBox` «Подключение установлено, данные загружены…»
