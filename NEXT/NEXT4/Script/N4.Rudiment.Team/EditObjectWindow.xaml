@@ -17,9 +17,17 @@
                 <TextBox x:Name="TbName" IsReadOnly="True" Background="#E8EDF3" Padding="4"/>
                 <CheckBox x:Name="CbApproved" Content="Согласовано (пометить как рудимент)" Margin="0,12,0,0" FontSize="13"
                           ToolTip="Ручное согласование участником. Сохраняется в ObjManual по кнопке «💾 Сохранить изменения»"/>
-                <Label Content="СТАТУС (ручной):" FontWeight="Bold" Margin="0,10,0,0"/>
+                <Label Content="Статус использования (расчётный, колонка «Статус» в списке):" FontWeight="Bold" Margin="0,10,0,0"/>
+                <Border Background="#E8EDF3" BorderBrush="#D0D8E0" BorderThickness="1" CornerRadius="3" Padding="6">
+                    <TextBlock x:Name="TbConfirmStatus" FontSize="13" FontWeight="Bold" Foreground="#1A3A60" TextWrapping="Wrap"/>
+                </Border>
+                <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="#4A5568" TextWrapping="Wrap"
+                           Text="Рассчитывается автоматически («Используется в АИС» / «Островной» / «Не используется») — здесь не меняется."/>
+                <Label Content="СТАТУС (ручной, колонка «СТАТУС» в списке):" FontWeight="Bold" Margin="0,10,0,0"/>
                 <ComboBox x:Name="CbStatus" Padding="4"
                           ToolTip="Ручной статус из справочника StatusList. Сохраняется в ObjManual по кнопке «💾 Сохранить изменения». Виден в колонке «СТАТУС»"/>
+                <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="#4A5568" TextWrapping="Wrap"
+                           Text="Ваша пометка из справочника StatusList (new / processed / skipped / deferred и т.п.). Отображается в колонке «СТАТУС» главного окна. Расчётный статус выше она не заменяет."/>
                 <Label Content="DESCRIBE:" FontWeight="Bold" Margin="0,10,0,0"/>
                 <TextBox x:Name="TbDescribe" AcceptsReturn="True" TextWrapping="Wrap" Height="170"
                          VerticalScrollBarVisibility="Auto" Padding="4" FontFamily="Segoe UI"

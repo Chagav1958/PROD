@@ -1,24 +1,67 @@
 <Window x:Class="N4.Rudiment.Team.ChainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Цепочка от первоисточника" Height="600" Width="700"
+        Title="Цепочка от первоисточника" Height="640" Width="760"
         WindowStartupLocation="CenterOwner" Background="#F5F7FA">
     <DockPanel Margin="8">
         <Border DockPanel.Dock="Top" Background="#1A3A60" Padding="8">
-            <TextBlock x:Name="HeaderText" Text="Цепочка" Foreground="White" FontWeight="Bold" FontSize="14"/>
+            <TextBlock x:Name="HeaderText" Text="Цепочка" Foreground="White" FontWeight="Bold" FontSize="14" TextWrapping="Wrap"/>
         </Border>
         <Border DockPanel.Dock="Bottom" Background="#E8EDF3" Padding="6" BorderBrush="#D0D8E0" BorderThickness="0,1,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="SourcesBtn" Content="📥 Источники" Click="ShowSources_Click" Padding="8,4" Margin="0,0,8,0"
-                        ToolTip="Объекты, из которых вызывался этот объект (SQL/PB) — отдельное окно со списком"/>
                 <Button x:Name="EditBtn" Content="✏ Редактировать…" Click="EditObject_Click" Padding="8,4" Margin="0,0,8,0"
                         ToolTip="Изменить СТАТУС, DESCRIBE и Согласовано для этого объекта"/>
                 <Button Content="📋 Копировать цепочку" Click="CopyChain_Click" Padding="8,4" Margin="0,0,8,0"/>
                 <Button Content="Закрыть" Click="Close_Click" Padding="12,4" Background="#1A3A60" Foreground="White" BorderThickness="0"/>
             </StackPanel>
         </Border>
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="ChainPanel" Margin="8"/>
-        </ScrollViewer>
+        <TabControl Margin="0,8,0,0" Background="White" BorderBrush="#D0D8E0" BorderThickness="1">
+            <!-- 1. Цепочка от первоисточника -->
+            <TabItem Header="🔗 Цепочка">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Background="#F5F7FA">
+                    <StackPanel x:Name="ChainPanel" Margin="8"/>
+                </ScrollViewer>
+            </TabItem>
+            <!-- 2. Источник: объекты, из которых вызывался выбранный объект -->
+            <TabItem x:Name="SrcTab" Header="📥 Источник">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Background="#E8EDF3" Padding="6" BorderBrush="#D0D8E0" BorderThickness="0,0,0,1">
+                        <TextBlock x:Name="SrcHint" Text="" Foreground="Black" FontSize="12" TextWrapping="Wrap"/>
+                    </Border>
+                    <DataGrid x:Name="SrcGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                              SelectionUnit="FullRow" SelectionMode="Extended"
+                              Background="White" BorderBrush="#D0D8E0" BorderThickness="0"
+                              MouseDoubleClick="LinkGrid_DoubleClick"
+                              ToolTip="Двойной клик по строке — цепочка от первоисточника для объекта-источника">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Объект" Binding="{Binding Name}" Width="*"/>
+                            <DataGridTextColumn Header="Тип" Binding="{Binding Kind}" Width="70"/>
+                            <DataGridTextColumn Header="Связь" Binding="{Binding Connection}" Width="280"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <!-- 3. Состав: объекты, которые вызывает выбранный объект (из чего он состоит) -->
+            <TabItem x:Name="CompTab" Header="🧩 Состав">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Background="#E8EDF3" Padding="6" BorderBrush="#D0D8E0" BorderThickness="0,0,0,1">
+                        <TextBlock x:Name="CompHint" Text="" Foreground="Black" FontSize="12" TextWrapping="Wrap"/>
+                    </Border>
+                    <DataGrid x:Name="CompGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                              SelectionUnit="FullRow" SelectionMode="Extended"
+                              Background="White" BorderBrush="#D0D8E0" BorderThickness="0"
+                              MouseDoubleClick="LinkGrid_DoubleClick"
+                              ToolTip="Двойной клик по строке — цепочка от первоисточника для объекта из состава">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Объект" Binding="{Binding Name}" Width="*"/>
+                            <DataGridTextColumn Header="Тип" Binding="{Binding Kind}" Width="70"/>
+                            <DataGridTextColumn Header="Связь" Binding="{Binding Connection}" Width="280"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
     </DockPanel>
 </Window>

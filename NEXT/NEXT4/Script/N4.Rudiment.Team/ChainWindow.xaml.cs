@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace N4.Rudiment.Team
@@ -11,12 +12,14 @@ namespace N4.Rudiment.Team
         HashSet<string> _confirmedSetRef;
         string _objName = "";
         List<SourcesWindow.SourceItem> _incoming;
+        List<SourcesWindow.SourceItem> _composition;
         Action<string> _openChain;
         Action<string> _editObject;
 
         public ChainWindow(string objName, List<string> chain, string status, string reason, string sources, string used,
                            HashSet<string> confirmedSet = null,
                            List<SourcesWindow.SourceItem> incoming = null,
+                           List<SourcesWindow.SourceItem> composition = null,
                            Action<string> openChain = null,
                            Action<string> editObject = null)
         {
@@ -24,11 +27,28 @@ namespace N4.Rudiment.Team
             _confirmedSetRef = confirmedSet;
             _objName = objName;
             _incoming = incoming ?? new List<SourcesWindow.SourceItem>();
+            _composition = composition ?? new List<SourcesWindow.SourceItem>();
             _openChain = openChain;
             _editObject = editObject;
             EditBtn.Visibility = _editObject != null ? Visibility.Visible : Visibility.Collapsed;
             HeaderText.Text = $"Цепочка от первоисточника до {objName}  —  {status}";
-            SourcesBtn.Content = $"📥 Источники ({_incoming.Count})";
+            // Вкладки «Источник» и «Состав»: перечень объектов построчно (двойной клик — цепочка для объекта).
+            SrcTab.Header = $"📥 Источник ({_incoming.Count})";
+            int sqlIn = 0, pbIn = 0;
+            foreach (var it in _incoming)
+                if (string.Equals(it.Kind, "SQL", StringComparison.OrdinalIgnoreCase)) sqlIn++; else pbIn++;
+            SrcHint.Text = _incoming.Count == 0
+                ? $"Источников нет: в каталоге нет входящих связей на {objName}."
+                : $"Объектов-источников: {_incoming.Count} (SQL: {sqlIn}, PB: {pbIn}). Двойной клик по строке — цепочка от первоисточника для этого объекта.";
+            CompTab.Header = $"🧩 Состав ({_composition.Count})";
+            int sqlComp = 0, pbComp = 0;
+            foreach (var it in _composition)
+                if (string.Equals(it.Kind, "SQL", StringComparison.OrdinalIgnoreCase)) sqlComp++; else pbComp++;
+            CompHint.Text = _composition.Count == 0
+                ? $"Состав не найден: {objName} не вызывает другие объекты каталога."
+                : $"Объектов в составе: {_composition.Count} (SQL: {sqlComp}, PB: {pbComp}). Двойной клик по строке — цепочка от первоисточника для этого объекта.";
+            SrcGrid.ItemsSource = _incoming;
+            CompGrid.ItemsSource = _composition;
             BuildChain(chain, status, reason, sources, used, objName);
         }
 
@@ -38,12 +58,13 @@ namespace N4.Rudiment.Team
             catch (Exception ex) { MessageBox.Show($"Ошибка редактирования:\n{ex.Message}", "Цепочка", MessageBoxButton.OK, MessageBoxImage.Error); }
         }
 
-        // Дополнительное окно: перечень объектов, из которых вызывался данный (с типом SQL/PB)
-        void ShowSources_Click(object sender, RoutedEventArgs e)
+        // Двойной клик по строке вкладки «Источник» или «Состав» — цепочка для указанного объекта.
+        // Окно цепочки немодальное (Show): новое ДО_ЦЕП открывается поверх текущего (замечание 30.09.2026).
+        void LinkGrid_DoubleClick(object sender, MouseButtonEventArgs e)
         {
-            var win = new SourcesWindow(_objName, _incoming, _openChain);
-            win.Owner = this;
-            win.ShowDialog();
+            var grid = sender as DataGrid;
+            if (grid == null || grid.SelectedItem is not SourcesWindow.SourceItem item) return;
+            if (_openChain != null) _openChain(item.Name);
         }
 
         string _chainText = "";

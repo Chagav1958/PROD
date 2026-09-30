@@ -17,13 +17,15 @@ namespace N4.Rudiment.Team
         public string ResultDescribe { get; private set; } = "";
 
         public EditObjectWindow(string name, bool approved, string statusCode, string describe,
-                                List<(string code, string title)> statuses)
+                                List<(string code, string title)> statuses, string confirmStatus)
         {
             InitializeComponent();
             HeaderText.Text = $"Редактирование объекта: {name}";
             TbName.Text = name;
             CbApproved.IsChecked = approved;
             TbDescribe.Text = describe ?? "";
+            // Расчётный статус из главного окна (колонка «Статус») — только для сведения, не редактируется.
+            TbConfirmStatus.Text = string.IsNullOrEmpty(confirmStatus) ? "(не рассчитан)" : confirmStatus;
 
             CbStatus.Items.Add(new ComboBoxItem { Content = "(не задан)", Tag = "" });
             CbStatus.SelectedIndex = 0;

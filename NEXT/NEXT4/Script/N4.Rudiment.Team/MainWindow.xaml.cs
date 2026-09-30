@@ -1064,7 +1064,14 @@ namespace N4.Rudiment.Team
             string status = _manualStatus.TryGetValue(name, out var st) ? st : "";
             string describe = _describeCache.TryGetValue(name, out var d) ? d : "";
             var statuses = _statusList.Select(c => (c, _statusTitles.TryGetValue(c, out var t) ? t : "")).ToList();
-            var win = new EditObjectWindow(name, approved, status, describe, statuses);
+            // Расчётный статус из главного окна (колонка «Статус») — показываем в ДО_РЕД для ясности.
+            string confirmStatus = "";
+            if (_rowsByName.TryGetValue(name, out var rl) && rl.Count > 0)
+                confirmStatus = rl[0].ConfirmStatus;
+            if (string.IsNullOrEmpty(confirmStatus))
+                confirmStatus = _confirmedSet.Contains(name) ? "Используется в АИС"
+                    : _islandSet.Contains(name) ? "Островной" : "Не используется";
+            var win = new EditObjectWindow(name, approved, status, describe, statuses, confirmStatus);
             win.Owner = this;
             if (win.ShowDialog() != true) return;
             ApplyObjectEdit(objId, name, win.ResultApproved, win.ResultStatus, win.ResultDescribe);
@@ -1645,9 +1652,12 @@ namespace N4.Rudiment.Team
             var used = GetStringProp(item, "Used") ?? "";
             var chain = BuildChain(name);
             var win = new ChainWindow(name, chain, status, reason, sources, used, _confirmedSet,
-                                      LoadIncoming(name), ShowChainByName, OpenEditFor);
+                                      LoadIncoming(name), LoadComposition(name), ShowChainByName, OpenEditFor);
             win.Owner = this;
-            win.ShowDialog();
+            // Замечание 30.09.2026: окно цепочки открывается НЕмодально (Show вместо ShowDialog),
+            // чтобы из него можно было открывать ДО_ЦЕП для других объектов (вкладки
+            // «Источник»/«Состав»: двойной клик по строке — цепочка для указанного объекта).
+            win.Show();
         }
 
         void ShowChainByName(string name)
@@ -1657,9 +1667,11 @@ namespace N4.Rudiment.Team
             var reason = _confirmReason.TryGetValue(name, out var rr) ? rr : "";
             var chain = BuildChain(name);
             var win = new ChainWindow(name, chain, status, reason, "", "", _confirmedSet,
-                                      LoadIncoming(name), ShowChainByName, OpenEditFor);
+                                      LoadIncoming(name), LoadComposition(name), ShowChainByName, OpenEditFor);
             win.Owner = this;
-            win.ShowDialog();
+            // Немодально (замечание 30.09.2026): новое ДО_ЦЕП открывается поверх текущего,
+            // не требуя его закрытия.
+            win.Show();
         }
 
         List<string> BuildChain(string target)
@@ -1729,6 +1741,44 @@ namespace N4.Rudiment.Team
                         conn = string.IsNullOrEmpty(conn) ? c : conn + " — " + c;
                     }
                     list.Add(new SourcesWindow.SourceItem { Name = from, Kind = kind, Connection = conn });
+                }
+            }
+            catch { }
+            list.Sort((a, b) =>
+            {
+                var k = string.Compare(a.Kind ?? "", b.Kind ?? "", StringComparison.OrdinalIgnoreCase);
+                return k != 0 ? k : string.Compare(a.Name ?? "", b.Name ?? "", StringComparison.OrdinalIgnoreCase);
+            });
+            return list;
+        }
+
+        List<SourcesWindow.SourceItem> LoadComposition(string name)
+        {
+            var list = new List<SourcesWindow.SourceItem>();
+            if (string.IsNullOrEmpty(name)) return list;
+            try
+            {
+                // «СОСТАВ» объекта: кого он вызывает (исходящие связи) — из чего состоит.
+                using var cmd = _conn.CreateCommand();
+                cmd.CommandText = "SELECT lnk_to_obj, lnk_to_kind, lnk_dep, lnk_ctx FROM AS_1892_DescribeAIS_Lnk WHERE lnk_from_obj = ?";
+                cmd.Parameters.Add("?", OdbcType.VarChar, 64).Value = name;
+                using var rd = cmd.ExecuteReader();
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                while (rd.Read())
+                {
+                    var to = GetS(rd, 0);
+                    var kind = GetS(rd, 1);
+                    var dep = GetS(rd, 2);
+                    var ctx = GetS(rd, 3);
+                    if (string.IsNullOrEmpty(to)) continue;
+                    if (!seen.Add(kind + "|" + to)) continue;
+                    var conn = dep;
+                    if (!string.IsNullOrEmpty(ctx))
+                    {
+                        var c = ctx.Length > 60 ? ctx.Substring(0, 60) + "…" : ctx;
+                        conn = string.IsNullOrEmpty(conn) ? c : conn + " — " + c;
+                    }
+                    list.Add(new SourcesWindow.SourceItem { Name = to, Kind = kind, Connection = conn });
                 }
             }
             catch { }
