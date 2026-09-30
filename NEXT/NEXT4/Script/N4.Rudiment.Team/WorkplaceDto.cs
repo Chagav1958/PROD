@@ -59,5 +59,141 @@ namespace N4.Rudiment.Team
         public string SortMember { get; set; } = "";
         public string SortDir { get; set; } = "";
         public string SelectedObj { get; set; } = "";
+
+        // ===================== ХРАНЕНИЕ В param.ini =====================
+        // Секции файла параметров (формат: [СЕКЦИЯ] и ПАРАМЕТР=ЗНАЧЕНИЕ)
+        public const string SecMain = "WORKPLACE";
+        public const string SecAll = "WORKPLACE_ALL";
+        public const string SecConf = "WORKPLACE_CONF";
+        public const string SecUnconf = "WORKPLACE_UNCONF";
+        public const string SecVer = "WORKPLACE_VER";
+        public const string SecGrid = "WORKPLACE_GRID";
+
+        /// <summary>Все секции места работы — в порядке записи в файл.</summary>
+        public static readonly string[] Sections = { SecMain, SecAll, SecConf, SecUnconf, SecVer, SecGrid };
+
+        /// <summary>Параметр «дата/время» — проставляется в каждую секцию места работы.</summary>
+        public const string KeyDate = "Date";
+
+        /// <summary>Записать место работы в секции файла параметров.</summary>
+        public void WriteTo(ParamIni ini, string stamp)
+        {
+            ini.RemoveSection(SecMain); ini.RemoveSection(SecAll); ini.RemoveSection(SecConf);
+            ini.RemoveSection(SecUnconf); ini.RemoveSection(SecVer); ini.RemoveSection(SecGrid);
+
+            // [WORKPLACE] — главная вкладка
+            ini.Set(SecMain, KeyDate, stamp);
+            ini.SetInt(SecMain, "MainTab", MainTab);
+
+            // [WORKPLACE_ALL]
+            ini.Set(SecAll, KeyDate, stamp);
+            ini.SetInt(SecAll, "Inner", AllInner);
+            ini.SetInt(SecAll, "PbInner", AllPbInner);
+            ini.SetInt(SecAll, "PbLib", AllPbLib);
+            ini.SetInt(SecAll, "PbType", AllPbType);
+            ini.SetInt(SecAll, "SqlInner", AllSqlInner);
+            ini.SetInt(SecAll, "SqlLib", AllSqlLib);
+            ini.SetInt(SecAll, "SqlType", AllSqlType);
+            ini.Set(SecAll, "SearchField", AllSearchField);
+            ini.Set(SecAll, "SearchText", AllSearchText);
+            ini.Set(SecAll, "FilterField", AllFilterField);
+            ini.Set(SecAll, "FilterText", AllFilterText);
+            ini.SetInt(SecAll, "KindIndex", AllKindIndex);
+            ini.SetBool(SecAll, "OnlyLinks", AllOnlyLinks);
+
+            // [WORKPLACE_CONF]
+            ini.Set(SecConf, KeyDate, stamp);
+            ini.SetInt(SecConf, "Inner", ConfInner);
+            ini.SetInt(SecConf, "PbInner", ConfPbInner);
+            ini.SetInt(SecConf, "PbLib", ConfPbLib);
+            ini.SetInt(SecConf, "PbType", ConfPbType);
+            ini.SetInt(SecConf, "SqlInner", ConfSqlInner);
+            ini.SetInt(SecConf, "SqlLib", ConfSqlLib);
+            ini.SetInt(SecConf, "SqlType", ConfSqlType);
+            ini.Set(SecConf, "SearchField", ConfSearchField);
+            ini.Set(SecConf, "SearchText", ConfSearchText);
+            ini.Set(SecConf, "FilterField", ConfFilterField);
+            ini.Set(SecConf, "FilterText", ConfFilterText);
+
+            // [WORKPLACE_UNCONF]
+            ini.Set(SecUnconf, KeyDate, stamp);
+            ini.SetInt(SecUnconf, "Inner", UnconfInner);
+            ini.SetInt(SecUnconf, "PbInner", UnconfPbInner);
+            ini.SetInt(SecUnconf, "PbLib", UnconfPbLib);
+            ini.SetInt(SecUnconf, "PbType", UnconfPbType);
+            ini.SetInt(SecUnconf, "SqlInner", UnconfSqlInner);
+            ini.SetInt(SecUnconf, "SqlLib", UnconfSqlLib);
+            ini.SetInt(SecUnconf, "SqlType", UnconfSqlType);
+            ini.Set(SecUnconf, "SearchField", UnconfSearchField);
+            ini.Set(SecUnconf, "SearchText", UnconfSearchText);
+            ini.Set(SecUnconf, "FilterField", UnconfFilterField);
+            ini.Set(SecUnconf, "FilterText", UnconfFilterText);
+
+            // [WORKPLACE_VER]
+            ini.Set(SecVer, KeyDate, stamp);
+            ini.Set(SecVer, "SearchText", VerSearchText);
+
+            // [WORKPLACE_GRID] — сортировка и текущая строка активного списка
+            ini.Set(SecGrid, KeyDate, stamp);
+            ini.Set(SecGrid, "SortMember", SortMember);
+            ini.Set(SecGrid, "SortDir", SortDir);
+            ini.Set(SecGrid, "SelectedObj", SelectedObj);
+        }
+
+        /// <summary>Прочитать место работы из секций файла параметров (пустая секция = дефолт).</summary>
+        public static WorkplaceDto ReadFrom(ParamIni ini)
+        {
+            var d = new WorkplaceDto();
+            if (ini == null || !ini.HasParams(SecMain) && !ini.HasParams(SecGrid)
+                && !ini.HasParams(SecAll) && !ini.HasParams(SecConf) && !ini.HasParams(SecUnconf))
+                return d;
+
+            d.MainTab = ini.GetInt(SecMain, "MainTab", 0);
+
+            d.AllInner = ini.GetInt(SecAll, "Inner", 0);
+            d.AllPbInner = ini.GetInt(SecAll, "PbInner", 0);
+            d.AllPbLib = ini.GetInt(SecAll, "PbLib", 0);
+            d.AllPbType = ini.GetInt(SecAll, "PbType", 0);
+            d.AllSqlInner = ini.GetInt(SecAll, "SqlInner", 0);
+            d.AllSqlLib = ini.GetInt(SecAll, "SqlLib", 0);
+            d.AllSqlType = ini.GetInt(SecAll, "SqlType", 0);
+            d.AllSearchField = ini.Get(SecAll, "SearchField", "All");
+            d.AllSearchText = ini.Get(SecAll, "SearchText", "");
+            d.AllFilterField = ini.Get(SecAll, "FilterField", "All");
+            d.AllFilterText = ini.Get(SecAll, "FilterText", "");
+            d.AllKindIndex = ini.GetInt(SecAll, "KindIndex", -1);
+            d.AllOnlyLinks = ini.GetBool(SecAll, "OnlyLinks", false);
+
+            d.ConfInner = ini.GetInt(SecConf, "Inner", 0);
+            d.ConfPbInner = ini.GetInt(SecConf, "PbInner", 0);
+            d.ConfPbLib = ini.GetInt(SecConf, "PbLib", 0);
+            d.ConfPbType = ini.GetInt(SecConf, "PbType", 0);
+            d.ConfSqlInner = ini.GetInt(SecConf, "SqlInner", 0);
+            d.ConfSqlLib = ini.GetInt(SecConf, "SqlLib", 0);
+            d.ConfSqlType = ini.GetInt(SecConf, "SqlType", 0);
+            d.ConfSearchField = ini.Get(SecConf, "SearchField", "All");
+            d.ConfSearchText = ini.Get(SecConf, "SearchText", "");
+            d.ConfFilterField = ini.Get(SecConf, "FilterField", "All");
+            d.ConfFilterText = ini.Get(SecConf, "FilterText", "");
+
+            d.UnconfInner = ini.GetInt(SecUnconf, "Inner", 0);
+            d.UnconfPbInner = ini.GetInt(SecUnconf, "PbInner", 0);
+            d.UnconfPbLib = ini.GetInt(SecUnconf, "PbLib", 0);
+            d.UnconfPbType = ini.GetInt(SecUnconf, "PbType", 0);
+            d.UnconfSqlInner = ini.GetInt(SecUnconf, "SqlInner", 0);
+            d.UnconfSqlLib = ini.GetInt(SecUnconf, "SqlLib", 0);
+            d.UnconfSqlType = ini.GetInt(SecUnconf, "SqlType", 0);
+            d.UnconfSearchField = ini.Get(SecUnconf, "SearchField", "All");
+            d.UnconfSearchText = ini.Get(SecUnconf, "SearchText", "");
+            d.UnconfFilterField = ini.Get(SecUnconf, "FilterField", "All");
+            d.UnconfFilterText = ini.Get(SecUnconf, "FilterText", "");
+
+            d.VerSearchText = ini.Get(SecVer, "SearchText", "");
+
+            d.SortMember = ini.Get(SecGrid, "SortMember", "");
+            d.SortDir = ini.Get(SecGrid, "SortDir", "");
+            d.SelectedObj = ini.Get(SecGrid, "SelectedObj", "");
+            return d;
+        }
     }
 }

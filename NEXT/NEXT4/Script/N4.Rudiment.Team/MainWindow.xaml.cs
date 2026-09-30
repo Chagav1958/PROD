@@ -85,6 +85,7 @@ namespace N4.Rudiment.Team
         bool _suppressSave;
         bool _isFirstConnect = true; // первое успешное подключение: перейти на вкладку «Возможно рудименты»
         bool _updating;              // идёт обновление ПО: закрытие без вопроса о несохранённых (уже обработано)
+        bool _workplaceRestored;     // место работы уже восстановлено из param.ini в этой сессии
         string _savedEncryptedPwd = ""; // ранее сохранённый зашифрованный пароль (не стирать при выключенной галочке)
 
         public MainWindow()
@@ -97,17 +98,19 @@ namespace N4.Rudiment.Team
             {
                 // Перед закрытием: если есть несохранённые ручные изменения — спросить
                 if (!_updating && !ConfirmSavePendingOnExit()) { e.Cancel = true; return; }
+                // Место работы запоминаем при любом закрытии программы (в param.ini)
+                SaveWorkplaceToParamIni();
                 _conn?.Close();
             };
         }
 
         async void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
-            bool restoreMode = !string.IsNullOrEmpty(App.RestoreFile);
             try
             {
                 LoadSettings();
                 SetupToolTips();
+                StampLocalVersion();
 
                 if (_verified && !string.IsNullOrEmpty(_server) && !string.IsNullOrEmpty(_login)
                     && !string.IsNullOrEmpty(_password))
@@ -126,8 +129,10 @@ namespace N4.Rudiment.Team
                         return;
                     }
                     await LoadData();
-                    if (restoreMode) ApplyRestoreAndMark();
-                    else GoToUnconfirmedSqlTableType();
+                    // Место работы: восстанавливаем последнее сохранённое (param.ini).
+                    // Если его ещё не было — обычный переход на «Возможно рудименты».
+                    if (!RestoreWorkplaceFromParamIni())
+                        GoToUnconfirmedSqlTableType();
                 }
                 else
                 {
@@ -143,33 +148,67 @@ namespace N4.Rudiment.Team
                 MessageBox.Show($"Ошибка запуска ДО:\n{ex.Message}\n\n{ex.StackTrace}", "N4.Rudiment.Team",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
-            finally
-            {
-                // В режиме восстановления (--restore) в любом случае сообщаем обновлятору,
-                // что программа запущена: он не должен ждать данных дольше допустимого.
-                if (restoreMode) WriteRestoreMarkerSafe();
-            }
         }
 
-        // Восстановление места работы после обновления ПО (по --restore <файл>) и маркер готовности
-        void ApplyRestoreAndMark()
+        // ===================== МЕСТО РАБОТЫ: param.ini =====================
+        // Секции WORKPLACE* файла param.ini (рядом с exe, резерв — %LOCALAPPDATA%).
+        // Запись — при любом закрытии программы и перед обновлением ПО;
+        // чтение и восстановление — при каждом открытии (после загрузки данных).
+
+        /// <summary>Запомнить текущее место работы в param.ini (секции WORKPLACE*).</summary>
+        void SaveWorkplaceToParamIni()
         {
             try
             {
-                var info = JsonSerializer.Deserialize<RestoreInfo>(File.ReadAllText(App.RestoreFile));
-                if (info?.Workplace != null) RestoreWorkplace(info.Workplace);
+                var ini = ParamStore.Load();
+                var stamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+                CaptureWorkplace().WriteTo(ini, stamp);
+                ParamStore.Save(ini, ParamStore.Header());
             }
-            catch { }
-            WriteRestoreMarkerSafe();
+            catch { /* место работы — вспомогательные данные: не мешаем работе программы */ }
         }
 
-        void WriteRestoreMarkerSafe()
+        /// <summary>Восстановить последнее сохранённое место работы из param.ini.</summary>
+        /// <returns>true, если место работы было и применено; false — если его ещё нет.</returns>
+        bool RestoreWorkplaceFromParamIni()
+        {
+            if (_workplaceRestored) return true;
+            try
+            {
+                var ini = ParamStore.Load();
+                // Признак сохранённого места работы — дата записи в секции [WORKPLACE].
+                // Пока её нет (например, в эталонном param.ini дистрибутива) — работаем с настройками по умолчанию.
+                var savedAt = ini.Get(WorkplaceDto.SecMain, WorkplaceDto.KeyDate, "");
+                if (string.IsNullOrEmpty(savedAt) || !WorkplaceDto.Sections.Any(ini.HasParams))
+                    return false;
+
+                var d = WorkplaceDto.ReadFrom(ini);
+                RestoreWorkplace(d);
+                _workplaceRestored = true;
+                StatusDetails.Text = $"Место работы восстановлено из param.ini (сохранено {savedAt})";
+            }
+            catch { return false; }
+            return _workplaceRestored;
+        }
+
+        /// <summary>Записать в param.ini дату установленной локальной версии ПО (секции [VERSION]/[UPDATE]).</summary>
+        void StampLocalVersion()
         {
             try
             {
-                var info = JsonSerializer.Deserialize<RestoreInfo>(File.ReadAllText(App.RestoreFile));
-                if (info != null && !string.IsNullOrEmpty(info.MarkerFile))
-                    File.WriteAllText(info.MarkerFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                var exe = Environment.ProcessPath;
+                if (string.IsNullOrEmpty(exe) || !File.Exists(exe)) return;
+                var ini = ParamStore.Load();
+                if (string.IsNullOrEmpty(ini.Get(VersionInfo.SecVersion, VersionInfo.KeyDate)) ||
+                    string.IsNullOrEmpty(ini.Get(VersionInfo.SecUpdate, VersionInfo.KeyShareDir)))
+                {
+                    VersionInfo.Write(ini,
+                        File.GetLastWriteTime(exe).ToString("dd.MM.yyyy HH:mm:ss"),
+                        Path.GetFileName(exe),
+                        Sha256Of(exe),
+                        TeamShareDir);
+                    ParamStore.Save(ini, ParamStore.Header());
+                }
             }
             catch { }
         }
@@ -396,7 +435,10 @@ namespace N4.Rudiment.Team
                 // чтобы повторное «обновить данные» не выдёргивало пользователя с текущей вкладки.
                 if (_isFirstConnect)
                 {
-                    GoToUnconfirmedSqlTableType();
+                    // Если место работы уже было сохранено в param.ini — восстанавливаем его,
+                    // иначе обычный переход на «Возможно рудименты».
+                    if (!RestoreWorkplaceFromParamIni())
+                        GoToUnconfirmedSqlTableType();
                     _isFirstConnect = false;
                 }
             }
@@ -1880,14 +1922,29 @@ namespace N4.Rudiment.Team
             }
         }
 
-        // Сетевая папка с дистрибутивом Team (единый источник обновлений)
-        const string TeamShareDir = @"\\servdev\Software\AI\AS-1892";
+        // Сетевая папка с дистрибутивом Team (единый источник обновлений).
+        // Может быть переопределена параметром ShareDir в секции [UPDATE] файла param.ini.
+        const string TeamShareDirDefault = @"\\servdev\Software\AI\AS-1892";
+
+        static string TeamShareDir
+        {
+            get
+            {
+                try
+                {
+                    var fromIni = VersionInfo.ShareDirOf(ParamStore.Load());
+                    return string.IsNullOrWhiteSpace(fromIni) ? TeamShareDirDefault : fromIni.Trim();
+                }
+                catch { return TeamShareDirDefault; }
+            }
+        }
 
         // ===================== СЕРВИС «ОБНОВИТЬ ПО» =====================
-        // Логика: проверка версии в сетевой папке → сохранение места работы → запуск обновлятора
-        // (отдельный процесс из %TEMP%\AisUpdater) → закрытие текущей программы.
-        // Обновлятор копирует файлы, запускает обновлённую версию с --restore <файл> и восстанавливает
-        // место работы (вкладка, подвкладка, сортировка, фильтр, текущая строка), не дожидаясь дольше 5 с.
+        // Логика: проверка версии в сетевой папке → сохранение места работы в param.ini →
+        // запуск обновлятора (отдельный процесс из %TEMP%\AisUpdater) → закрытие текущей программы.
+        // Обновлятор копирует файлы (param.ini НЕ заменяется — меняется только дата обновления),
+        // запускает обновлённую версию и передаёт ей фокус. Место работы восстанавливает
+        // сама программа при открытии — из секций WORKPLACE* файла param.ini.
         async void BtnUpdateSoft_Click(object sender, RoutedEventArgs e)
         {
             try
@@ -1988,7 +2045,10 @@ namespace N4.Rudiment.Team
                     return;
                 }
 
-                // 6. Задание обновлятору + запуск + закрытие текущей программы
+                // 6. Задание обновлятору + запуск + закрытие текущей программы.
+                //    Место работы уже записано в param.ini (пунктом 5 и при закрытии окна),
+                //    обновлятор param.ini не заменяет — только меняет в нём дату обновления.
+                SaveWorkplaceToParamIni();
                 var task = new TaskInfo
                 {
                     MainPid = Environment.ProcessId,
@@ -1997,8 +2057,8 @@ namespace N4.Rudiment.Team
                     MainExe = mainExe,
                     TempDir = tempDir,
                     ShareStamp = shareStamp,
+                    ShareSha = Sha256Of(shareExe),
                     Force = sameVersion, // пользователь настоял при совпадении версий
-                    Workplace = CaptureWorkplace(),
                 };
                 string taskFile = Path.Combine(tempDir, $"task_{Environment.ProcessId}.json");
                 File.WriteAllText(taskFile, JsonSerializer.Serialize(task));

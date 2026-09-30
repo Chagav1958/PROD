@@ -3,7 +3,7 @@
 **Дата:** 30.09.2026  
 **Ведущий:** Чага Владимир  
 **Статус:** Готово к приёмке аналитика  
-**Сборка:** 08:35:00, exe 154.98 MB, дистрибутивы: `\\servdev\Software\AI\AS-1892\` и `C:\AIS\Tools\N4.Rudiment.Team\`
+**Сборка:** 09:41:57 (раунд param.ini), exe 154 987 023 байт, SHA256 `BC06CFCE2DD2023AD35978A9DE49576055952D383D5F2F80D669D0023E55F382`, дистрибутивы: `\\servdev\Software\AI\AS-1892\`, `C:\AIS\Tools\N4.Rudiment.Team\`, `Z:\AI\AS-1892\`
 
 ---
 
@@ -44,6 +44,39 @@
 
 ---
 
+## Раунд 30.09.2026 — файл параметров param.ini: дата версии и место работы
+
+Запрос пользователя: «Сделать файл param.ini (формат: секции `[ИМЯ]`, параметры `ИМЯ=ЗНАЧЕНИЕ`), в секциях и параметрах фиксировать дату версии и параметры текущего места работы; запоминать место работы не только при обновлении ПО, но и при закрытии программы; всегда восстанавливать последнее сохранённое место работы при открытии; перестать использовать ДО с прогресс-барами для восстановления места работы (шаг восстановления из окна обновлятора убрать)».
+
+| № | Пункт запроса | Статус | Детали |
+|---|--------------|--------|--------|
+| 1 | **Файл `param.ini`** рядом с exe | ✅ Работает | Формат: секции `[ИМЯ]` (наименование в квадратных скобках), параметры `ИМЯ=ЗНАЧЕНИЕ`, комментарии после `;`; UTF-8 без BOM. Секции: `[VERSION]` (дата версии `Date`, `Exe`, `Sha256`, `Installed`), `[UPDATE]` (дата версии, `ShareDir`, `ShareExe`, `WaitExitSec=60`, `WaitStartSec=6`), `[WORKPLACE*]` — параметры места работы, в каждой секции параметр `Date` (дата/время записи). Генератор эталона: `Script\make_param_ini.py` (дата и SHA256 берутся из exe). Парсер/сериализатор: `ParamIni.cs` + статический `ParamStore` (основной путь `AppContext.BaseDirectory\param.ini`, резерв `%LOCALAPPDATA%\N4.Rudiment.Team\param.ini`). |
+| 2 | **Место работы при закрытии** | ✅ Работает | `MainWindow.Closing` → `SaveWorkplaceToParamIni()` (секции `[WORKPLACE*]` с `Date`). Проверено UIA: закрытие окна → в `param.ini` записаны `[WORKPLACE] Date` и `MainTab` вкладки, на которой была программа. |
+| 3 | **Место работы при обновлении** | ✅ Работает | Перед запуском обновлятора `BtnUpdateSoft_Click` явно вызывает `SaveWorkplaceToParamIni()` (вдобавок к записи при закрытии). |
+| 4 | **Восстановление при открытии** | ✅ Работает | После успешной `LoadData()` (в `MainWindow_Loaded` и в `BtnTestConn` при первом подключении) — `RestoreWorkplaceFromParamIni()`: читает `[WORKPLACE*]`, применяет (вкладка, подвкладки, поиск/фильтр, сортировка, текущая строка), статус «Место работы восстановлено из param.ini (сохранено …)». Если сохранённого места работы ещё нет (в эталонном файле `Date` пуст) — обычный переход на «Возможно рудименты» → SQL → По типам → Table. Один раз за сессию (флаг `_workplaceRestored`). Проверено UIA: правка `param.ini` (MainTab=3, поиск «ParamINI-TEST») → запуск → вкладка «Версионные копии» активна, поиск восстановлен, статус подтверждает восстановление. |
+| 5 | **Убран шаг восстановления из обновлятора** | ✅ Убрано | `UpdateWindow` (обновлятор): больше нет шага «Восстановление места работы», `WaitRestoreAsync`, маркеров `restore_done_*.marker`, запуска с `--restore`; `RestoreInfo` удалён из `UpdateTypes.cs`; `App.xaml.cs` — только `--updater`. Место работы программа восстанавливает сама при открытии. |
+| 6 | **param.ini при обновлении НЕ заменяется** | ✅ Реализовано | Обновлятор исключает `param.ini` из копирования (`CopyFiles` фильтрует по имени). После копирования файлов `UpdateParamIniDate(task)` загружает локальный `param.ini`, `VersionInfo.Write(...)` обновляет ТОЛЬКО дату обновления (на дату обновляемой версии `ShareStamp` из сетевого диска) в `[VERSION]`/`[UPDATE]` и сохраняет — секции `[WORKPLACE*]` и остальные параметры остаются нетронутыми. |
+
+### Реализация (файлы раунда)
+
+- `ParamIni.cs` (новый) — парсер/сериализатор INI (секции/параметры/комментарии; `Get/Set/GetInt/SetInt/GetBool/SetBool/HasSection/HasParams/ReplaceSection/RemoveSection/Parse/Compose/Load/Save`, UTF-8 без BOM) + статический `ParamStore` (`PrimaryPath`/`FallbackPath`/`Load`/`Save`/`Header`).
+- `WorkplaceDto.cs` — секции `[WORKPLACE]`, `[WORKPLACE_ALL/CONF/UNCONF/VER/GRID]`, `KeyDate="Date"`, методы `WriteTo(ini, stamp)` / `ReadFrom(ini)`.
+- `UpdateTypes.cs` — `TaskInfo` (без `Workplace`), `RestoreInfo` удалён; статический `VersionInfo` (секции `VERSION`/`UPDATE`, ключи `Date/Exe/Sha256/Installed/ShareDir/ShareExe/WaitExitSec/WaitStartSec`, `Write/DateOf/ShareDirOf`).
+- `App.xaml.cs` — маршрутизация только `--updater`.
+- `MainWindow.xaml.cs` — `SaveWorkplaceToParamIni()` (Closing + перед обновлением), `RestoreWorkplaceFromParamIni()` (после `LoadData` в `Loaded` и `BtnTestConn`), `StampLocalVersion()`; `TeamShareDir` читается из `[UPDATE]/ShareDir` param.ini с fallback на константу; `ShareSha` в задании обновлятору.
+- `UpdateWindow.xaml.cs` — шаги: ожидание закрытия → копирование (без `param.ini`) → обновление даты в `param.ini` → запуск обновлённой программы → ожидание окна + передача фокуса + закрытие.
+- `make_param_ini.py` (новый, `Script\`) — генератор эталонного `param.ini` (комментарии формата + `[VERSION]`/`[UPDATE]` с датой/SHA exe + пустые `[WORKPLACE*]`).
+- `uia_team_param_ini_check.py` (новый, `Script\`) — проверка: запись при закрытии, восстановление из файла (вкладка+поиск), возврат к эталону.
+
+### Проверка E2E (param.ini-раунд, 30.09.2026)
+
+1. Запуск → эталонный `param.ini` (без дат `[WORKPLACE]`) → открывается «Возможно рудименты» (вкладка 2), «Загрузка завершена», «2 из 8586».
+2. Закрытие окна → в `param.ini` записано: `[WORKPLACE] Date=… MainTab=2` (место работы при закрытии) + секции `WORKPLACE_*`.
+3. Правка файла: `MainTab=3`, `[WORKPLACE_VER] SearchText=ParamINI-TEST` → запуск → вкладка «Версионные копии» активна, поиск `ParamINI-TEST`, статус «Место работы восстановлено из param.ini (сохранено …)». **ИТОГ: OK.**
+4. Возврат файла к эталону скриптом (даты версии `[VERSION]`/`[UPDATE]` сохраняются).
+
+---
+
 ## Дополнительные улучшения
 
 - Убрано очевидное `MessageBox` «Подключение установлено, данные загружены…»
@@ -75,6 +108,15 @@ NEXT/NEXT4/Script/N4.Rudiment.Team/UpdateWindow.xaml / .xaml.cs (ДО обнов
 NEXT/NEXT4/Script/uia_team_update_check.py                  (диагностика: данные + кнопки)
 ```
 
+Раунд 30.09.2026, param.ini (новые файлы):
+```
+NEXT/NEXT4/Script/N4.Rudiment.Team/ParamIni.cs              (парсер INI + ParamStore)
+NEXT/NEXT4/Script/make_param_ini.py                         (генератор эталонного param.ini)
+NEXT/NEXT4/Script/uia_team_param_ini_check.py               (проверка записи/восстановления)
+NEXT/NEXT4/Describe/INSTRUCTION_DEPLOY_TEAM.md              (v3.1, 30.09.2026)
+NEXT/NEXT4/Describe/REPORT_AS-1892.md                       (раунд param.ini)
+```
+
 ---
 
 ## Очистка БД
@@ -98,29 +140,32 @@ NEXT/NEXT4/Script/uia_team_update_check.py                  (диагности�
 
 ```
 \\servdev\Software\AI\AS-1892\
-├── N4.Rudiment.Team.exe      # 154 977 295 байт, 30.09.2026 08:35:00 (single-file, сервис «Обновить ПО»)
+├── N4.Rudiment.Team.exe      # 154 987 023 байт, 30.09.2026 09:41:57 (single-file, сервис «Обновить ПО»)
 ├── N4.Rudiment.Team.pdb
+├── param.ini                 # Файл параметров: [VERSION]/[UPDATE] (дата+SHA exe) + пустые [WORKPLACE*]
 ├── appsettings.json
-├── README.md                 # = INSTRUCTION_DEPLOY_TEAM.md v3.0 (30.09.2026)
+├── README.md                 # = INSTRUCTION_DEPLOY_TEAM.md v3.1 (30.09.2026)
 ├── CHECKLIST.md
 ├── conn_example.txt
 ├── ddl_ais1892.sql
 └── seed_statuslist.sql
 ```
-То же в `C:\AIS\Tools\N4.Rudiment.Team\`
+То же в `C:\AIS\Tools\N4.Rudiment.Team\` и `Z:\AI\AS-1892\` (SHA-идентичные копии exe, param.ini).
 
 ---
 
 ## Инструкция
 
-**Мастер-копия:** `C:\AIS\AI\Prod\NEXT\NEXT4\Describe\INSTRUCTION_DEPLOY_TEAM.md` (v3.0, 30.09.2026)  
+**Мастер-копия:** `C:\AIS\AI\Prod\NEXT\NEXT4\Describe\INSTRUCTION_DEPLOY_TEAM.md` (v3.1, 30.09.2026)  
 **В дистрибутиве:** `\\servdev\Software\AI\AS-1892\README.md`
 
-Добавленные/обновлённые разделы (30.09.2026):
-- Раздел 1: кнопка «Обновить данные» доступна участнику; каталог 8 586 объектов
-- Раздел 5.1: поведение при пустом пароле (подсказка); «Сохранить пароль» не стирает ранее сохранённый
-- Раздел 8: устранение проблемы «Окна с данными пустые»
-- Раздел 9: **встроенный сервис «Обновить ПО»** (9.1) + ручное обновление (9.2)
+Обновлено в раунде param.ini (30.09.2026, v3.1):
+- Раздел 3: в составе дистрибутива — `param.ini`
+- Раздел 5: восстановление места работы из `param.ini` при запуске
+- Раздел 9.1: сервис «Обновить ПО» без шага восстановления; `param.ini` не заменяется, меняется только дата обновления
+- Раздел 9.1.1 (новый): файл параметров `param.ini` — секции, параметры, порядок ведения
+- Раздел 9.2: предупреждение о `param.ini` при ручном копировании
+- Раздел 10: путь `param.ini`
 
 ---
 
@@ -133,7 +178,8 @@ NEXT/NEXT4/Script/uia_team_update_check.py                  (диагности�
 
 ## Знания (MCP)
 
-- `ais-catalog` — сводная запись раунда 30.09.2026 (пустые окна, «Обновить данные», сервис «Обновить ПО») — см. ниже (сохраняется после завершения раунда).
+- `ais-catalog` — сводная запись раунда param.ini (30.09.2026) — сохраняется после завершения раунда (см. ниже).
+- `ais-catalog` id=217: сводная запись раунда 30.09.2026 (пустые окна, «Обновить данные», сервис «Обновить ПО»)
 - `ais-catalog` id=211: полная точка возобновления с описанием всех 4 пунктов
 - `ais-catalog` id=210: предыдущая точка возобновления (до добавления противоречий)
 

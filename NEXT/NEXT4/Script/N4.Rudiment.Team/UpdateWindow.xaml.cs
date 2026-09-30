@@ -16,6 +16,9 @@ namespace N4.Rudiment.Team
     /// Окно-прогресс сервиса «Обновить ПО». Запускается подписью --updater как ОТДЕЛЬНЫЙ процесс
     /// (копия exe во временной папке), поэтому переживает закрытие основного окна и может
     /// обновлять файлы в папке, откуда вызвана программа.
+    /// Шаги: ожидание закрытия программы → копирование файлов (param.ini не заменяется) →
+    /// изменение даты обновления в param.ini → запуск обновлённой программы → передача фокуса.
+    /// Место работы программа восстанавливает сама при открытии (секции WORKPLACE* файла param.ini).
     /// </summary>
     public partial class UpdateWindow : Window
     {
@@ -80,32 +83,31 @@ namespace N4.Rudiment.Team
             {
                 SetStatus("Текущая программа не завершилась", "Прервано: файлы заняты");
                 MessageBox.Show(
-                    "Не удалось дождаться завершения текущей программы (60 с).\n" +
+                    "Не удалось дождаться завершения текущей программы.\n" +
                     "Обновление отменено, файлы не изменены.",
                     "Обновление ПО", MessageBoxButton.OK, MessageBoxImage.Warning);
                 Close();
                 return;
             }
 
-            // Шаг 2. Копирование файлов из сетевой папки
+            // Шаг 2. Копирование файлов из сетевой папки (param.ini НЕ копируем — он не заменяется)
             SetStatus("Копирование файлов обновления...", $"{task.ShareDir} → {task.LocalDir}");
-            StepBanner("2. Копирование файлов", false);
+            StepBanner("2. Копирование файлов (param.ini не заменяется)", false);
             var (copied, failed) = CopyFiles(task, 0, 100);
             if (failed > 0)
                 SetStatus($"Скопировано: {copied}, ошибок: {failed}", "Часть файлов занята другим процессом");
 
-            // Шаг 3. Запуск обновлённой программы
-            SetStatus("Запуск обновлённой программы...", "");
+            // Шаг 2a. В локальном param.ini меняем ТОЛЬКО дату обновления
+            string stampResult = UpdateParamIniDate(task);
+            if (stampResult == null)
+                SetStatus("Не удалось обновить дату в param.ini", "Место работы сохранится, но дата версии может быть старой");
+            else if (stampResult.Length > 0)
+                SetStatus($"Дата обновления в param.ini: {stampResult}", "");
+
+            // Шаг 3. Запуск обновлённой программы (место работы она восстановит сама из param.ini)
+            SetStatus("Запуск обновлённой программы...", "Место работы восстановится при открытии");
             StepBanner("3. Запуск обновлённой программы", true);
-            string restoreFile = Path.Combine(task.TempDir, $"restore_{Environment.ProcessId}.json");
-            File.WriteAllText(restoreFile, JsonSerializer.Serialize(new RestoreInfo
-            {
-                UpdaterPid = Environment.ProcessId,
-                TempDir = task.TempDir,
-                MarkerFile = Path.Combine(task.TempDir, $"restore_done_{Environment.ProcessId}.marker"),
-                Workplace = task.Workplace ?? new WorkplaceDto(),
-            }));
-            var proc = LaunchMain(task, restoreFile);
+            var proc = LaunchMain(task);
             if (proc == null)
             {
                 MessageBox.Show("Не удалось запустить обновлённую программу. Запустите её вручную.",
@@ -114,12 +116,8 @@ namespace N4.Rudiment.Team
                 return;
             }
 
-            // Шаг 4. Ожидание восстановления места работы (не более 5 с)
-            SetStatus("Восстановление места работы (до 5 с)...", "");
-            StepBanner("4. Восстановление места работы", true);
-            await WaitRestoreAsync(task);
-
-            // Завершение: закрыть окно прогресса и передать фокус
+            // Завершение: дождаться окна программы, передать фокус и закрыть окно прогресса.
+            // Восстановления места работы здесь нет — это делает сама программа при открытии.
             var handle = FindMainHandle(proc);
             try
             {
@@ -133,10 +131,48 @@ namespace N4.Rudiment.Team
             Close();
         }
 
+        /// <summary>
+        /// В файле param.ini обновляем ТОЛЬКО дату обновления (на дату обновляемой версии).
+        /// Сам файл при обновлении не заменяется, поэтому сохранённое место работы
+        /// (секции WORKPLACE*) и остальные параметры остаются нетронутыми.
+        /// </summary>
+        /// <returns>Записанная дата (пусто, если нечего было менять) либо null при ошибке записи.</returns>
+        string? UpdateParamIniDate(TaskInfo task)
+        {
+            try
+            {
+                var ini = ParamStore.Load();
+                if (string.IsNullOrEmpty(task.ShareStamp)) return "";
+                VersionInfo.Write(ini,
+                    task.ShareStamp,
+                    task.MainExe,
+                    string.IsNullOrEmpty(task.ShareSha) ? ini.Get(VersionInfo.SecVersion, VersionInfo.KeySha) : task.ShareSha,
+                    string.IsNullOrEmpty(task.ShareDir) ? ini.Get(VersionInfo.SecUpdate, VersionInfo.KeyShareDir) : task.ShareDir,
+                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                if (!ParamStore.Save(ini, ParamStore.Header()))
+                {
+                    // Папка программы может быть только для чтения — пробуем создать param.ini заново
+                    var fresh = new ParamIni();
+                    VersionInfo.Write(fresh, task.ShareStamp, task.MainExe, task.ShareSha, task.ShareDir,
+                        DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                    if (fresh.Save(ParamStore.FallbackPath, ParamStore.Header())) return task.ShareStamp;
+                    return null;
+                }
+                return task.ShareStamp;
+            }
+            catch (Exception ex)
+            {
+                SetStatus("Ошибка обновления param.ini", ex.Message);
+                return null;
+            }
+        }
+
         async Task<bool> WaitMainExitAsync(TaskInfo task)
         {
+            int waitSec = int.TryParse(ParamStore.Load().Get(VersionInfo.SecUpdate, VersionInfo.KeyWaitExit), out var w)
+                ? w : VersionInfo.DefaultWaitExit;
             var sw = Stopwatch.StartNew();
-            while (sw.Elapsed.TotalSeconds < 60)
+            while (sw.Elapsed.TotalSeconds < waitSec)
             {
                 try
                 {
@@ -150,24 +186,14 @@ namespace N4.Rudiment.Team
             return false;
         }
 
-        async Task WaitRestoreAsync(TaskInfo task)
-        {
-            string marker = Path.Combine(task.TempDir, $"restore_done_{Environment.ProcessId}.marker");
-            var sw = Stopwatch.StartNew();
-            while (sw.Elapsed.TotalSeconds < 5)
-            {
-                if (File.Exists(marker)) return;
-                await Task.Delay(150);
-            }
-        }
-
-        Process? LaunchMain(TaskInfo task, string restoreFile)
+        Process? LaunchMain(TaskInfo task)
         {
             string exe = Path.Combine(task.LocalDir, task.MainExe);
             if (!File.Exists(exe)) return null;
             try
             {
-                var psi = new ProcessStartInfo(exe, $"--restore \"{restoreFile}\"")
+                // Без аргументов: место работы программа восстанавливает сама из param.ini
+                var psi = new ProcessStartInfo(exe)
                 {
                     WorkingDirectory = task.LocalDir,
                     UseShellExecute = false,
@@ -182,6 +208,8 @@ namespace N4.Rudiment.Team
         }
 
         // Копирование всех файлов верхнего уровня из сетевой папки в локальную.
+        // Исключения: param.ini (не заменяется — в нём меняется только дата обновления),
+        // thumbs.db, task-файлы обновлятора.
         (int copied, int failed) CopyFiles(TaskInfo task, double p0, double p1)
         {
             int copied = 0, failed = 0;
@@ -189,7 +217,14 @@ namespace N4.Rudiment.Team
             {
                 if (!Directory.Exists(task.ShareDir)) { StepSet(0); return (0, 1); }
                 var files = Directory.GetFiles(task.ShareDir)
-                    .Where(f => !Path.GetFileName(f).StartsWith("thumbs.db", StringComparison.OrdinalIgnoreCase))
+                    .Where(f =>
+                    {
+                        var n = Path.GetFileName(f);
+                        return !n.StartsWith("thumbs.db", StringComparison.OrdinalIgnoreCase)
+                            && !n.StartsWith("task_", StringComparison.OrdinalIgnoreCase)
+                            && !n.StartsWith("restore_", StringComparison.OrdinalIgnoreCase)
+                            && !string.Equals(n, ParamStore.FileName, StringComparison.OrdinalIgnoreCase);
+                    })
                     .ToArray();
                 Directory.CreateDirectory(task.LocalDir);
                 for (int i = 0; i < files.Length; i++)

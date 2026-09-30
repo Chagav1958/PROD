@@ -5,14 +5,12 @@ namespace N4.Rudiment.Team
 {
     public partial class App : Application
     {
-        // Режимы запуска (CLI):
+        // Режим запуска (CLI):
         //  --updater <task.json>  — процесс-обновлятор (копия exe из %TEMP%\AisUpdater): окно прогресса,
-        //                            ждёт закрытия основного окна, копирует файлы из сетевой папки,
-        //                            запускает обновлённую программу и восстанавливает место работы.
-        //  --restore <file.json>  — основной процесс запущен обновлятором: после загрузки данных
-        //                            восстанавливает место работы из файла и пишет маркер готовности.
+        //                            ждёт закрытия основного окна, копирует файлы из сетевой папки
+        //                            и запускает обновлённую программу. Место работы восстанавливает
+        //                            сама программа при открытии — из секций WORKPLACE* файла param.ini.
         public static string UpdaterTask = "";
-        public static string RestoreFile = "";
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -23,8 +21,6 @@ namespace N4.Rudiment.Team
                 {
                     if (e.Args[i] == "--updater" && i + 1 < e.Args.Length)
                         UpdaterTask = e.Args[i + 1];
-                    else if (e.Args[i] == "--restore" && i + 1 < e.Args.Length)
-                        RestoreFile = e.Args[i + 1];
                 }
             }
 
