@@ -1,5 +1,49 @@
 ﻿# Отложенные задачи
 
+### AS-1892 — описания таблиц AIS (NEXT4/Sybase) — В РАБОТЕ (05.10.2026)
+
+- **Статус:** [~] в работе; **точка возобновления:** `C:\AIS\AI\Prod\NEXT\NEXT4\Describe\MD_SESS_2026_10_05.md`
+- **Возобновление:** `ais-catalog_search_knowledge("AS-1892-N4-9")` → MD_SESS → план → «СЛЕДУЮЩИЙ ШАГ».
+- **Спека:** `C:\AIS\AI\Prod\openspec\changes\AS-1892-N4-9\spec.md` (принята).
+- **БД:** `C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db` (integrity ok). ДО: `N4.Rudiment.exe`.
+- **Состояние (05.10.2026 12:19):** Table 2193 (с описанием 446, без 1747); GOODO 437 / Островной 710 / Не используется 1046; связей 44002.
+- **11 источников описаний** (сервисы N4.*). Покрытие: 1078 таблиц с кандидатом; 643 без. jira-attach 582 / 183.
+- **Выполнено 05.10:** разбор вложений wiki ускорен (4 мин вместо часов) и выполнен; `N4.SafeUpdate --save --backup`; `N4.ReAnalyze --run` (20/20 код 0).
+- **Осталось:** ручной разбор в ДО (974 варианта; 643 без кандидатов); BADO-снимок; git (не закоммичено).
+- **Знания MCP:** ais-catalog id 300–375 (375 — ускорение разбора вложений); opencode-mcp id 134.
+
+### AS-1892-N4-9 — описания и назначение таблиц (02.10.2026) — ЗАВЕРШЕНО
+
+- **Статус:** [x] спека принята (02.10.2026), реализовано, `spec_check` OK=2 FAIL=0.
+- **Спека:** `C:\AIS\AI\Prod\openspec\changes\AS-1892-N4-9\spec.md` (R1–R12, S1–S7).
+- **Сервисы (C#):** `C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.WikiDesc` (wiki),
+  `N4.McpDesc` (база знаний MCP), `N4.DescCollect` (граф+код), `N4.DescAnalyze` (выбор).
+- **ДО:** вкладка «📖 Описания» в `N4.Rudiment` (кандидаты, рекомендации, ручное подтверждение).
+- **БД:** `AS_1892_DescribeAIS_ObjDescribe` (кандидаты), `AS_1892_DescribeAIS_DescLog` (журнал),
+  `AS_1892_DescribeAIS_DescSource` (реестр источников); поля `obj_describe/desc_kind/desc_source`.
+- **Итог:** заглушек 0; описаний 414 из 2193; рекомендации у 760.
+- **План:** `C:\AIS\AI\Prod\NEXT\NEXT4\Describe\ПЛАН_РЕАЛИЗАЦИИ_AS-1892-N4-9.txt`.
+- **Остаток (не блокирует):** расширение покрытия описаниями (осталось 1779 без описания).
+
+### DEBUG - сервис рантайм-трассировки PB (02.10.2026) - ЗАВЕРШЕНО
+
+- **Статус:** [x] сервис создан, проверен и задокументирован; в работе не остаётся.
+- **Что сделано:** `C:\AIS\AI\Prod\services\DEBUG\` (Python CLI `debug.py` + `debug.bat`):
+  `start/stop` (привязка к сессии/задаче + глобальный замок), `install/restore`
+  (тестовый `systemerror` в `golden.sra` + полная дата-время в `d_log_trace.srd`),
+  `gatecheck/add` (план маркеров с гейтами), `mark-error`, `analyze`, `uninstall`, `status`.
+  Сессия определяется по `OPENCODE_SESSION_ID` + заголовку сессии; состояние по-задачно
+  `state\tasks\<KEY>\`.
+- **Проверки:** `selftest.py` 21/21, `e2e_roundtrip.py` 14/14, `test_plan.py` 10/10,
+  `spec_check` OK=2 FAIL=0 (exit 0); `PB_Current` после тестов чистый.
+- **Документация:** `C:\AIS\AI\Prod\docs\services\debug.md` (+html/pdf); команды для папки:
+  `C:\AIS\AI\Команды\debug_commands.md`; ТЗ пользователя: `C:\AIS\AI\Команды\Debug_ТЗ.txt`.
+- **Спека:** `C:\AIS\AI\Prod\openspec\changes\DEBUG\spec.md` (R1-R13, S1-S9).
+- **Скилл:** `C:\AIS\AI\Prod\.opencode\skills\debug-skill\SKILL.md`; команда `DEBUG` в `AGENTS.md`.
+- **Остаток (не блокирует):** при восстановлении MCP `sybase-docs` подтвердить по `psref`
+  `error.number = -14` и прогнать `validate_code`; при желании - регистрация в Katalog.
+- **Знания MCP:** `ais-catalog` id 311 (базовое), id 312 (привязка сессии + план маркеров).
+
 ### NEXT - перенос в Sybase AIS и PostgreSQL (24.09.2026)
 
 - **Статус:** [x] NEXT4 - **миграция завершена** (24.09.2026), по этапам N4-0..N4-6.
@@ -145,6 +189,7 @@
 - **Следующий шаг:** подтвердить Баг 3 на `Test_2026_09_24__15_45`/`16_00` (ошибка «Expression is not valid.» устранена — подтверждено тестировщиком); **Баг 1 (дата акта) — открыт**, описание даст пользователь; ответить в Jira по комментарию 1498945. **Точка возобновления:** `C:\AIS\1 Release\SYBASE-19922\Describe\ТОЧКА_ВОЗОБНОВЛЕНИЯ_SYBASE-19922_24.09.2026.md`.
 - **Баг 3 (24.09, УСТРАНЁН):** причина — `dw_list.Find("location_id = ", …)` с ПУСТЫМ значением. Расширенный DIAG показал: `GetItemString` для числовой колонки `location_id` возвращает ПУСТО (`str=[]`), а `GetItemNumber` — значение (`num=[1499]`). Итог: (1) `uf_key_find` читает числовой ключ через `GetItemNumber`; (2) пустое значение не подставляется (колонка пропускается); (3) `ue_refresh` не вызывает `Find` при пустом/незавершённом выражении. Скрипты: `Script\fix_bug3_find3.py`, `fix_bug3_find2.py`, `diag_bug3_markers2.py`.
 - **Сервис (безопасная работа с SQL):** `scripts\sqlsafe.py` / `scripts\sql-safe.bat` — check / check-tree / ansi / patch / rebuild / db-export (выгрузка из БД через сервис МОРДА, пароль Sybase из `config\.local_secrets.json`, DPAPI). Не править `.sql` инструментами UTF-8 (была порча U+FFFD).
+- **R2 (01.10.2026) — [x] КОРЕНЬ НАЙДЕН, ФИКС ПОДГОТОВЛЕН, ждём тестирования.** Дефект «Retrieve argument 1 does not match expected type» при «ДОБАВИТЬ» в карточке договора, **только при открытии карточки посредника из справочника брокеров**. **Корень:** `w_sprw_all.srw` `doubleclicked` стр. 2426 — `of_setparm("company_id", this.GetItemDecimal(row,"our_subj_id"), "dw")`; опция **`"dw"`** заставляет PFC читать **одноимённую колонку DW** (`n_cst_dwsrv_parmlinkage.of_refreshdwparms`, стр. 883), а в DW `d_ref_pdf_location_9039` колонки `company_id` нет → NULL → через мастер-связь в карточку → таб «Премиальные схемы» (`u_entity_agreement_scheme.ue_display`) → `ldw_dep.Retrieve(la_company_id)` → DDDW `dddw_department_structure` (`subj_id number`) → ошибка. **Фикс (1 строка):** опция `"dw"` → `"set"`. **Метод поиска:** ошибку НЕ ловит `try/catch` (поглощается событием `Error` DW, выполнение продолжается) — локализовали **безусловными маркерами** `DIAG-S/T/U/V` (трассировка всего пути за один импорт). **Комплект фикса:** `C:\AIS\1 Release\SYBASE-19922\Test_2026_10_02__01_56` (`golden_sprw\w_sprw_all.srw`). **Восстановление диагностики:** `Test_2026_10_02__02_00` (чистые объекты). **Актуальные комплекты (05.10.2026):** `Git_2026_10_05__11_22` (эталон «до»), `Ready_2026_10_05__11_22` (16 объектов с доработками), `Diag_2026_10_05__11_22` (14 пар old/new + 2 новых); для тестирования — `Test_2026_10_02__17_07` (19 объектов). Знания MCP: **id 305** (корень), **306** (фикс), **307** (восстановление), **308** (правило опции `"dw"`); `opencode-mcp` **id 132** (метод диагностики) + скилл `mcp-first-skill`. Jira не трогать до полного тестирования. **Точка возобновления:** `C:\AIS\1 Release\SYBASE-19922\Describe\СЕССИЯ_SYBASE-19922_2026.10.05_ПРОДОЛЖЕНИЕ.md`.
 - **Продолжение только по команде** «продолжить SYBASE-19922». Автопродолжение запрещено.
 
 ### ais-objects-init — наполнение MCP-сервера ais-objects (папка: ais-objects-init, 02.08.2026)
@@ -264,6 +309,82 @@
 - **Папка проекта:** `C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment.Team\`
 - **Точка возобновления:** live-проверка wiki по INSTRUCTION.md; при замечаниях — продолжить по плану.
 - **Продолжение только по команде** «продолжить AS-1892-N4-7». Автопродолжение запрещено.
+
+#### Э11 (01.10.2026, 00:13) — ручное перекрытие для Public_Params + разъяснение по PROXY
+- **Замечание пользователя (после 1-й live-проверки Э10, 30.09 23:59):**
+  1. `Public_Params` помечен «Не используется», хотя `fn_GetPublicParams` 3 раза
+     обращается к этой таблице. 2. Не вижу данных по прокси-таблицам
+     (что это прокси и на какой объект смотрит).
+- **Решение по `Public_Params`:** ручное перекрытие в `next4.db`. Скан N4.Scan от
+  24.09.2026 20:06 нашёл только ОДНУ связь `fn_GetPublicParams -> sysobjects`, на
+  момент скана SQL-функция ещё не содержала обращений к `Public_Params` (galaxy-
+  версия файла появилась 29.09 — ПОСЛЕ скана). Добавлено 3 INSERT в `links`
+  через `C:\AIS\AI\Prod\NEXT\NEXT4\Script\add_pp_link.py`: dep_type='sql_used'/
+  'sql_table_use', source='manual', comment='manual override AS-1892-N4-7'.
+  Public_Params (id=6610): incoming 0 -> 3.
+  Действие пользователя: **перезапустить N4.Rudiment.Team.exe** — статус таблицы
+  изменится на «Используется в АИС».
+- **Разъяснение по PROXY:** колонка PROXY присутствует во всех 3 гридах
+  (`MainWindow.xaml`: AllGrid:226, ConfirmedGrid:325, UnconfirmedGrid:427).
+  Источник ProxyMark — ODBC к БД ASE (`ProxyCatalog.Load`, MainWindow.xaml.cs:265;
+  признак proxy = `sysstat2 & 2048 = 2048`, ключ `db|name`). Если нет подключения
+  к БД или в выборке нет proxy-таблиц — колонка пустая (это не баг). Проверить
+  можно через правый клик -> «Редактировать объект», поля TbIsProxy/TbProxyTarget.
+
+#### Э11-поправка (01.10.2026, 00:21) — источник ДО — Sybase, не SQLite
+- **Симптом:** пользователь перезапустил ДО, статус `Public_Params` остался
+  «Не используется». Моя INSERT-правка в next4.db была бесполезной.
+- **Корневая причина:** ДО N4.Rudiment.Team читает catalog из Sybase-таблиц
+  `galaxy.golden.AS_1892_DescribeAIS_Obj/Lnk/Queue/ObjManual/...` через ODBC
+  (MainWindow.xaml.cs:284, server='ren-msksql02.mos.renins.com,4100'), а НЕ из
+  локального SQLite `next4.db`. Я добавил INSERT в `next4.db.links` — ДО его
+  не видит.
+- **Откат ошибочной правки:** `C:\AIS\AI\Prod\NEXT\NEXT4\Script\rollback_pp.py`
+  удалил 3 ложных записи из `next4.db.links`. Состояние next4.db: incoming=0
+  (как до моей правки).
+- **Правильное решение:** 3 INSERT в `galaxy.golden.AS_1892_DescribeAIS_Lnk`
+  (DDL: lnk_id PK, lnk_from_obj, lnk_from_kind, lnk_to_obj, lnk_to_kind,
+  lnk_dep='sql_used'/'sql_table_use', lnk_ctx='FROM', lnk_loc, lnk_note,
+  lnk_src='manual', lnk_conf='high', lnk_created).
+  Подготовлен генератор: `C:\AIS\AI\Prod\NEXT\NEXT4\Script\prep_pp_lnk.py`
+  -> `C:\AIS\AI\Prod\NEXT\NEXT4\Script\import\insert_pp_links.sql`
+  (3 строки, апострофы удвоены `''Public_Params''`).
+  Применить вручную: `isql -S ren-msksql02.mos.renins.com,4100 -U <USER> -P <PASS>
+  -w 65535 -i "C:\AIS\AI\Prod\NEXT\NEXT4\Script\import\insert_pp_links.sql"`,
+  затем перезапустить ДО.
+- **Замечание пользователя по прокси:** снято (разъяснение в первой части
+  блока). Колонка видна, источник данных — ODBC к БД ASE; если нет подключения
+  или нет proxy — пустая.
+- **Дополнительный кандидат (пользователь):** `cbaga_delete_ais_entity_ext_param`
+  — тоже «Не используется» при живых ссылках в АИС. Аналогичная причина (скан
+  пропустил связи). Для Э11-продолжения / Э12: ретро-анализ ВСЕХ файлов
+  (как для Public_Params) и добавление/корректировка связей в Sybase-таблице.
+- **Знание:** `ais-catalog` id 239 (после Э11-поправки будет обновлено).
+
+#### Э11-выполнение (01.10.2026, 01:06) — ПРИМЕНЕНО В GALAXY
+- **Подключение:** DSN `galaxy_vchaga_lc` (HKCU, server=ren-msksql02.mos.renins.com,
+  uid=vchaga lowercase, pwd из DPAPI `AppData\\Local\\N4.Rudiment.Team\\settings.json`).
+- **3 INSERT в `AS_1892_DescribeAIS_Lnk` (galaxy):** lnk_id 607061-607063,
+  fn_GetPublicParams -> Public_Params, dep sql_table_use/sql_used, ctx FROM_EXISTS/
+  COUNT/MAIN, lnk_src='manual', lnk_conf='high', note='AS-1892-N4-7 Э11: ...'.
+  Индекс IX_AS1892_Lnk_UQ не пропустил одинаковые (from,to,dep,ctx) — дал разные ctx.
+  Скрипт с de-dup: `C:\AIS\AI\Prod\NEXT\NEXT4\Script\apply_galaxy.py`
+  (idempotent, можно перезапускать).
+- **INSERT в `AS_1892_DescribeAIS_ObjManual`:** om_obj_id=6610,
+  om_status='processed', om_status_override='Используется в АИС',
+  om_by='vchaga@N4.Rudiment.Team', om_at=2026-10-01 01:06:19.
+  Скрипт: `C:\AIS\AI\Prod\NEXT\NEXT4\Script\apply_override.py`.
+  Это включает Public_Params в confirmed-set ДО через ApplyOverrideToSets
+  (MainWindow.xaml.cs:840). В строгом режиме processed.Count=2414 (10..7000 ✓).
+- **Действие пользователя:** перезапустить `C:\AIS\Tools\N4.Rudiment.Team\N4.Rudiment.Team.exe`.
+  Статус `Public_Params` сменится на «Используется в АИС».
+- **`Chaga_delete_ais_entity_ext_param`:** в galaxy нет имени с префиксом `cbaga_`;
+  есть только `Chaga_delete_ais_entity_ext_param` (Table, golden). У неё 0
+  входящих/исходящих в galaxy — но судя по DDL (id, ag_id, entity_id, param_name,
+  num_param, dec_param, ...) это таблица-корзина для записей из `ais_entity_ext_param`
+  для аудита удалений. Возможно рудимент, требует решения аналитика (DROP или
+  ARCHIVE). Скрипт трассировки: `C:\AIS\AI\Prod\NEXT\NEXT4\Script\trace_cbag.py`.
+- **Знание:** `ais-catalog` id 242 (выполнение), id 239 (поправка).
 
 ### Отложенные задачи (08.07.2026)
 

@@ -1,4 +1,4 @@
-﻿﻿# INSTRUCTION — ДО_NEXT (N4.Rudiment.Team), задача AS-1892, сборка 30.09.2026 16:37
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿# INSTRUCTION — ДО_NEXT (N4.Rudiment.Team), задача AS-1892, сборка 30.09.2026 16:37
 
 ## Что нового в этой версии
 

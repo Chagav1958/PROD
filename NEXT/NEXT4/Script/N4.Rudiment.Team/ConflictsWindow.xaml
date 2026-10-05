@@ -33,7 +33,9 @@
 
         <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
                   SelectionMode="Extended" RowHeight="26" HeadersVisibility="Column"
-                  GridLinesVisibility="Horizontal" BorderBrush="#D0D8E0" Margin="0,6,0,0">
+                  GridLinesVisibility="Horizontal" BorderBrush="#D0D8E0" Margin="0,6,0,0"
+                  MouseDoubleClick="Grid_DoubleClick"
+                  ToolTip="Двойной клик по строке — дополнительное окно объекта (цепочка + редактирование СТАТУС/DESCRIBE/Согласовано)">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Объект" Binding="{Binding Name}" Width="340"/>
                 <DataGridTextColumn Header="Вид" Binding="{Binding Kind}" Width="60"/>

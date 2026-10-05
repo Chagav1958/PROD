@@ -45,6 +45,9 @@ namespace N4.Rudiment.Team
         private bool _verified;
 
         private OdbcConnection _conn;
+        // Исходная строка подключения С ПАРОЛЕМ: OdbcConnection.ConnectionString после
+        // Open() отдаёт строку без пароля (см. Connect()), для ProxyCatalog.Load нужна полная.
+        private string _connStringFull;
         private string _userName = "";
         private string _hostName = "";
 
@@ -244,14 +247,22 @@ namespace N4.Rudiment.Team
             if (_conn != null) { try { _conn.Close(); } catch { } _conn = null; }
             _proxyTargets = null; // новый сервер/БД — справочник прокси-таблиц загрузить заново
             var cs = BuildConnectionString(server, database, login, pwd);
+            // ВАЖНО: сохраняем ИСХОДНУЮ строку (с паролем). После Open() свойство
+            // OdbcConnection.ConnectionString ПОДМЕНЯЕТСЯ драйвером и пароль из неё УБИРАЕТ
+            // (защита .NET, Persist Security Info=false по умолчанию). Если передать её
+            // в ProxyCatalog.Load — новое соединение открыть не сможет, ошибка проглотится
+            // пустым catch, справочник останется пустым и колонки PROXY будут без значений
+            // (диагностика: NEXT4\Script\ProxyProbe --opened, проверено 01.10.2026).
+            _connStringFull = cs;
             _conn = new OdbcConnection(cs);
             _conn.Open();
         }
 
         // ===================== SPRAVOCHNIK PROXY-TABLITS (AS-1892) =====================
-        // Ключ "db|имя" -> pathname (куда смотрит proxy). Источник: ProxyCatalog
-        // (sysstat2 & 2048 + sp_helpobjectdef, см. ProxyCatalog.cs). Ленивая загрузка
-        // один раз на сессию подключения (1 EXEC на БД), сброс в Connect().
+        // Ключ "db|имя" -> remote-цель (куда смотрит proxy). Источник: ProxyCatalog
+        // (sysobjects.sysstat2 & 2048 + sysattributes class=9, см. ProxyCatalog.cs).
+        // Ленивая загрузка один раз на сессию подключения (1 SELECT на БД), сброс в Connect().
+        // Для подсоединений используем _connStringFull (с паролем), а НЕ _conn.ConnectionString.
         Dictionary<string, string> _proxyTargets;
         readonly object _proxyLock = new object();
         Dictionary<string, string> ProxyTargets
@@ -260,11 +271,12 @@ namespace N4.Rudiment.Team
             {
                 if (_proxyTargets == null)
                     lock (_proxyLock)
-                        if (_proxyTargets == null)
-                            _proxyTargets = _conn != null
-                                ? ProxyCatalog.Load(_conn.ConnectionString, "golden", "mis")
-                                : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                return _proxyTargets;
+                        if (_proxyTargets == null && _connStringFull != null && _conn != null)
+                            _proxyTargets = ProxyCatalog.Load(_connStringFull, "golden", "mis");
+                // До подключения пустой словарь НЕ кешируем: иначе справочник прокси
+                // никогда не загрузится (сброс _proxyTargets есть только в Connect()).
+                return _proxyTargets
+                    ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             }
         }
 
@@ -427,6 +439,8 @@ namespace N4.Rudiment.Team
                 ["Библиотека"] = "Библиотека PBL (для SQL — имя БД: golden или mis)",
                 ["БД"] = "База данных объекта SQL: golden или mis (для PB — пусто)",
                 ["Статус"] = "Статус использования (расчётный): Используется в АИС / Островной / Не используется",
+                ["PROXY"] = "Признак прокси-объекта ASE (sysobjects.sysstat2 & 2048): Yes — объект-прокси (данные лежат в другой БД/сервере)",
+                ["КУДА СМОТРИТ"] = "Remote-цель прокси-объекта (sysattributes class=9, char_value): например loopback.golden.dbo.usp_xxx или prod_lnx.mis.dbo.\"table\"; у файлов — путь вида /sybdata/...",
                 ["СТАТУС"] = "Ручной СТАТУС участника (new/processed/skipped/deferred): ПКМ → «СТАТУС (ручной)», сохраняется в ObjManual",
                 ["Источник"] = "Кто использовал объект (входящие связи Lnk + цепочка обработки Queue)",
                 ["Источник (кто использовал)"] = "Кто использовал объект (входящие связи Lnk + цепочка обработки Queue)",
@@ -1058,10 +1072,10 @@ namespace N4.Rudiment.Team
         {
             try
             {
-                BuildLibTypeTabs(ConfirmedPbLibTabs, ConfirmedPbTypeTabs, ConfirmedAll.Where(r => r.Kind == "PB"));
-                BuildLibTypeTabs(ConfirmedSqlLibTabs, ConfirmedSqlTypeTabs, ConfirmedAll.Where(r => r.Kind == "SQL"), splitSqlByDb: true);
-                BuildLibTypeTabs(UnconfirmedPbLibTabs, UnconfirmedPbTypeTabs, UnconfirmedAll.Where(r => r.Kind == "PB"));
-                BuildLibTypeTabs(UnconfirmedSqlLibTabs, UnconfirmedSqlTypeTabs, UnconfirmedAll.Where(r => r.Kind == "SQL"), splitSqlByDb: true);
+                BuildLibTypeTabs(ConfirmedPbLibTabs, ConfirmedPbTypeTabs, ConfirmedAll.Where(r => IsConfFilterMatch(r) && r.Kind == "PB"));
+                BuildLibTypeTabs(ConfirmedSqlLibTabs, ConfirmedSqlTypeTabs, ConfirmedAll.Where(r => IsConfFilterMatch(r) && r.Kind == "SQL"), splitSqlByDb: true);
+                BuildLibTypeTabs(UnconfirmedPbLibTabs, UnconfirmedPbTypeTabs, UnconfirmedAll.Where(r => IsUnconfFilterMatch(r) && r.Kind == "PB"));
+                BuildLibTypeTabs(UnconfirmedSqlLibTabs, UnconfirmedSqlTypeTabs, UnconfirmedAll.Where(r => IsUnconfFilterMatch(r) && r.Kind == "SQL"), splitSqlByDb: true);
                 // Замечание 3: подпапки во вкладке «Все объекты» — как в «Возможно рудименты».
                 // Э9.1: фильтр «⚙ Фильтр» (Объект/Источник/Состав/...) применяется и к этим подвкладкам.
                 BuildLibTypeTabs(AllPbLibTabs, AllPbTypeTabs, AllObjects.Where(r => IsAllFilterMatch(r) && r.Kind == "PB"));
@@ -1144,6 +1158,8 @@ namespace N4.Rudiment.Team
             dg.Columns.Add(new DataGridTextColumn { Header = "Библиотека", Binding = new Binding("Lib"), Width = 120 });
             dg.Columns.Add(new DataGridTextColumn { Header = "БД", Binding = new Binding("Db"), Width = 60 });
             dg.Columns.Add(new DataGridTextColumn { Header = "Тип", Binding = new Binding("ObjType"), Width = 90 });
+            dg.Columns.Add(new DataGridTextColumn { Header = "PROXY", Binding = new Binding("ProxyMark"), Width = 60 });
+            dg.Columns.Add(new DataGridTextColumn { Header = "КУДА СМОТРИТ", Binding = new Binding("ProxyTarget"), Width = 220 });
             dg.Columns.Add(new DataGridTextColumn { Header = "Статус", Binding = new Binding("ConfirmStatus"), Width = 110 });
             dg.Columns.Add(new DataGridTextColumn { Header = "СТАТУС", Binding = new Binding("ManualStatus"), Width = 90 });
             dg.Columns.Add(new DataGridTextColumn { Header = "Источник", Binding = new Binding("Sources"), Width = 220 });
@@ -1714,6 +1730,55 @@ namespace N4.Rudiment.Team
             return true;
         }
 
+        // Э12: предикаты фильтров «Используются в АИС» / «Возможно рудименты» —
+        // те же поля, что у их «⚙ Фильтр», только без Вид/«Только со связями»
+        // (у этих вкладок таких контролов нет).
+        bool IsConfFilterMatch(RudimentRow r)
+        {
+            if (r == null) return false;
+            var f = ConfFilterBox?.Text?.Trim().ToLower() ?? "";
+            if (f.Length == 0) return true;
+            return MatchesField(r, f, GetSearchFieldTag(ConfFilterField));
+        }
+
+        bool IsUnconfFilterMatch(RudimentRow r)
+        {
+            if (r == null) return false;
+            var f = UnconfFilterBox?.Text?.Trim().ToLower() ?? "";
+            if (f.Length == 0) return true;
+            return MatchesField(r, f, GetSearchFieldTag(UnconfFilterField));
+        }
+
+        // Э12: перестройка подвкладок «По библиотекам / По типам» вкладок
+        // «Используются в АИС» и «Возможно рудименты» по их «⚙ Фильтр».
+        // Эта ошибка: фильтр применялся только к гриду «Всё», подвкладки
+        // оставались полными (в отличие от «Все объекты», где RebuildAllSubTabs был).
+        void RebuildConfSubTabs()
+        {
+            try
+            {
+                if (ConfirmedPbLibTabs == null || ConfirmedSqlLibTabs == null) return;
+                BuildLibTypeTabs(ConfirmedPbLibTabs, ConfirmedPbTypeTabs,
+                    ConfirmedAll.Where(r => IsConfFilterMatch(r) && r.Kind == "PB"));
+                BuildLibTypeTabs(ConfirmedSqlLibTabs, ConfirmedSqlTypeTabs,
+                    ConfirmedAll.Where(r => IsConfFilterMatch(r) && r.Kind == "SQL"), splitSqlByDb: true);
+            }
+            catch { }
+        }
+
+        void RebuildUnconfSubTabs()
+        {
+            try
+            {
+                if (UnconfirmedPbLibTabs == null || UnconfirmedSqlLibTabs == null) return;
+                BuildLibTypeTabs(UnconfirmedPbLibTabs, UnconfirmedPbTypeTabs,
+                    UnconfirmedAll.Where(r => IsUnconfFilterMatch(r) && r.Kind == "PB"));
+                BuildLibTypeTabs(UnconfirmedSqlLibTabs, UnconfirmedSqlTypeTabs,
+                    UnconfirmedAll.Where(r => IsUnconfFilterMatch(r) && r.Kind == "SQL"), splitSqlByDb: true);
+            }
+            catch { }
+        }
+
         // Э9.1: перестроить подвкладки «Все объекты» (PB/SQL → По библиотекам / По типам) по фильтру.
         // Раньше фильтр применялся только к гриду «Всё», подвкладки показывали все объекты без фильтра.
         void RebuildAllSubTabs()
@@ -1734,13 +1799,8 @@ namespace N4.Rudiment.Team
         void ApplyConfFilter()
         {
             if (_confView == null || ConfFilterBox == null || ConfFilterField == null) return;
-            _confView.Filter = o =>
-            {
-                if (o is not RudimentRow r) return false;
-                var f = ConfFilterBox.Text?.ToLower() ?? "";
-                var field = GetSearchFieldTag(ConfFilterField);
-                return string.IsNullOrEmpty(f) || MatchesField(r, f, field);
-            };
+            _confView.Filter = o => o is RudimentRow r && IsConfFilterMatch(r);
+            RebuildConfSubTabs(); // Э12: подвкладки «По библиотекам / По типам» тоже по фильтру
             UpdateVisibleCounts();
         }
         void ConfFilterClear_Click(object sender, RoutedEventArgs e) { if (ConfFilterBox != null) ConfFilterBox.Text = ""; if (ConfFilterField != null) ConfFilterField.SelectedIndex = 0; }
@@ -1750,13 +1810,8 @@ namespace N4.Rudiment.Team
         void ApplyUnconfFilter()
         {
             if (_unconfView == null || UnconfFilterBox == null || UnconfFilterField == null) return;
-            _unconfView.Filter = o =>
-            {
-                if (o is not RudimentRow r) return false;
-                var f = UnconfFilterBox.Text?.ToLower() ?? "";
-                var field = GetSearchFieldTag(UnconfFilterField);
-                return string.IsNullOrEmpty(f) || MatchesField(r, f, field);
-            };
+            _unconfView.Filter = o => o is RudimentRow r && IsUnconfFilterMatch(r);
+            RebuildUnconfSubTabs(); // Э12: подвкладки «По библиотекам / По типам» тоже по фильтру
             UpdateVisibleCounts();
         }
         void UnconfFilterClear_Click(object sender, RoutedEventArgs e) { if (UnconfFilterBox != null) UnconfFilterBox.Text = ""; if (UnconfFilterField != null) UnconfFilterField.SelectedIndex = 0; }
@@ -2641,7 +2696,7 @@ namespace N4.Rudiment.Team
             if (_conn == null) { MessageBox.Show("Нет подключения к БД. Проверьте параметры на вкладке «Параметры».", "Журнал"); return; }
             try
             {
-                var win = new JournalWindow(_conn, _userName, _hostName);
+                var win = new JournalWindow(_conn, _userName, _hostName, ShowChainByName);
                 win.Owner = this;
                 win.ShowDialog();
             }
@@ -2671,7 +2726,7 @@ namespace N4.Rudiment.Team
                     })
                     .OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
                     .ToList();
-                var win = new ConflictsWindow(items);
+                var win = new ConflictsWindow(items, ShowChainByName);
                 win.Owner = this;
                 win.ShowDialog();
             }

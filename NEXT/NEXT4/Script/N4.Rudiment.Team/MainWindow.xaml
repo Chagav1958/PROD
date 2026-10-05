@@ -88,6 +88,12 @@
             <Setter Property="Background" Value="#E8EDF3"/>
             <Setter Property="BorderThickness" Value="0"/>
         </Style>
+        <Style x:Key="GroupCaption" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="9"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="#5A6B7D"/>
+            <Setter Property="Margin" Value="2,8,2,3"/>
+        </Style>
         <Style x:Key="LegendText" TargetType="TextBlock">
             <Setter Property="FontSize" Value="10"/>
             <Setter Property="Foreground" Value="#4A5568"/>
@@ -137,20 +143,32 @@
             </StackPanel>
         </Border>
 
-        <Border DockPanel.Dock="Bottom" Background="#E8EDF3" BorderBrush="#D0D8E0" BorderThickness="0,1,0,0" Padding="8">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Style="{StaticResource ToolBtn}" Click="Refresh_Click" Content="🔄 Обновить данные" x:Name="BtnRefresh" ToolTip="Загрузить/обновить каталог объектов из galaxy.golden (заново читает AS_1892_DescribeAIS_*)"/>
-                <Button Style="{StaticResource ActionBtn}" Click="ClassifyAuto_Click" Content="🤖 Авто-классификация" x:Name="BtnClassify" IsEnabled="False" ToolTip="Доступно только ведущему (в полной версии N4.Rudiment)"/>
-                <Button Style="{StaticResource ActionBtn}" Click="BuildDescribe_Click" Content="📝 Построить DESCRIBE" x:Name="BtnDescribe" IsEnabled="False" ToolTip="Доступно только ведущему (в полной версии N4.Rudiment)"/>
-                <Button Style="{StaticResource ToolBtn}" Click="SelectAll_Click" Content="🔘 Выделить всё (по фильтру)" x:Name="BtnSelectAll" ToolTip="Выделить все видимые строки в активном гриде, чтобы потом нажать «Экспорт выбранных». Полезно вместе с полем «⚙ Фильтр»."/>
-                <Button Style="{StaticResource ActionBtn}" Click="ExportSelected_Click" Content="📤 Экспорт выбранных" x:Name="BtnExportSel" ToolTip="Выгрузить выделенные объекты. Параметры выгрузки (Вид/Тип/БД/Статус) и формат (MD/CSV/JSON/SQL INSERT/SQL UPDATE/SQL с проверкой/HTML/XLS). По умолчанию (для выбранных): «Все» по всем колонкам; формат SQL INSERT."/>
-                <Button Style="{StaticResource ActionBtn}" Click="ExportAll_Click" Content="📋 Экспорт всего" x:Name="BtnExportAll" ToolTip="Выгрузить все объекты по параметрам выгрузки (Вид/Тип/БД/Статус) и формату (MD/CSV/JSON/SQL INSERT/SQL UPDATE/SQL с проверкой/HTML/XLS). По умолчанию: SQL/Table/golden"/>
-                <Button Style="{StaticResource ActionBtn}" Click="BtnSave_Click" Content="💾 Сохранить изменения" x:Name="BtnSave" ToolTip="Записать накопленные изменения ручной обработки (Согласовано/СТАТУС) в ObjManual + журнал изменений"/>
-                <Button Style="{StaticResource ToolBtn}" Click="OpenConflicts_Click" Content="⚠ Противоречия" x:Name="BtnConflicts" ToolTip="Объекты со статусом «Согласовано», которые используются в АИС (противоречие): список, причина, кто/когда согласовал"/>
-                <Button Style="{StaticResource ToolBtn}" Click="OpenJournal_Click" Content="📒 Журнал изменений" x:Name="BtnJournal" ToolTip="Открыть журнал изменений Согласовано и СТАТУС (AS_1892_DescribeAIS_ChangeLog)"/>
-                <Button Style="{StaticResource WarnBtn}" Click="GenerateDeleteScript_Click" Content="🗑 Скрипт удаления (SQL)" x:Name="BtnGenScript" IsEnabled="False" ToolTip="Доступно только ведущему (в полной версии N4.Rudiment)"/>
-                <Button Style="{StaticResource ActionBtn}" Click="BtnUpdateSoft_Click" Content="🆕 Обновить ПО" x:Name="BtnUpdateSoft" ToolTip="Сервис «Обновить ПО»: проверяет новую версию в \\servdev\Software\AI\AS-1892, обновляет локальную папку и перезапускает программу с восстановлением места работы"/>
-            </StackPanel>
+        <!-- Общие кнопки: одна колонка справа, сгруппированы по функционалу, одинаковая ширина -->
+        <Border DockPanel.Dock="Right" Background="#E8EDF3" BorderBrush="#D0D8E0" BorderThickness="1,0,0,0" Padding="6,8">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Width="238">
+                    <TextBlock Text="ДАННЫЕ" Style="{StaticResource GroupCaption}"/>
+                    <Button Style="{StaticResource ToolBtn}" Click="Refresh_Click" Content="🔄 Обновить данные" x:Name="BtnRefresh" ToolTip="Загрузить/обновить каталог объектов из galaxy.golden (заново читает AS_1892_DescribeAIS_*)"/>
+
+                    <TextBlock Text="ОБРАБОТКА" Style="{StaticResource GroupCaption}"/>
+                    <Button Style="{StaticResource ActionBtn}" Click="ClassifyAuto_Click" Content="🤖 Авто-классификация" x:Name="BtnClassify" IsEnabled="False" ToolTip="Доступно только ведущему (в полной версии N4.Rudiment)"/>
+                    <Button Style="{StaticResource ActionBtn}" Click="BuildDescribe_Click" Content="📝 Построить DESCRIBE" x:Name="BtnDescribe" IsEnabled="False" ToolTip="Доступно только ведущему (в полной версии N4.Rudiment)"/>
+                    <Button Style="{StaticResource ActionBtn}" Click="BtnSave_Click" Content="💾 Сохранить изменения" x:Name="BtnSave" ToolTip="Записать накопленные изменения ручной обработки (Согласовано/СТАТУС) в ObjManual + журнал изменений"/>
+
+                    <TextBlock Text="ВЫБОР И ЭКСПОРТ" Style="{StaticResource GroupCaption}"/>
+                    <Button Style="{StaticResource ToolBtn}" Click="SelectAll_Click" Content="🔘 Выделить всё (по фильтру)" x:Name="BtnSelectAll" ToolTip="Выделить все видимые строки в активном гриде, чтобы потом нажать «Экспорт выбранных». Полезно вместе с полем «⚙ Фильтр»."/>
+                    <Button Style="{StaticResource ActionBtn}" Click="ExportSelected_Click" Content="📤 Экспорт выбранных" x:Name="BtnExportSel" ToolTip="Выгрузить выделенные объекты. Параметры выгрузки (Вид/Тип/БД/Статус) и формат (MD/CSV/JSON/SQL INSERT/SQL UPDATE/SQL с проверкой/HTML/XLS). По умолчанию (для выбранных): «Все» по всем колонкам; формат SQL INSERT."/>
+                    <Button Style="{StaticResource ActionBtn}" Click="ExportAll_Click" Content="📋 Экспорт всего" x:Name="BtnExportAll" ToolTip="Выгрузить все объекты по параметрам выгрузки (Вид/Тип/БД/Статус) и формату (MD/CSV/JSON/SQL INSERT/SQL UPDATE/SQL с проверкой/HTML/XLS). По умолчанию: SQL/Table/golden"/>
+
+                    <TextBlock Text="КОНТРОЛЬ" Style="{StaticResource GroupCaption}"/>
+                    <Button Style="{StaticResource ToolBtn}" Click="OpenConflicts_Click" Content="⚠ Противоречия" x:Name="BtnConflicts" ToolTip="Объекты со статусом «Согласовано», которые используются в АИС (противоречие): список, причина, кто/когда согласовал"/>
+                    <Button Style="{StaticResource ToolBtn}" Click="OpenJournal_Click" Content="📒 Журнал изменений" x:Name="BtnJournal" ToolTip="Открыть журнал изменений Согласовано и СТАТУС (AS_1892_DescribeAIS_ChangeLog)"/>
+
+                    <TextBlock Text="СЛУЖЕБНОЕ" Style="{StaticResource GroupCaption}"/>
+                    <Button Style="{StaticResource WarnBtn}" Click="GenerateDeleteScript_Click" Content="🗑 Скрипт удаления (SQL)" x:Name="BtnGenScript" IsEnabled="False" ToolTip="Доступно только ведущему (в полной версии N4.Rudiment)"/>
+                    <Button Style="{StaticResource ActionBtn}" Click="BtnUpdateSoft_Click" Content="🆕 Обновить ПО" x:Name="BtnUpdateSoft" ToolTip="Сервис «Обновить ПО»: проверяет новую версию в \\servdev\Software\AI\AS-1892, обновляет локальную папку и перезапускает программу с восстановлением места работы"/>
+                </StackPanel>
+            </ScrollViewer>
         </Border>
 
         <!-- Основная область: главные вкладки -->
@@ -224,6 +242,7 @@
                             <DataGridTextColumn Header="Библиотека" Binding="{Binding Lib}" Width="120"/>
                             <DataGridTextColumn Header="БД" Binding="{Binding Db}" Width="60"/>
                             <DataGridTextColumn Header="PROXY" Binding="{Binding ProxyMark}" Width="60"/>
+                            <DataGridTextColumn Header="КУДА СМОТРИТ" Binding="{Binding ProxyTarget}" Width="220"/>
                             <DataGridTextColumn Header="Статус" Binding="{Binding ConfirmStatus}" Width="110"/>
                             <DataGridTextColumn Header="СТАТУС" Binding="{Binding ManualStatus}" Width="90"/>
                             <DataGridTextColumn Header="Источник (кто использовал)" Binding="{Binding Sources}" Width="250"/>
@@ -323,6 +342,7 @@
                                         <DataGridTextColumn Header="Библиотека" Binding="{Binding Lib}" Width="120"/>
                                         <DataGridTextColumn Header="БД" Binding="{Binding Db}" Width="60"/>
                                         <DataGridTextColumn Header="PROXY" Binding="{Binding ProxyMark}" Width="60"/>
+                                        <DataGridTextColumn Header="КУДА СМОТРИТ" Binding="{Binding ProxyTarget}" Width="220"/>
                                         <DataGridTextColumn Header="СТАТУС" Binding="{Binding ManualStatus}" Width="90"/>
                                         <DataGridTextColumn Header="Источник" Binding="{Binding Sources}" Width="220"/>
                                         <DataGridTextColumn Header="Состав" Binding="{Binding Used}" Width="220"/>
@@ -425,6 +445,7 @@
                                         <DataGridTextColumn Header="Библиотека" Binding="{Binding Lib}" Width="120"/>
                                         <DataGridTextColumn Header="БД" Binding="{Binding Db}" Width="60"/>
                                         <DataGridTextColumn Header="PROXY" Binding="{Binding ProxyMark}" Width="60"/>
+                                        <DataGridTextColumn Header="КУДА СМОТРИТ" Binding="{Binding ProxyTarget}" Width="220"/>
                                         <DataGridTextColumn Header="Статус" Binding="{Binding ConfirmStatus}" Width="110"/>
                                         <DataGridTextColumn Header="СТАТУС" Binding="{Binding ManualStatus}" Width="90"/>
                                         <DataGridTextColumn Header="Источник" Binding="{Binding Sources}" Width="220"/>

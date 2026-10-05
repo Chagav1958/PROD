@@ -146,7 +146,33 @@ Live-проверка пользователем (по INSTRUCTION.md): созд
 секцию [CONFLUENCE] param.ini, запустить ДО_NEXT -> вкладка «🛰 Wiki» ->
 «Скачать с wiki» (авторизация) -> «Расхождения» -> «Применить изменения»
 (авто-бэкап). При замечаниях — продолжить по команде «продолжить AS-1892-N4-7»
-(якорь: rules\pending-tasks.md; знание ais-catalog id 227).
+(якорь: rules\pending-tasks.md; знание ais-catalog id 227, 232, 237, 239).
+
+[~] Э11. Устранение замечаний пользователя после 1-й live-проверки Э10
+    (01.10.2026, 00:13):
+    - замечание 1: Public_Params — статус «Не используется».
+      Корневая причина: скан N4.Scan от 24.09.2026 20:06 нашёл только
+      ОДНУ связь fn_GetPublicParams -> sysobjects; на момент скана SQL-
+      функция ещё не содержала трёх обращений к Public_Params. Файл
+      дополнен позже: galaxy 29.09.2026 14:39, dev_golden 25.09.2026 12:25.
+      Принято: ручное перекрытие в next4.db (таблица links) — 3 INSERT
+      с dep_type='sql_used'/'sql_table_use', source='manual'.
+      Скрипт: C:\AIS\AI\Prod\NEXT\NEXT4\Script\add_pp_link.py.
+      Public_Params (id=6610): incoming links 0 -> 3.
+      Эффект: при следующем запуске ДО _confirmedSet пополнится объектом
+      Public_Params, статус меняется «Не используется» -> «Используется в АИС».
+      Требуется: перезапуск N4.Rudiment.Team.exe.
+      Знание ais-catalog: id 239.
+    - замечание 2: «не вижу данных по прокси».
+      Разъяснение: колонка PROXY присутствует в каждом из 3 гридов
+      (MainWindow.xaml: AllGrid:226, ConfirmedGrid:325, UnconfirmedGrid:427),
+      Binding={Binding ProxyMark}. Источник ProxyMark — ODBC к БД ASE через
+      ProxyCatalog.Load (MainWindow.xaml.cs:265, _proxyTargets lazy; sysstat2 & 2048 = 2048,
+      ключ db|name). Если нет подключения к БД или в выборке нет proxy-
+      таблиц — колонка пустая (это не баг). Уточнить можно через
+      правый клик -> «Редактировать объект»: поля TbIsProxy/TbProxyTarget
+      в EditObjectWindow покажут признак.
+      Действий по коду не требуется.
 
 [~] Э10. Баг «ЭКСПОРТ ВЫБРАННЫХ нескольких строк → только для одной
     SQL-команды» + UX-фиксы после экспорта (01.10.2026):

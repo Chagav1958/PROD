@@ -11,6 +11,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Microsoft.Win32;
 
 namespace N4.Rudiment.Team
@@ -30,10 +31,12 @@ namespace N4.Rudiment.Team
 
         readonly ObservableCollection<ConflictItem> _rows = new();
         ICollectionView _view;
+        readonly Action<string> _openObject;   // открыть дополнительное окно объекта (имя)
 
-        public ConflictsWindow(IReadOnlyList<ConflictItem> items)
+        public ConflictsWindow(IReadOnlyList<ConflictItem> items, Action<string> openObject = null)
         {
             InitializeComponent();
+            _openObject = openObject;
             foreach (var it in items) _rows.Add(it);
             Grid.ItemsSource = _rows;
             Grid.EnableRowVirtualization = false;
@@ -43,6 +46,16 @@ namespace N4.Rudiment.Team
                 ? "Противоречий нет — все согласованные объекты не используются в АИС."
                 : "Разбор причины: «Причина использования» — почему алгоритм считает объект используемым (первоисточник, предок по наследованию, обработчик из цепочки). Если объект реально рудимент — проверьте связи (Lnk) или ошибочное согласование участника.";
             ApplyFilter();
+        }
+
+        // Замечание 05.10.2026: двойной клик по строке — дополнительное окно объекта
+        // (ДО_ЦЕП с вкладками «Цепочка/Источник/Состав» + кнопка «✏ Редактировать…»).
+        void Grid_DoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (_openObject == null) return;
+            if (Grid.SelectedItem is not ConflictItem it || string.IsNullOrEmpty(it.Name)) return;
+            try { _openObject(it.Name); }
+            catch (Exception ex) { MessageBox.Show($"Ошибка открытия объекта:\n{ex.Message}", "Противоречия", MessageBoxButton.OK, MessageBoxImage.Error); }
         }
 
         void ApplyFilter()

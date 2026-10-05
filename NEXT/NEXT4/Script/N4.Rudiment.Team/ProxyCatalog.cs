@@ -4,23 +4,36 @@
 //   Для выгрузки в wiki (колонки «ПРИЗНАК PROXY» / «КУДА СМОТРИТ PROXY») и
 //   отображения в окнах ДО_NEXT: «куда смотрит» объект-прокси.
 //
-// ИСТОЧНИКИ (проверено в БД dev_ase15 30.09.2026, см. NEXT4\Script\proxy_probe.py):
+// ИСТОЧНИКИ (проверено на galaxy 01.10.2026, см. NEXT4\Script\sysattr_join_probe.py):
 //   1. Признак Proxy = Yes  -> sysobjects.sysstat2 & 2048 (=2048).
-//      В golden 31 таблица, в mis 30.
-//   2. Remote-цель (pathname) -> sp_helpobjectdef: в sysobjects/sysattributes
-//      remote-имени НЕТ (проверено select *), его отдаёт только эта процедура
-//      (документация ASE: «sp_helpobjectdef [objname] ... as it is defined in
-//      the sysattributes table»). Без параметров процедура возвращает ВСЕ
-//      определения БД одним вызовом — 1 EXEC на БД вместо 61.
-//   3. Фактический формат строки (isql, golden/mis):
-//        owner | object | type | pathname | tran | mode
-//        dbo     name     rpc   loopback.golden.dbo.usp_xxx implicit transactional
-//      pathname содержит точки (server.db.owner.object); в mis встречается и
-//      file-объект вида /sybdata/.../spy.txt — поэтому надёжнее брать 4-ю колонку,
-//      а по точкам — только как запасной вариант.
-//   4. sp_helpobjectdef из контекста чужой БД даёт ошибку
-//      «Object does not exist in this database» — для mis нужен вызов
-//      mis..sp_helpobjectdef, т.е. подключение с Database=mis.
+//      В golden 31 объект, в mis 30.
+//   2. Remote-цель -> sysattributes: class = 9 (класс прокси-объектов),
+//      sysattributes.object = sysobjects.id, sysattributes.char_value = remote-строка.
+//      Один SELECT на БД (31/30 строк), без хранимых процедур и temp-таблиц.
+//
+//   ПОЧЕМУ НЕ sp_helpobjectdef (история решения, 01.10.2026):
+//     Первая реализация брала remote-цель из `EXEC sp_helpobjectdef`. Процедура внутри
+//     делает `SELECT INTO #sphelpobjectdef2rs` (через sp_autoformat) и требует autocommit:
+//       * ODBC ASE в режиме autocommit=false → ошибка 226
+//         «SELECT INTO command not allowed within multi-statement transaction»
+//         + 17260 «Can't run sp_autoformat from within a transaction»
+//       * `SET CHAINED OFF` в этом режиме тоже запрещён (та же 226) — снять нельзя
+//       * ключ `AutoCommit=true` в строке подключения драйвер ASE ODBC ИГНОРИРУЕТ
+//         (проверено pyodbc: autocommit=false + AutoCommit=true → та же 226;
+//          autocommit=true → работает, но System.Data.Odbc не даёт этим управлять)
+//     Исключение проглатывалось catch-блоком, «куда смотрит прокси» оставалось пустым,
+//     при этом признак Proxy = Yes отображался (он берётся из простого SELECT по sysobjects).
+//     РЕШЕНИЕ: читать remote-цель обычным SELECT из sysattributes (class=9) —
+//     работает в любом режиме транзакций, 1 запрос вместо EXEC-процедуры.
+//
+//   ФОРМАТ remote-строки (char_value), фактические значения:
+//        loopback.golden.dbo.usp_get_cost_cent_by_pol_num   — RPC в loopback
+//        prod_lnx.mis.dbo."city"                           — таблица- прокси на prod_lnx
+//        ws_galaxy.XMLCONNECT.SmsMailServiceClass.SendMail — web-сервис
+//        dwh_1C..ACCOUNT_ENTRIES.NO_AGENT                  — dblink-запрос (две точки)
+//        /sybdata/sql02/sybase/ubin/LOG/spy.txt            — файл (без точек)
+//        loopback.golden.dbo.usp_department_structure;2    — с суффиксом «;N» (кол-во колонок)
+//     Суффикс «;N» отбрасывается — иначе имя не найти среди объектов каталога.
 //
 //   КЛЮЧ: "db|имя" в нижнем регистре — имена пересекаются между БД
 //   (например dif_proxy_prod_lnx_mis_city есть и в golden, и в mis).
@@ -33,12 +46,15 @@ namespace N4.Rudiment.Team
 {
     public static class ProxyCatalog
     {
-        // Признак proxy-таблицы: sysstat2 & 2048 (0x800) = proxy table (ASE).
+        // Признак proxy-объекта: sysstat2 & 2048 (0x800) = proxy table (ASE).
         const string SelectProxyNames =
             "SELECT name FROM sysobjects WHERE (sysstat2 & 2048) = 2048 ORDER BY name";
 
-        // Все remote-определения БД одним вызовом (без параметров).
-        const string SelectAllDefs = "EXEC sp_helpobjectdef";
+        // Remote-цели всех прокси-объектов БД одним SELECT (class=9, object = sysobjects.id).
+        const string SelectProxyTargets =
+            "SELECT o.name, a.char_value " +
+            "FROM sysattributes a, sysobjects o " +
+            "WHERE a.class = 9 AND a.object = o.id";
 
         /// <summary>Ключ справочника: "db|имя" (lowercase).</summary>
         public static string Key(string db, string name) =>
@@ -78,62 +94,49 @@ namespace N4.Rudiment.Team
 
         static void LoadDb(OdbcConnection conn, string db, Dictionary<string, string> result)
         {
-            // 1) Признак Proxy = Yes: sysstat2 & 2048.
-            var proxyNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // 1) Remote-цели прокси-объектов: sysattributes (class=9) JOIN sysobjects.
+            var defs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            using (var cmd = new OdbcCommand(SelectProxyTargets, conn))
+            using (var rd = cmd.ExecuteReader())
+            {
+                while (rd.Read())
+                {
+                    if (rd.IsDBNull(0)) continue;
+                    var objName = rd.GetString(0).Trim();
+                    if (objName.Length == 0) continue;
+                    var target = rd.IsDBNull(1) ? "" : (rd.GetValue(1)?.ToString() ?? "").Trim();
+                    if (target.Length == 0) continue;
+                    defs[objName] = StripParamSuffix(target);
+                }
+            }
+            // 2) Признак Proxy = Yes: sysstat2 & 2048. Ключ заводится для КАЖДОГО прокси
+            //    (даже если char_value пуст) — по факту наличия ключа определяется признак
+            //    «ПРИЗНАК PROXY = Yes», а его значение — «КУДА СМОТРИТ PROXY».
             using (var cmd = new OdbcCommand(SelectProxyNames, conn))
             using (var rd = cmd.ExecuteReader())
                 while (rd.Read())
-                    if (!rd.IsDBNull(0)) proxyNames.Add(rd.GetString(0).Trim());
-            if (proxyNames.Count == 0) return;
-
-            // 2) Remote-цели: один EXEC sp_helpobjectdef на БД (все определения).
-            var defs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            using (var cmd = new OdbcCommand(SelectAllDefs, conn))
-            using (var rd = cmd.ExecuteReader())
-            {
-                do
                 {
-                    while (rd.Read())
-                    {
-                        var objName = Cell(rd, 1);
-                        if (objName.Length == 0) continue;
-                        defs[objName] = ExtractTarget(rd, objName);
-                    }
-                } while (rd.NextResult());
-            }
-
-            // 3) Сборка: ключ db|name только для таблиц с признаком Proxy = Yes.
-            foreach (var name in proxyNames)
-            {
-                defs.TryGetValue(name, out var target);
-                result[Key(db, name)] = target ?? "";
-            }
+                    if (rd.IsDBNull(0)) continue;
+                    var name = rd.GetString(0).Trim();
+                    if (name.Length == 0) continue;
+                    defs.TryGetValue(name, out var target);
+                    result[Key(db, name)] = target ?? "";
+                }
         }
 
-        static string Cell(System.Data.Common.DbDataReader rd, int i)
+        // Убрать суффикс «;N» (число колонок) у remote-имени: "...usp_department_structure;2".
+        static string StripParamSuffix(string target)
         {
-            if (i < 0 || i >= rd.FieldCount || rd.IsDBNull(i)) return "";
-            return (rd.GetValue(i)?.ToString() ?? "").Trim();
-        }
-
-        // Извлечь pathname из строки sp_helpobjectdef.
-        static string ExtractTarget(System.Data.Common.DbDataReader rd, string objName)
-        {
-            // Канонический формат (6 колонок): owner | object | type | pathname | ...
-            if (rd.FieldCount >= 4)
+            int semi = target.LastIndexOf(';');
+            if (semi > 0 && semi < target.Length - 1)
             {
-                var p = Cell(rd, 3);
-                if (p.Length > 0) return p;
+                var tail = target.Substring(semi + 1);
+                bool allDigits = tail.Length > 0;
+                foreach (var ch in tail)
+                    if (ch < '0' || ch > '9') { allDigits = false; break; }
+                if (allDigits) return target.Substring(0, semi);
             }
-            // Запасной вариант: pathname всегда точечный (server.db.owner.obj | /path/file.txt).
-            for (int i = 0; i < rd.FieldCount; i++)
-            {
-                var v = Cell(rd, i);
-                if (v.Length > 0 && v.IndexOf('.') >= 0 &&
-                    !string.Equals(v, objName, StringComparison.OrdinalIgnoreCase))
-                    return v;
-            }
-            return "";
+            return target;
         }
     }
 }
