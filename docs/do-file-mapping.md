@@ -47,7 +47,7 @@
 | Короткое имя | Задача | Описание |
 |--------------|--------|----------|
 | `OBJINFO` | (сервисное) | ObjectInfo GUI — справка по объектам PB/SQL: поиск по названию, содержит SQL, описание. Файлы: `bin/Show-ObjectInfo.bat`, `scripts/Show-ObjectInfo-GUI.ps1`, `bin/Show-ObjectInfo.exe` |
-| `LLMMGR` | (сервисное) | LLM Manager — выбор и управление LLM-моделями, просмотр баланса и лимитов. Файл: `scripts/Show-LLMs.ps1` |
+| `LLMMGR` | (сервисное) | LLM Manager — выбор и управление LLM-моделями, просмотр баланса и лимитов. Файл: `scripts/Show-LLMs.exe` (C#) |
 | `ABBRVI` | (сервисное) | СОКР (Abbreviations) — справочник сокращений проекта. Файл: `scripts/Show-Abbreviations.ps1` |
 | `OPSTAT` | (сервисное) | ОП Status — график статуса операций ПБ в реальном времени. Файл: `scripts/Show-OpStatus.ps1` |
 | `PBSTATE` | (сервисное) | ПБ State — индикатор состояния всех фоновых задач и ПБ. Файл: `scripts/Show-ProgressState.ps1` |

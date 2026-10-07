@@ -5,371 +5,1132 @@ h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px
 pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
 table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
 th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
-<h1>Каталог сервисов и исполняемых файлов проекта AIS</h1>
+<h1>Каталог сервисов и исполняемых файлов проекта AIS (KATALOG)</h1>
 <br>
-<p><strong>Дата обновления:</strong> 14.09.2026</p>
-<p><strong>Всего сервисов:</strong> 24</p>
-<br>
-<p>---</p>
-<br>
-<h2>Содержание</h2>
-<br>
-<p>1. <a href="#1-консольные-сервисы">Консольные сервисы</a></p>
-<p>2. <a href="#2-wpf-приложения">WPF приложения</a></p>
-<p>3. <a href="#3-git-хуки">Git хуки</a></p>
+<p><strong>Дата обновления:</strong> 23.09.2026 12:50</p>
+<p><strong>Всего исполняемых:</strong> 280</p>
 <br>
 <p>---</p>
 <br>
-<h2>1. Консольные сервисы</h2>
+<h3>AIS_export_flexible.bat</h3>
 <br>
-<h3>1.1. Library (Сервис «Библиотека»)</h3>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS\Export\PB_export\AIS_export_flexible.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\services\Library\Library\Library.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Сканирование docs/ и Specs/ для создания каталога документации в форматах MD, HTML, PDF</td></tr><tr><td><strong>Входные файлы</strong></td><td><code>docs\*.md</code>, <code>docs\*.html</code>, <code>docs\*.pdf</code>, <code>C:\AIS\AI\Test\Specs\*</code></td></tr><tr><td><strong>Выходные файлы</strong></td><td><code>docs\catalog.md</code>, <code>docs\catalog.html</code>, <code>docs\catalog.pdf</code></td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0</td></tr><tr><td><strong>Зависимости</strong></td><td>PdfSharpCore</td></tr></table>
+<h3>AIS_export.bat</h3>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\services\Library\Library
-
-dotnet run
-
-</pre>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS\Export\PB_export\AIS_export.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<p>---</p>
+<h3>decode_hex.bat</h3>
 <br>
-<h3>1.2. SqlExport (Экспорт SQL объектов)</h3>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS\Export\PB_export\decode_hex.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\SqlExport\SqlExport.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Экспорт SQL-объектов из Sybase ASE через SQL_exp_param.bat (восстановлено 01.09.2026: Found 2250 / OK 2250)</td></tr><tr><td><strong>Параметры вызова</strong></td><td><code>server</code>, <code>db</code>, <code>password</code>, <code>exportPath</code>, <code>objectType (optional)</code></td></tr><tr><td><strong>Выходные файлы</strong></td><td>Экспортированные SQL объекты</td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0</td></tr></table>
+<h3>export_objects.bat</h3>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\SqlExport
-
-dotnet run -- &lt;server&gt; &lt;db&gt; &lt;password&gt; &lt;exportPath&gt; [objectType]
-
-</pre>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS\Export\SQL_export\export_objects.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<p>---</p>
+<h3>Export.bat</h3>
 <br>
-<h3>1.3. CountToken (Подсчёт токенов)</h3>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS\Export\Export.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\CountToken\CountToken.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Подсчёт токенов текста с использованием SharpToken</td></tr><tr><td><strong>Параметры вызова</strong></td><td><code>model (optional, default: cl100k_base)</code>, <code>file path или stdin</code></td></tr><tr><td><strong>Выходные файлы</strong></td><td>JSON: <code>{model, tokens, chars}</code></td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0</td></tr><tr><td><strong>Зависимости</strong></td><td>SharpToken</td></tr></table>
+<h3>PblDump.exe</h3>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\CountToken
-
-dotnet run -- [model] &lt;file.txt&gt;
-
-</pre>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS\Export\PB_export\pbldump-1.3.1stable\PblDump.exe</code></td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
 <br>
-<p>---</p>
+<h3>SQL_exp_param.bat</h3>
 <br>
-<h3>1.4. ExportFull (Полный экспорт PB/SQL)</h3>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS\Export\SQL_export\SQL_exp_param.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\ExportFull\ExportFull.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Полный экспорт всех PB и SQL объектов из БД каталога в JSON файлы</td></tr><tr><td><strong>Входные файлы</strong></td><td><code>C:\AIS\AI\Prod\scripts\ais_objects_mcp\objects.db</code></td></tr><tr><td><strong>Выходные файлы</strong></td><td><code>temp\pb_full.json</code>, <code>temp\sql_full.json</code></td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0</td></tr><tr><td><strong>Зависимости</strong></td><td>Microsoft.Data.Sqlite</td></tr></table>
+<h3>AIS_export.bat</h3>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\ExportFull
-
-dotnet run
-
-</pre>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS_export.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS_export.bat</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<p>---</p>
+<h3>__main__.py</h3>
 <br>
-<h2>2. WPF приложения</h2>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\wiki-mcp\wiki_mcp\__main__.py</code></td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
 <br>
-<h3>2.1. Show-Abbreviations-CS (Сокращения)</h3>
+<h3>ais-dotnet-mcp.exe</h3>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\Show-Abbreviations-CS\Show-Abbreviations.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Просмотр сокращений проекта. Загружает данные из abbreviations_data.json</td></tr><tr><td><strong>Параметры вызова</strong></td><td><code>--autotest &lt;file&gt; (optional)</code></td></tr><tr><td><strong>Входные файлы</strong></td><td><code>config\abbreviations_data.json</code></td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0-windows</td></tr></table>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\ais-dotnet-mcp\dist\ais-dotnet-mcp.exe</code></td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\Show-Abbreviations-CS
-
-dotnet run
-
-</pre>
+<h3>AisDotnetMcp</h3>
 <br>
-<p>---</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\ais-dotnet-mcp\src\AisDotnetMcp\AisDotnetMcp.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
 <br>
-<h3>2.2. Show-Diagrams-CS (Диаграммы)</h3>
+<h3>build.cmd</h3>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\Show-Diagrams-CS\Show-Diagrams.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Просмотрщик диаграмм (Mermaid, PlantUML, Graphviz DOT, SVG)</td></tr><tr><td><strong>Параметры вызова</strong></td><td><code>--autotest &lt;file&gt; (optional)</code></td></tr><tr><td><strong>Входные файлы</strong></td><td><code>C:\AIS\AI\Visualization\diagrams\*</code>, <code>C:\AIS\AI\BP\docs\*</code></td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0-windows</td></tr></table>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\ais-dotnet-mcp\build.cmd</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\Show-Diagrams-CS
-
-dotnet run
-
-</pre>
+<h3>main.py</h3>
 <br>
-<p>---</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\ews-mcp\src\main.py</code></td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
 <br>
-<h3>2.3. Show-LLMs-CS (Тестирование LLM)</h3>
+<h3>main.py</h3>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\Show-LLMs-CS\Show-LLMs.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Тестирование доступности LLM моделей. Загружает конфиг из opencode.jsonc</td></tr><tr><td><strong>Параметры вызова</strong></td><td><code>--autotest &lt;file&gt; (optional)</code></td></tr><tr><td><strong>Входные файлы</strong></td><td><code>opencode.jsonc</code></td></tr><tr><td><strong>Выходные файлы</strong></td><td><code>temp\llm_test_results.json</code></td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0-windows</td></tr></table>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\ews-mcp\v5\ewsmcp\main.py</code></td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\Show-LLMs-CS
-
-dotnet run
-
-</pre>
+<h3>orchestrator-build.cmd</h3>
 <br>
-<p>---</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Visualization\orchestrator\temp\orchestrator-build.cmd</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<h3>2.4. Show-TaskPlan-CS (Лаунчер TaskPlan)</h3>
+<h3>orchestrator-mcp.exe</h3>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\Show-TaskPlan-CS\Show-TaskPlan.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Лаунчер TaskPlan — запускает Show-TaskPlanGUI.ps1</td></tr><tr><td><strong>Параметры вызова</strong></td><td><code>--autotest &lt;file&gt; (optional)</code></td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0-windows</td></tr></table>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Visualization\orchestrator\dist\orchestrator-mcp.exe</code></td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\Show-TaskPlan-CS
-
-dotnet run
-
-</pre>
+<h3>OrchestratorMcp</h3>
 <br>
-<p>---</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Visualization\orchestrator\src\Orchestrator\OrchestratorMcp.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
 <br>
-<h3>2.5. Show-Report-CS (Отчёт по задаче)</h3>
+<h3>run_server.bat</h3>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\Show-Report-CS\Show-Report.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>WPF окно отчёта по задаче — показывает изменённые объекты</td></tr><tr><td><strong>Параметры вызова</strong></td><td><code>taskName</code>, <code>--autotest &lt;file&gt; (optional)</code></td></tr><tr><td><strong>Входные файлы</strong></td><td><code>C:\AIS\1 Release\&lt;taskName&gt;\*</code></td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0-windows</td></tr></table>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\ais-catalog-mcp\run_server.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\Show-Report-CS
-
-dotnet run -- &lt;taskName&gt;
-
-</pre>
+<h3>run_server.bat</h3>
 <br>
-<p>---</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\opencode-mcp\run_server.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<h3>2.6. Show-Rules-CS (Правила)</h3>
+<h3>run_server.py</h3>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\Show-Rules-CS\Show-Rules.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Просмотрщик правил проекта (.mdc файлы). Группирует по категориям</td></tr><tr><td><strong>Параметры вызова</strong></td><td><code>--autotest &lt;file&gt; (optional)</code></td></tr><tr><td><strong>Входные файлы</strong></td><td><code>.opencode\*.mdc</code>, <code>rules\*.mdc</code></td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0-windows</td></tr></table>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\ews-mcp\run_server.py</code></td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\Show-Rules-CS
-
-dotnet run
-
-</pre>
+<h3>run_server.py</h3>
 <br>
-<p>---</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\wiki-mcp\run_server.py</code></td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
 <br>
-<h3>2.7. Show-OpStatus-CS (Статус операций)</h3>
+<h3>run-crud.cmd</h3>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\Show-OpStatus-CS\Show-OpStatus.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Дерево объектов с цветовой маркировкой статусов (OK, FIX, ERROR, SKIP)</td></tr><tr><td><strong>Параметры вызова</strong></td><td><code>--autotest &lt;file&gt; (optional)</code></td></tr><tr><td><strong>Входные файлы</strong></td><td><code>config\operation_status.json</code></td></tr><tr><td><strong>Выходные файлы</strong></td><td><code>config\operation_status.json</code></td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0-windows</td></tr></table>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Visualization\orchestrator\temp\run-crud.cmd</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\Show-OpStatus-CS
-
-dotnet run
-
-</pre>
+<h3>run-orch.cmd</h3>
 <br>
-<p>---</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Visualization\orchestrator\temp\run-orch.cmd</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<h3>2.8. Show-TimeFIX-CS (Календарь + EWS)</h3>
+<h3>run-test.cmd</h3>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\Show-TimeFIX-CS\Show-TimeFIX.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Календарь рабочей недели с интеграцией EWS (Exchange)</td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0-windows</td></tr></table>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Visualization\orchestrator\temp\run-test.cmd</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\Show-TimeFIX-CS
-
-dotnet run
-
-</pre>
+<h3>run-tools.cmd</h3>
 <br>
-<p>---</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Visualization\orchestrator\temp\run-tools.cmd</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<h3>2.9. Show-ProgressState-CS (Индикатор прогресса)</h3>
+<h3>run.bat</h3>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\Show-ProgressState-CS\Show-ProgressState.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Опрашивает temp\progress_state.json и показывает прогресс-бары задач</td></tr><tr><td><strong>Параметры вызова</strong></td><td><code>--autotest &lt;file&gt; (optional)</code></td></tr><tr><td><strong>Входные файлы</strong></td><td><code>temp\progress_state.json</code></td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0-windows</td></tr></table>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Visualization\orchestrator\demos\project-a\run.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\Show-ProgressState-CS
-
-dotnet run
-
-</pre>
+<h3>run.bat</h3>
 <br>
-<p>---</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Visualization\orchestrator\demos\project-b\run.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<h3>2.10. Show-Appl2Standard-CS (Миграция объектов)</h3>
+<h3>run.bat</h3>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\Show-Appl2Standard-CS\ShowAppl2Standard.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Миграция объектов Application → Standard. Таблица объектов с фильтрацией</td></tr><tr><td><strong>Параметры вызова</strong></td><td><code>--autotest &lt;file&gt; (optional)</code></td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0-windows</td></tr></table>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Visualization\orchestrator\demos\project-c\run.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\Show-Appl2Standard-CS
-
-dotnet run
-
-</pre>
+<h3>run.py</h3>
 <br>
-<p>---</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\rules-mcp\run.py</code></td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
 <br>
-<h3>2.11. Show-Prompts-CS (Промпты)</h3>
+<h3>server.py</h3>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\Show-Prompts-CS\Show-Prompts.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Просмотрщик промптов пользователя. Загружает из temp\user_prompts.log</td></tr><tr><td><strong>Параметры вызова</strong></td><td><code>--autotest &lt;file&gt; (optional)</code></td></tr><tr><td><strong>Входные файлы</strong></td><td><code>temp\user_prompts.log</code></td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0-windows</td></tr></table>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\ais-catalog-mcp\server.py</code></td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\Show-Prompts-CS
-
-dotnet run
-
-</pre>
+<h3>server.py</h3>
 <br>
-<p>---</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\ais-objects-mcp\server.py</code></td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
 <br>
-<h3>2.12. Show-RestoreDialog-CS (Восстановление из снапшотов)</h3>
+<h3>server.py</h3>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\Show-RestoreDialog-CS\ShowRestoreDialog.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Диалог восстановления OpenCode из снапшотов</td></tr><tr><td><strong>Параметры вызова</strong></td><td><code>--autotest &lt;file&gt; (optional)</code></td></tr><tr><td><strong>Входные файлы</strong></td><td><code>archives\OpenCode\Snapshot_*\*</code></td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0-windows</td></tr></table>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\ews-mcp\v5\ewsmcp\server.py</code></td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\Show-RestoreDialog-CS
-
-dotnet run
-
-</pre>
+<h3>server.py</h3>
 <br>
-<p>---</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\opencode-mcp\server.py</code></td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
 <br>
-<h3>2.13. Show-TestMsg-CS (Тестовое окно)</h3>
+<h3>server.py</h3>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\Show-TestMsg-CS\Show-TestMsg.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Тестовое окно с прогресс-барами и анимацией. Для отладки GUI</td></tr><tr><td><strong>Параметры вызова</strong></td><td><code>--autotest &lt;file&gt; (optional)</code></td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0-windows</td></tr></table>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\rules-mcp\rules_mcp\server.py</code></td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\Show-TestMsg-CS
-
-dotnet run
-
-</pre>
+<h3>server.py</h3>
 <br>
-<p>---</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\wiki-mcp\wiki_mcp\server.py</code></td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
 <br>
-<h3>2.14. Show-Report-Launcher-CS (Лаунчер отчётов)</h3>
+<h3>server.py</h3>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\Show-Report-Launcher-CS\Show-Report-Launcher.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Выбор задачи из C:\AIS\1 Release и запуск Show-Report.ps1</td></tr><tr><td><strong>Параметры вызова</strong></td><td><code>--autotest &lt;file&gt; (optional)</code></td></tr><tr><td><strong>Входные файлы</strong></td><td><code>C:\AIS\1 Release\SYBASE-*\*</code>, <code>C:\AIS\1 Release\SUPRT-*\*</code></td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0-windows</td></tr></table>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\Infrastructure\sybase-docs-mcp\sybase-docs-mcp\sybase_mcp\server.py</code></td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\Show-Report-Launcher-CS
-
-dotnet run
-
-</pre>
+<h3>VizGen</h3>
 <br>
-<p>---</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Visualization\src\VizGen\VizGen.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
 <br>
-<h3>2.15. Show-RestoreFromBackup-CS (Восстановление из бэкапов)</h3>
+<h3>wiki-mcp.exe</h3>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\Show-RestoreFromBackup-CS\ShowRestoreFromBackup.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Восстановление критичных файлов из бэкапов</td></tr><tr><td><strong>Параметры вызова</strong></td><td><code>--autotest &lt;file&gt; (optional)</code></td></tr><tr><td><strong>Входные файлы</strong></td><td><code>archives\SNAPSHOT\*</code>, <code>Restore\*</code>, <code>archives\FIX\*</code></td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0-windows</td></tr></table>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\wiki-mcp\dist\wiki-mcp\wiki-mcp.exe</code></td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\Show-RestoreFromBackup-CS
-
-dotnet run
-
-</pre>
+<h3>WikiMcp</h3>
 <br>
-<p>---</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\wiki-mcp\src\WikiMcp\WikiMcp.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
 <br>
-<h3>2.16. Show-TaskPlanGUI-CS (GUI TaskPlan)</h3>
+<h3>gradlew.bat</h3>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\Show-TaskPlanGUI-CS\Show-TaskPlanGUI.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>GUI для TaskPlan — список скриптов и файлов задачи</td></tr><tr><td><strong>Параметры вызова</strong></td><td><code>--autotest &lt;file&gt; (optional)</code></td></tr><tr><td><strong>Входные файлы</strong></td><td><code>scripts\*.ps1</code></td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0-windows</td></tr></table>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\BAD\OLD_BAD_Step1\android\gradlew.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\Show-TaskPlanGUI-CS
-
-dotnet run
-
-</pre>
+<h3>main.py</h3>
 <br>
-<p>---</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\BAD\OLD_BAD_Step1\backend\app\main.py</code></td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
 <br>
-<h3>2.17. SetupSecrets (Настройка секретов)</h3>
+<h3>BpDiagramGenerator</h3>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\SetupSecrets\SetupSecrets.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Шифрование/дешифрование паролей Sybase, VSS, Jira, EWS</td></tr><tr><td><strong>Параметры вызова</strong></td><td><code>--autotest &lt;file&gt; (optional)</code></td></tr><tr><td><strong>Входные файлы</strong></td><td><code>config\.local_secrets.json</code>, <code>~\.config\ews-mcp\credentials.env</code></td></tr><tr><td><strong>Выходные файлы</strong></td><td><code>config\.local_secrets.json</code>, <code>~\.config\ews-mcp\credentials.env</code></td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0-windows</td></tr></table>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\BP\BpDiagramGenerator\BpDiagramGenerator.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
 <br>
-<p><strong>Запуск:</strong></p>
-<pre>
-cd C:\AIS\AI\Prod\scripts\SetupSecrets
-
-dotnet run
-
-</pre>
+<h3>export_ddl.bat</h3>
 <br>
-<p>---</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Chaga_AIS\AIS_export\export_ddl.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<h2>3. Git хуки</h2>
+<h3>mis_export.bat</h3>
 <br>
-<h3>3.1. PreCommitHook (Блокировка секретов)</h3>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Chaga_AIS\AIS_export\mis_export.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts\PreCommitHook\PreCommitHook.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Блокирует коммиты с паролями, токенами, логинами, API-ключами</td></tr><tr><td><strong>Входные файлы</strong></td><td>git staged files</td></tr><tr><td><strong>Фреймворк</strong></td><td>.NET 6.0</td></tr></table>
+<h3>PblDump.exe</h3>
 <br>
-<p><strong>Установка:</strong></p>
-<pre>
-# Скопировать в .git/hooks/pre-commit
-
-</pre>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Chaga_AIS\pbldump-1.3.1stable\PblDump.exe</code></td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
 <br>
-<p>---</p>
+<h3>1.bat</h3>
 <br>
-<h2>4. Сервисы задач (TASK)</h2>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Deepseek\1.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<p>&gt; Полные спецификации: <a href="services/sborka.md">sborka.md</a> (СБОРКА), <a href="services/extra.md">extra.md</a> (ЭКСТРА)</p>
+<h3>2.bat</h3>
 <br>
-<h3>4.1. СБОРКА (Сборка дистрибутива PB)</h3>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Deepseek\2.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Описание</strong></td><td>Сборка <code>golden.exe</code> + <code>*.pbd</code> + вспомогательных файлов (dll/ini/ocx) из исходных PB-объектов и свежих объектов из <code>Test_*</code></td></tr><tr><td><strong>Выходные файлы</strong></td><td><code>Exe_yyyy_mm_dd__hh_mm\</code> (по правилам папок <code>Test_</code>), <code>RELEASE_NOTES.txt</code></td></tr><tr><td><strong>Входные файлы</strong></td><td><code>C:\AIS\AI\Prod\PB_Current\*</code>, <code>C:\SRC125\gold\*</code>, <code>Test_*\*</code>, <code>C:\Work\gold\golden_start\EXE\*</code></td></tr><tr><td><strong>Версионирование</strong></td><td><code>golden.srj</code> (библиотека <code>golden_start</code>): Copyright <code>(c) dd.mm.yyyy Renaissance Insurance AI</code>; Product/File version повышаются с каждой сборкой</td></tr><tr><td><strong>Режимы</strong></td><td><code>СБОРКА</code> (обычная), <code>СБОРКА GALAXY</code> (тестирование на galaxy), <code>СБОРКА DEBUG</code></td></tr><tr><td><strong>Режим GALAXY</strong></td><td>SQL-объекты для теста создаются с суффиксом <code>_CHAGA</code>; PB-объекты сборки вызывают только <code>*_CHAGA</code> версии; рабочие SQL-объекты в galaxy НЕ изменяются</td></tr></table>
+<h3>3.bat</h3>
 <br>
-<p><strong>Команды:</strong></p>
-<pre>
-СБОРКА            # обычная сборка
-
-СБОРКА GALAXY     # сборка для тестирования на сервере galaxy
-
-СБОРКА DEBUG      # debug-сборка
-
-</pre>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Deepseek\3.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<p>---</p>
+<h3>deepseek_batch_20260528_56315b.bat</h3>
 <br>
-<h3>4.2. ЭКСТРА (Экстренный однодневный режим SQL)</h3>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Deepseek\OLD\deepseek_batch_20260528_56315b.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Описание</strong></td><td>Экстренный режим (1 день), разрешающий LLM выполнять SELECT-запросы к БД для анализа и поиска решений по ТЗ</td></tr><tr><td><strong>Длительность</strong></td><td>Только день, объявленный &#171;ЭКСТРА&#187;</td></tr><tr><td><strong>Доступ</strong></td><td>Исключительно <code>SELECT</code> (только чтение); всё остальное запрещено</td></tr><tr><td><strong>Безопасность данных</strong></td><td>Без конфиденциальной информации: без имён, документов, номеров полисов/договоров, сумм, адресов, телефонов, email; текстовые поля не более 10 символов</td></tr><tr><td><strong>Назначение</strong></td><td>Анализ ТЗ, поиск решений, когда иначе не обойтись и время критически не хватает</td></tr></table>
+<h3>deepseek_batch_20260528_9a11b1.bat</h3>
 <br>
-<p><strong>Запрещено:</strong> INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, TRUNCATE, EXEC и любые другие команды.</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Deepseek\OLD\deepseek_batch_20260528_9a11b1.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<p>---</p>
+<h3>deepseek_batch_20260528_be855b.bat</h3>
 <br>
-<h2>Статистика</h2>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Deepseek\OLD\deepseek_batch_20260528_be855b.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<table><tr><th>Тип</th><th>Количество</th></tr><tr><td>Консольные сервисы</td><td>5</td></tr><tr><td>WPF приложения</td><td>17</td></tr><tr><td>Git хуки</td><td>1</td></tr><tr><td>Сервисы задач (TASK)</td><td>2</td></tr><tr><td><strong>Итого</strong></td><td><strong>24</strong></td></tr></table>
+<h3>export_ddl.bat</h3>
 <br>
-<p>---</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Deepseek\export_ddl.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
 <br>
-<h2>Связанные документы</h2>
+<h3>export_filtered.bat</h3>
 <br>
-<p>- <a href="catalog.md">Каталог документации</a> — MD/HTML/PDF каталог всей документации</p>
-<p>- <a href="../rules/abbreviations.md">rules/abbreviations.md</a> — Сокращения проекта</p>
-<p>- <a href="../AGENTS.md">AGENTS.md</a> — Правила проекта</p>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Deepseek\export_filtered.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>export_final_working.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Deepseek\export_final_working.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>export_final.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Deepseek\export_final.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>export_no_for.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Deepseek\export_no_for.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>export_objects.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Deepseek\export_objects.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>export_safe.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Deepseek\export_safe.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Export_SQL.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Deepseek\OLD\Export_SQL.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Export_SQL2.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Deepseek\OLD\Export_SQL2.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>export_verified.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Deepseek\export_verified.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>test_one_proc.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Deepseek\test_one_proc.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Разблокировать-CHM.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\docs\ai-agents\chm\Разблокировать-CHM.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>AIS_export_flexible.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Export\PB_export\AIS_export_flexible.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>AIS_export.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Export\PB_export\AIS_export.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>decode_hex.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Export\PB_export\decode_hex.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>export_objects.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Export\SQL_export\export_objects.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Export.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Export\Export.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>PblDump.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Export\pbldump-1.3.1stable\PblDump.exe</code></td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>PblDump.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Export\PB_export\pbldump-1.3.1stable\PblDump.exe</code></td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>SQL_exp_param.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Export\SQL_export\SQL_exp_param.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>export_objects_0.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\export_objects_0.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>export_objects_0.bat</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>export_objects_1.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\export_objects_1.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>export_objects_1.bat</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>export_objects_2.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\export_objects_2.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>export_objects_2.bat</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>AIS_export_flexible.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Mihalevskii\AIS_export\AIS_export_flexible.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>AIS_export.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Mihalevskii\AIS_export\AIS_export.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>AIS_export.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Mihalevskii\GIS_export\AIS_export.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>decode_hex.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Mihalevskii\AIS_export\decode_hex.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>decode_hex.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Mihalevskii\GIS_export\decode_hex.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>export_ddl.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Mihalevskii\OLD\mis_export\export_ddl.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>mis_export.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Mihalevskii\OLD\mis_export\mis_export.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>mis_export.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Mihalevskii\Upgrate\mis_export\mis_export.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>PblDump.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Mihalevskii\AIS_export\pbldump-1.3.1stable\PblDump.exe</code></td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>PblDump.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Mihalevskii\GIS_export\pbldump-1.3.1stable\PblDump.exe</code></td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>PblDump.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Mihalevskii\OLD\pbldump-1.3.1stable\PblDump.exe</code></td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>PblDump.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Mihalevskii\Upgrate\mis_export\pbldump-1.3.1stable\PblDump.exe</code></td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>export_objects.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\OpenCode\export_objects.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>test_badproc.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\OpenCode\test_badproc.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>orchestrator-build.cmd</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Orchestrator\temp\orchestrator-build.cmd</code></td></tr><tr><td><strong>Проект</strong></td><td>AGENTS.md — оркестратор AIS (MCP)</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>orchestrator-mcp.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Orchestrator\dist\orchestrator-mcp.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AGENTS.md — оркестратор AIS (MCP)</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>OrchestratorMcp</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Orchestrator\src\Orchestrator\OrchestratorMcp.csproj</code></td></tr><tr><td><strong>Проект</strong></td><td>AGENTS.md — оркестратор AIS (MCP)</td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>run-crud.cmd</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Orchestrator\temp\run-crud.cmd</code></td></tr><tr><td><strong>Проект</strong></td><td>AGENTS.md — оркестратор AIS (MCP)</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>run-orch.cmd</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Orchestrator\temp\run-orch.cmd</code></td></tr><tr><td><strong>Проект</strong></td><td>AGENTS.md — оркестратор AIS (MCP)</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>run-test.cmd</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Orchestrator\temp\run-test.cmd</code></td></tr><tr><td><strong>Проект</strong></td><td>AGENTS.md — оркестратор AIS (MCP)</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>run-tools.cmd</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Orchestrator\temp\run-tools.cmd</code></td></tr><tr><td><strong>Проект</strong></td><td>AGENTS.md — оркестратор AIS (MCP)</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>run.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Orchestrator\demos\project-a\run.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AGENTS.md — оркестратор AIS (MCP)</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>run.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Orchestrator\demos\project-b\run.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AGENTS.md — оркестратор AIS (MCP)</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>run.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Orchestrator\demos\project-c\run.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AGENTS.md — оркестратор AIS (MCP)</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>hhc.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\PB\docs\_hhw\hhc.exe</code></td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>run_translate.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\PB\docs\run_translate.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>a.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\PC\build\CMakeFiles\4.4.2\CompilerIdCXX\a.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AGENTS.md — pb-git-scc</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>a.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\PC\build-clean\CMakeFiles\3.31.4\CompilerIdCXX\a.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AGENTS.md — pb-git-scc</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>a.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\PC\build-dbg\CMakeFiles\3.31.4\CompilerIdCXX\a.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AGENTS.md — pb-git-scc</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>a.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\PC\build-relg\CMakeFiles\3.31.4\CompilerIdCXX\a.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AGENTS.md — pb-git-scc</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>_w2.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\_w2.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>_wrap.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\_wrap.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>1bc1fa1a-459f-474f-bb9e-ee3d8f40bbfd_TestPbParser.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts_pb_lsp\1bc1fa1a-459f-474f-bb9e-ee3d8f40bbfd_TestPbParser.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>4c270df8-4f27-4cb8-89f0-b032d91698e6_PbParser.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts_pb_lsp\4c270df8-4f27-4cb8-89f0-b032d91698e6_PbParser.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>77ed87a1-db3a-4627-b462-a0d0409e00fd_MonitoringDialog.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts_pb_lsp\77ed87a1-db3a-4627-b462-a0d0409e00fd_MonitoringDialog.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>AIS_export_flexible.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\VSS__История_объекта\2026_06_26\1\launch_gui\AIS_export_flexible.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>AIS_export_flexible.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Запуск_тестов\2026_06_26\1\launch_gui\AIS_export_flexible.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>AIS_export_flexible.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Настройки_параметров\2026_06_26\1\launch_gui\AIS_export_flexible.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>AIS_export_flexible.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Собрать_объекты_для_вывода_в_ПРОД\2026_06_26\1\launch_gui\AIS_export_flexible.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>AIS_export.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\VSS__История_объекта\2026_06_26\1\launch_gui\AIS_export.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>AIS_export.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Запуск_тестов\2026_06_26\1\launch_gui\AIS_export.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>AIS_export.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Настройки_параметров\2026_06_26\1\launch_gui\AIS_export.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>AIS_export.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Собрать_объекты_для_вывода_в_ПРОД\2026_06_26\1\launch_gui\AIS_export.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>b5b25320-6a38-43fb-8341-2d8f9e97bdb9_WatchParser.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts_pb_lsp\b5b25320-6a38-43fb-8341-2d8f9e97bdb9_WatchParser.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>Backup-Settings.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Restore\OLD\Backup-Settings.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Backup-Settings.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Restore\Backup-Settings.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Backup-Settings.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\S2\Backup-Settings.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>cyr_bat_test.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\cyr_bat_test.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>debug_bat_args.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\debug_bat_args.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>debug_bat.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\debug_bat.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Diagnostic.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Restore\Diagnostic.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>DokiAis.Build</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\DOKI_AIS\Script\DokiAis.Build\DokiAis.Build.csproj</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>Download-Q3KM.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\Download-Q3KM.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Export-Auth.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Restore\OLD\Export-Auth.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Export-Auth.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Restore\Export-Auth.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Export-Auth.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\S2\Export-Auth.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Export-Service.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\VSS__История_объекта\2026_06_26\1\launch_gui\Export-Service.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Export-Service.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Запуск_тестов\2026_06_26\1\launch_gui\Export-Service.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Export-Service.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Настройки_параметров\2026_06_26\1\launch_gui\Export-Service.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Export-Service.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Собрать_объекты_для_вывода_в_ПРОД\2026_06_26\1\launch_gui\Export-Service.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Export.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\VSS__История_объекта\2026_06_26\1\launch_gui\Export.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Export.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Запуск_тестов\2026_06_26\1\launch_gui\Export.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Export.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Настройки_параметров\2026_06_26\1\launch_gui\Export.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Export.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Собрать_объекты_для_вывода_в_ПРОД\2026_06_26\1\launch_gui\Export.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>golden.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\sborka\Exe_2026_09_15__09_12\golden.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>hhc.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\DOKI\Script\_hhw\hhc.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>hhc.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\DOKI_AIS\Script\_hhw\hhc.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>Install-Auth.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Restore\OLD\Install-Auth.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Install-Auth.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Restore\Install-Auth.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Install-Auth.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\S2\Install-Auth.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Install-FreeProviders.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Restore\s4\Install-FreeProviders.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Install-Providers.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Restore\OLD\Install-Providers.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Install-Providers.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Restore\Install-Providers.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Install-Providers.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\S2\Install-Providers.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Katalog.App</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\services\Katalog\Katalog.App\Katalog.App.csproj</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>Katalog.Cli</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\Katalog.Cli.csproj</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>Katalog.Core</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\Katalog.Core.csproj</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>Launch-GUI.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\VSS__История_объекта\2026_06_26\1\launch_gui\Launch-GUI.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Launch-GUI.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Запуск_тестов\2026_06_26\1\launch_gui\Launch-GUI.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Launch-GUI.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Настройки_параметров\2026_06_26\1\launch_gui\Launch-GUI.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Launch-GUI.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Собрать_объекты_для_вывода_в_ПРОД\2026_06_26\1\launch_gui\Launch-GUI.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Library</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\services\Library\Library\Library.csproj</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>LspProxy.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts_pb_lsp\LspProxy.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>LspQuery</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts_pb_lsp\LspQuery\LspQuery.csproj</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>LspQuery.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts_pb_lsp\LspQuery.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>LspServer.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts_pb_lsp\LspServer.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>main.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\ews-mcp\src\main.py</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>main.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\ews-mcp\v5\ewsmcp\main.py</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>main.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Export_MCP\mcp-servers\ews-mcp\src\main.py</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>min_bat.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\min_bat.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>MonitoringDialog.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts_pb_lsp\MonitoringDialog.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>original_bat_hardcoded.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\original_bat_hardcoded.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>PblDump.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\tools\pbldump-1.3.1stable\PblDump.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>PbParser.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts_pb_lsp\PbParser.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>prepare_release.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\VSS__История_объекта\2026_06_26\1\launch_gui\prepare_release.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>prepare_release.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Запуск_тестов\2026_06_26\1\launch_gui\prepare_release.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>prepare_release.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Настройки_параметров\2026_06_26\1\launch_gui\prepare_release.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>prepare_release.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Собрать_объекты_для_вывода_в_ПРОД\2026_06_26\1\launch_gui\prepare_release.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Restore-Settings.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Restore\OLD\Restore-Settings.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Restore-Settings.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Restore\Restore-Settings.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Restore-Settings.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\S2\Restore-Settings.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>run_prodobr_autotest.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\run_prodobr_autotest.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>run_server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\ews-mcp\run_server.py</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>run_server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Export_MCP\mcp-servers\ews-mcp\run_server.py</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>run.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Export_MCP\mcp-servers\rules-mcp\run.py</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>screenshot_runner.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\screenshot_runner.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\ews-mcp\v5\ewsmcp\server.py</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Export_MCP\mcp-servers\ais-catalog-mcp\server.py</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Export_MCP\mcp-servers\ais-objects-mcp\server.py</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Export_MCP\mcp-servers\opencode-mcp\server.py</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Export_MCP\mcp-servers\rules-mcp\rules_mcp\server.py</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Export_MCP\mcp-servers\sybase-docs-mcp\sybase_mcp\server.py</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>Setup.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\Restore\Setup.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Setup.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\S2\Setup.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Show-ObjectInfo</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\objinfo_build\Show-ObjectInfo.csproj</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>Show-ObjectInfo.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\objinfo_build\publish\Show-ObjectInfo.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>SQL_exp_param.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\VSS__История_объекта\2026_06_26\1\launch_gui\SQL_exp_param.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>SQL_exp_param.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Запуск_тестов\2026_06_26\1\launch_gui\SQL_exp_param.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>SQL_exp_param.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Настройки_параметров\2026_06_26\1\launch_gui\SQL_exp_param.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>SQL_exp_param.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Собрать_объекты_для_вывода_в_ПРОД\2026_06_26\1\launch_gui\SQL_exp_param.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>SQL_exp_ready.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\VSS__История_объекта\2026_06_26\1\launch_gui\SQL_exp_ready.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>SQL_exp_ready.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Запуск_тестов\2026_06_26\1\launch_gui\SQL_exp_ready.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>SQL_exp_ready.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Настройки_параметров\2026_06_26\1\launch_gui\SQL_exp_ready.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>SQL_exp_ready.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Собрать_объекты_для_вывода_в_ПРОД\2026_06_26\1\launch_gui\SQL_exp_ready.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>SQL_exp_single_fixed.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\SQL_exp_single_fixed.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>SQL_exp_single.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\VSS__История_объекта\2026_06_26\1\launch_gui\SQL_exp_single.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>SQL_exp_single.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Запуск_тестов\2026_06_26\1\launch_gui\SQL_exp_single.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>SQL_exp_single.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Настройки_параметров\2026_06_26\1\launch_gui\SQL_exp_single.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>SQL_exp_single.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\archives\FIX\Собрать_объекты_для_вывода_в_ПРОД\2026_06_26\1\launch_gui\SQL_exp_single.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>test_bat_no_chcp.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\test_bat_no_chcp.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>test_bat_with_chcp.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\test_bat_with_chcp.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>test_for_parens.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\test_for_parens.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>test_for_parens2.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\test_for_parens2.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>test_full.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\test_full.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>test_minimal.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\test_minimal.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>test_no_header.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\test_no_header.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>test_sql_ready_debug.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\test_sql_ready_debug.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>test_step2.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\test_step2.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>test_step3.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\test_step3.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>TestPbParser.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts_pb_lsp\TestPbParser.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>WatchParser.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\scripts_pb_lsp\WatchParser.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>wrap_bat.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod\temp\wrap_bat.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>PblDump.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod_clean\tools\pbldump-1.3.1stable\PblDump.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>test_sql_ready_debug.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Prod_clean\test_sql_ready_debug.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Release Preparation - Портативный пакет</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>run.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\rules-mcp\run.py</code></td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\rules-mcp\rules_mcp\server.py</code></td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>LspQuery</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Service\lsp\pb_lsp\LspQuery\LspQuery.csproj</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Service -- Общий сервис для установки в другие проекты</td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>LspQuery.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Service\lsp\pb_lsp\LspQuery.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Service -- Общий сервис для установки в другие проекты</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>LspServer.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Service\lsp\pb_lsp\LspServer.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Service -- Общий сервис для установки в другие проекты</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>PbParser.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Service\lsp\pb_lsp\PbParser.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Service -- Общий сервис для установки в другие проекты</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>run_lsp.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Service\lsp\pb_lsp\run_lsp.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Service -- Общий сервис для установки в другие проекты</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>SetupSecrets</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Service\services\Setup-Secrets\SetupSecrets.csproj</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Service -- Общий сервис для установки в другие проекты</td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>Show-TaskPlanGUI.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Service\services\TaskPlan\Show-TaskPlanGUI.bat</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Service -- Общий сервис для установки в другие проекты</td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>Show-TimeFIX</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Service\services\TimeFIX\Show-TimeFIX.csproj</code></td></tr><tr><td><strong>Проект</strong></td><td>AIS Service -- Общий сервис для установки в другие проекты</td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\sybase-docs-mcp\sybase_mcp\server.py</code></td></tr><tr><td><strong>Проект</strong></td><td>sybase-docs-mcp</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>_run_translate.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\safety\_run_translate.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>AddCyrEntities</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\src\AddCyrEntities\AddCyrEntities.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>ConvertToUtf8</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\src\ConvertToUtf8\ConvertToUtf8.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>CyrillicToEntities</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\src\CyrillicToEntities\CyrillicToEntities.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>Diag</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\src\Diag\Diag.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>EdrInspector</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\src\EdrInspector\EdrInspector.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>flash.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\PROJECTS\chm\hhc\flash.exe</code></td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>GeminiProbe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\src\GeminiProbe\GeminiProbe.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>hhc.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\PROJECTS\chm\hhc\hhc.exe</code></td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>hhupd.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\PROJECTS\chm\hhc\hhupd.exe</code></td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>hhw.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\PROJECTS\chm\hhc\hhw.exe</code></td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>monitor.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\safety\monitor.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>OffsetCheck</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\src\OffsetCheck\OffsetCheck.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>PatchTest</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\src\PatchTest\PatchTest.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>ReExtractAndMatch</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\src\ReExtractAndMatch\ReExtractAndMatch.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>setup.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\PROJECTS\chm\hhc\setup.exe</code></td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>SgmExtractorCli</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\src\SgmExtractorCli\SgmExtractorCli.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>SgmInspector</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\src\SgmInspector\SgmInspector.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>SgmlToHtml</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\safety\snapshots\sgmltohtml_src_20260922_1950\SgmlToHtml.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>SgmlToHtml</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\src\SgmlToHtml\SgmlToHtml.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>SgmRebuilder</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\src\SgmRebuilder\SgmRebuilder.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>SyBooks.Chm</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\PROJECTS\chm_csharp\SyBooks.Chm.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>SyBooksOpenBook</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\src\SyBooksOpenBook\SyBooksOpenBook.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>SyBooksTest</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\src\SyBooksTest\SyBooksTest.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>Test</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\SyBooks\src\Test\Test.csproj</code></td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>export_objects.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Test\export_objects.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>AIS_export.bat</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Update\PB\AIS_export.bat</code></td></tr><tr><td><strong>Описание</strong></td><td>Пакетный лаунчер</td></tr></table>
+<br>
+<h3>PblDump.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Update\PB\pbldump-1.3.1stable\PblDump.exe</code></td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>NeighborsService</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Visual\NeighborsService\NeighborsService.csproj</code></td></tr><tr><td><strong>Проект</strong></td><td>AGENTS.md — Визуализация экосистемы AIS</td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>server.js</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Visual\server.js</code></td></tr><tr><td><strong>Проект</strong></td><td>AGENTS.md — Визуализация экосистемы AIS</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>VisualHub</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Visual\VisualHub\VisualHub.csproj</code></td></tr><tr><td><strong>Проект</strong></td><td>AGENTS.md — Визуализация экосистемы AIS</td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>main.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Visualization\ews-mcp\ews-mcp\src\main.py</code></td></tr><tr><td><strong>Проект</strong></td><td>Visualization — визуализация программной реализации AIS (PROD)</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>main.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Visualization\ews-mcp\ews-mcp\v5\ewsmcp\main.py</code></td></tr><tr><td><strong>Проект</strong></td><td>Visualization — визуализация программной реализации AIS (PROD)</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>main.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Visualization\ews-mcp\src\main.py</code></td></tr><tr><td><strong>Проект</strong></td><td>Visualization — визуализация программной реализации AIS (PROD)</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>main.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Visualization\ews-mcp\v5\ewsmcp\main.py</code></td></tr><tr><td><strong>Проект</strong></td><td>Visualization — визуализация программной реализации AIS (PROD)</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>run_server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Visualization\ews-mcp\ews-mcp\run_server.py</code></td></tr><tr><td><strong>Проект</strong></td><td>Visualization — визуализация программной реализации AIS (PROD)</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>run_server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Visualization\ews-mcp\run_server.py</code></td></tr><tr><td><strong>Проект</strong></td><td>Visualization — визуализация программной реализации AIS (PROD)</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>run.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Visualization\rules-mcp\rules-mcp\run.py</code></td></tr><tr><td><strong>Проект</strong></td><td>Visualization — визуализация программной реализации AIS (PROD)</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>run.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Visualization\rules-mcp\run.py</code></td></tr><tr><td><strong>Проект</strong></td><td>Visualization — визуализация программной реализации AIS (PROD)</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Visualization\ews-mcp\ews-mcp\v5\ewsmcp\server.py</code></td></tr><tr><td><strong>Проект</strong></td><td>Visualization — визуализация программной реализации AIS (PROD)</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Visualization\ews-mcp\v5\ewsmcp\server.py</code></td></tr><tr><td><strong>Проект</strong></td><td>Visualization — визуализация программной реализации AIS (PROD)</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Visualization\rules-mcp\rules-mcp\rules_mcp\server.py</code></td></tr><tr><td><strong>Проект</strong></td><td>Visualization — визуализация программной реализации AIS (PROD)</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Visualization\rules-mcp\rules_mcp\server.py</code></td></tr><tr><td><strong>Проект</strong></td><td>Visualization — визуализация программной реализации AIS (PROD)</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Visualization\sybase-docs-mcp\sybase-docs-mcp\sybase_mcp\server.py</code></td></tr><tr><td><strong>Проект</strong></td><td>Visualization — визуализация программной реализации AIS (PROD)</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Visualization\sybase-docs-mcp\sybase_mcp\server.py</code></td></tr><tr><td><strong>Проект</strong></td><td>Visualization — визуализация программной реализации AIS (PROD)</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>VizGen</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\Visualization\src\VizGen\VizGen.csproj</code></td></tr><tr><td><strong>Проект</strong></td><td>Visualization — визуализация программной реализации AIS (PROD)</td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
+<h3>__main__.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\wiki\wiki_mcp\__main__.py</code></td></tr><tr><td><strong>Проект</strong></td><td>wiki-mcp</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>run_server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\wiki\run_server.py</code></td></tr><tr><td><strong>Проект</strong></td><td>wiki-mcp</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>server.py</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\wiki\wiki_mcp\server.py</code></td></tr><tr><td><strong>Проект</strong></td><td>wiki-mcp</td></tr><tr><td><strong>Описание</strong></td><td>Точка входа (python/node)</td></tr></table>
+<br>
+<h3>wiki-mcp.exe</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\wiki\dist\wiki-mcp\wiki-mcp.exe</code></td></tr><tr><td><strong>Проект</strong></td><td>wiki-mcp</td></tr><tr><td><strong>Описание</strong></td><td>Исполняемый файл</td></tr></table>
+<br>
+<h3>WikiMcp</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Путь</strong></td><td><code>C:\AIS\AI\wiki\src\WikiMcp\WikiMcp.csproj</code></td></tr><tr><td><strong>Проект</strong></td><td>wiki-mcp</td></tr><tr><td><strong>Описание</strong></td><td>Проект .NET: dotnet run</td></tr></table>
+<br>
 <br>
 </body></html>

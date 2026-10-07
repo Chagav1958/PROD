@@ -1,7 +1,20 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "routerai/anthropic/claude-opus-4.8",
-  "small_model": "routerai/anthropic/claude-haiku-4.5",
+  "model": "opencode/nemotron-3-ultra-free",
+  "small_model": "opencode/nemotron-3.5-lightning-free",
+  "snapshots": false,
+  "watcher": {
+    "ignore": [
+      "**/bin/**",
+      "**/obj/**",
+      "**/node_modules/**",
+      "**/.venv/**",
+      "**/__pycache__/**",
+      "**/.git/**",
+      "archives/**",
+      "temp/**"
+    ]
+  },
   "instructions": [
     ".opencode/russian-mandatory.md",
     ".opencode/russian-language.mdc",
@@ -94,8 +107,10 @@
       "type": "local",
       "command": ["C:\\AIS\\AI\\sybase-docs-mcp\\venv\\Scripts\\python.exe", "-m", "sybase_mcp.server"],
       "enabled": true,
+      "cwd": "C:\\AIS\\AI\\sybase-docs-mcp",
       "environment": {
         "DOCS_ROOT": "C:\\AIS\\AI\\sybase-docs-mcp",
+        "SYBOOKS_DB_PATH": "C:\\AIS\\AI\\SyBooks\\sybooks.db",
         "PYTHONUNBUFFERED": "1"
       }
     },
@@ -131,6 +146,14 @@
       },
       "enabled": true,
       "timeout": 120000
+    },
+    "servers": {
+      "katalog-mcp": {
+        "type": "local",
+        "command": [
+          "C:\\AIS\\AI\\Prod\\scripts\\katalog-mcp\\bin\\Release\\net6.0\\KatalogMcp.exe"
+        ]
+      }
     }
   },
   "plugin": [

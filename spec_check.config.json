@@ -1,0 +1,8 @@
+{
+  "login": "vchaga",
+  "dpapi_entropy": "AIS.Secrets.2026",
+  "secrets_file": "config\\.local_secrets.json",
+  "config_file": "config\\config.json",
+  "_комментарий": "Настройки раннера приёмки (C:\\AIS\\AI\\Prod\\scripts\\spec_check.py). Значения по умолчанию — для проекта AIS; в другом проекте задайте свои или удалите файл.",
+  "_безопасность": "Пароль здесь не хранится: он берётся из переменной AIS_SYBASE_PASSWORD, флага --password или файла секретов через DPAPI."
+}

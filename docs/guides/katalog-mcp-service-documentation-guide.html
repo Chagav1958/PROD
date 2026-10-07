@@ -1,0 +1,415 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>katalog-mcp-service-documentation-guide</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>Руководство для AI-сессий: документирование сервисов (spec → docs → база знаний)</h1>
+<br>
+<p>&gt; <strong>Целевая аудитория:</strong> AI-сессии (LLM), работающие с проектом AIS</p>
+<p>&gt; <strong>Дата:</strong> 29.09.2026</p>
+<p>&gt; <strong>Основание:</strong> опыт создания CONTROL_SQL + запрос на стандартизацию документации</p>
+<br>
+<p>---</p>
+<br>
+<h2>1. Зачем это руководство</h2>
+<br>
+<p>При создании нового сервиса (например, <code>CONTROL_SQL</code>) возникают вопросы:</p>
+<p>- Где создавать документацию?</p>
+<p>- Какие файлы создавать?</p>
+<p>- Что писать в документации?</p>
+<p>- Как описывать параметры вызова?</p>
+<p>- Как загружать сведения о сервисе в базу знаний (ais-catalog)?</p>
+<br>
+<p>Это руководство отвечает на все эти вопросы.</p>
+<br>
+<p>---</p>
+<br>
+<h2>2. Структура документации сервиса</h2>
+<br>
+<p>Каждый сервис должен иметь <strong>три уровня</strong> документации:</p>
+<br>
+<pre>
+┌─────────────────────────────────────────────────────────────────┐
+
+│  Уровень 1: Спецификация (spec.md) — ЧТО делает сервис          │
+
+│  Уровень 2: Документация (docs/services/*.md) — КАК использовать │
+
+│  Уровень 3: База знаний (ais-catalog) — ЧТО ЗАПИСАТЬ           │
+
+└─────────────────────────────────────────────────────────────────┘
+
+</pre>
+<br>
+<h3>2.1. Уровень 1: Спецификация (`spec.md`)</h3>
+<br>
+<p><strong>Путь:</strong> <code>C:\AIS\AI\Prod\openspec\specs\&lt;service_name&gt;\spec.md</code></p>
+<br>
+<p><strong>Когда:</strong> обязательно для сервисов с &gt;3 командами или сложной логикой</p>
+<br>
+<p><strong>Шаблон:</strong> <code>C:\AIS\AI\Prod\openspec\specs\_template.md</code></p>
+<br>
+<p><strong>Содержание:</strong></p>
+<p>- Цель сервиса</p>
+<p>- Функциональные требования (R1, R2, ...)</p>
+<p>- Сценарии использования (S1, S2, ...)</p>
+<p>- Затронутые объекты</p>
+<p>- Вне области</p>
+<p>- Критерии готовности</p>
+<br>
+<h3>2.2. Уровень 2: Документация (`docs/services/<service-name>.md`)</h3>
+<br>
+<p><strong>Путь:</strong> <code>C:\AIS\AI\Prod\docs\services\&lt;service-name&gt;.md</code></p>
+<br>
+<p><strong>Когда:</strong> всегда, для любого сервиса</p>
+<br>
+<p><strong>Содержание:</strong></p>
+<p>1. Назначение (1-2 абзаца)</p>
+<p>2. Область применения (таблица)</p>
+<p>3. Команды с параметрами (подробно)</p>
+<p>4. Алгоритмы (если сложные)</p>
+<p>5. Интеграция с другими сервисами</p>
+<p>6. Следующие шаги (Roadmap)</p>
+<p>7. Открытые вопросы</p>
+<br>
+<h3>2.3. Уровень 3: База знаний (`ais-catalog`)</h3>
+<br>
+<p><strong>ВНИМАНИЕ: не путать два MCP-сервера.</strong></p>
+<br>
+<table><tr><th>Сервер</th><th>Что умеет</th><th>Пример инструмента</th></tr><tr><td><code>katalog-mcp</code></td><td><strong>только чтение</strong>: поиск по каталогу — сервисы, документы, контекст проекта. Записи нет ни в каком виде</td><td><code>search_services</code>, <code>search_docs</code>, <code>get_context</code>, <code>project_overview</code></td></tr><tr><td><code>ais-catalog</code></td><td><strong>запись знаний</strong>: сводные записи о сервисе, бизнес-правила, поиск по базе знаний</td><td><code>ais-catalog_save_knowledge</code>, <code>ais-catalog_search_knowledge</code></td></tr></table>
+<br>
+<p>То есть загружать сведения о новом сервисе нужно в <code>ais-catalog</code></p>
+<p>(инструмент <code>ais-catalog_save_knowledge</code>). Обращение к <code>katalog-mcp</code> с</p>
+<p>намерением что-то записа вернёт ошибку &#171;Неизвестный инструмент&#187;.</p>
+<br>
+<p><strong>Путь:</strong> загрузка через <code>ais-catalog_save_knowledge</code></p>
+<br>
+<p><strong>Когда:</strong> после создания документации</p>
+<br>
+<p><strong>Что загружать:</strong></p>
+<p>- Название сервиса</p>
+<p>- Назначение (1-2 предложения)</p>
+<p>- Команды и их краткое описание</p>
+<p>- Путь к исполняемому файлу</p>
+<p>- Путь к документации</p>
+<p>- Теги для поиска</p>
+<br>
+<p>---</p>
+<br>
+<h2>3. Где создавать файлы</h2>
+<br>
+<h3>3.1. Исполняемые файлы</h3>
+<br>
+<table><tr><th>Тип</th><th>Куда</th><th>Пример</th></tr><tr><td>C# (.NET)</td><td><code>scripts\&lt;ServiceName&gt;\</code></td><td><code>scripts\ControlSql\ControlSql.csproj</code></td></tr><tr><td>Python</td><td><code>scripts\&lt;ServiceName&gt;\</code></td><td><code>scripts\TaskPlan-Tracker.py</code></td></tr><tr><td>PowerShell</td><td><strong>ЗАПРЕЩЕНО</strong> (.ps1)</td><td>—</td></tr><tr><td>Готовый .exe</td><td><code>scripts\dist\&lt;ServiceName&gt;\</code></td><td><code>scripts\dist_new\Show-TaskPlan.exe</code></td></tr></table>
+<br>
+<h3>3.2. Документация</h3>
+<br>
+<table><tr><th>Тип документации</th><th>Путь</th></tr><tr><td>Спецификация (spec)</td><td><code>openspec\specs\&lt;service_name&gt;\spec.md</code></td></tr><tr><td>Служебная документация</td><td><code>docs\services\&lt;service_name&gt;.md</code></td></tr><tr><td>Руководство пользователя</td><td><code>docs\guides\&lt;service_name&gt;-guide.md</code></td></tr><tr><td>Changelog</td><td><code>rules\changelog.md</code></td></tr></table>
+<br>
+<h3>3.3. Конфигурация</h3>
+<br>
+<table><tr><th>Файл</th><th>Путь</th></tr><tr><td>Конфиг сервиса</td><td><code>config\&lt;service_name&gt;.json</code></td></tr><tr><td>Секреты (пароли, токены)</td><td><code>config\.local_secrets.json</code> (НЕ в git)</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>4. Что писать в документации сервиса</h2>
+<br>
+<h3>4.1. Обязательные разделы</h3>
+<br>
+<pre>
+# Сервис &#171;ИМЯ&#187; — краткое назначение
+
+
+
+## 1. Назначение
+
+Описание: ЧТО делает сервис и ЗАЧЕМ он нужен.
+
+
+
+## 2. Область применения
+
+| Параметр | Значение |
+
+|----------|----------|
+
+| Тип задач | ... |
+
+| Входные данные | ... |
+
+| Выходные данные | ... |
+
+
+
+## 3. Команды
+
+### 3.1. Команда1
+
+</pre>
+<p>SERVICE_NAME -Command1 &lt;param&gt; [-OptionalParam]</p>
+<pre>
+Описание команды.
+
+
+
+**Параметры:**
+
+| Параметр | Обязательный | Описание |
+
+|----------|-------------|----------|
+
+| `&lt;param&gt;` | Да | Описание |
+
+| `-OptionalParam` | Нет | Описание |
+
+
+
+**Пример:**
+
+</pre>
+<p>SERVICE_NAME -Command1 value -OptionalParam 123</p>
+<pre>
+
+
+### 3.2. Команда2
+
+... (аналогично)
+
+
+
+## 4. Алгоритмы
+
+Описание сложных алгоритмов (если есть).
+
+
+
+## 5. Интеграция с другими сервисами
+
+| Сервис | Связь |
+
+|--------|-------|
+
+| СервисA | Использует для ... |
+
+| СервисБ | Интегрируется через ... |
+
+
+
+## 6. Реализация
+
+| Компонент | Технология | Путь |
+
+|-----------|------------|------|
+
+| CLI | C# .NET 6 | `scripts\ServiceName\` |
+
+| GUI | WPF | `scripts\ServiceName-GUI\` |
+
+| Config | JSON | `config\service_name.json` |
+
+
+
+## 7. Следующие шаги
+
+| # | Шаг | Статус |
+
+|---|-----|--------|
+
+| 1 | ... | ⏳ |
+
+
+
+## 8. Открытые вопросы
+
+1. Вопрос 1?
+
+2. Вопрос 2?
+
+</pre>
+<br>
+<h3>4.2. Пример: готовый образец</h3>
+<br>
+<p>См. <a href="file:///C:/AIS/AI/Prod/docs/services/control-sql-import.md">control-sql-import.md</a> — полный пример документации сервиса.</p>
+<br>
+<p>---</p>
+<br>
+<h2>5. Как описывать параметры вызова</h2>
+<br>
+<h3>5.1. Формат командной строки</h3>
+<br>
+<pre>
+SERVICE -Command &lt;required_param&gt; [-Optional1 &lt;value&gt;] [-Optional2]
+
+</pre>
+<br>
+<h3>5.2. Таблица параметров</h3>
+<br>
+<table><tr><th>Параметр</th><th>Тип</th><th>Обязательный</th><th>Описание</th></tr><tr><td><code>&lt;task_name&gt;</code></td><td>string</td><td>Да</td><td>Имя задачи (например, SYBASE-19922)</td></tr><tr><td><code>-Object</code></td><td>string</td><td>Нет</td><td>Конкретный объект (если не указан — все)</td></tr><tr><td><code>-Interactive</code></td><td>flag</td><td>Нет</td><td>Интерактивный режим с вопросами</td></tr><tr><td>`-Strategy A\</td><td>B\</td><td>C`</td><td>enum</td><td>Нет</td><td>Стратегия (A/B/C)</td></tr></table>
+<br>
+<h3>5.3. Коды возврата</h3>
+<br>
+<table><tr><th>Код</th><th>Значение</th></tr><tr><td><code>0</code></td><td>Успех</td></tr><tr><td><code>1</code></td><td>Ошибка / есть конфликты</td></tr><tr><td><code>2</code></td><td>Ресурс не найден</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>6. Как загружать знания в базу `ais-catalog`</h2>
+<br>
+<h3>6.1. Что загружать</h3>
+<br>
+<p>После создания сервиса (после реализации):</p>
+<br>
+<pre>
+{
+
+  &quot;text&quot;: &quot;Сервис CONTROL_SQL предотвращает затирание чужих изменений при импорте SQL-объектов в dev_golden. ...&quot; ,
+
+  &quot;tags&quot;: [&quot;CONTROL_SQL&quot;, &quot;сервис&quot;, &quot;SQL&quot;, &quot;контроль_целостности&quot;, &quot;импорт&quot;]
+
+}
+
+</pre>
+<br>
+<h3>6.2. Формат записи в `ais-catalog`</h3>
+<br>
+<pre>
+# Сервис: CONTROL_SQL
+
+
+
+**Назначение:** Контроль целостности SQL-объектов при импорте
+
+
+
+**Команды:**
+
+- `-Init &lt;задача&gt;` — инициализация перечня объектов
+
+- `-Check &lt;задача&gt;` — проверка перед импортом
+
+- `-Add &lt;задача&gt; &lt;объект&gt; -Type &lt;тип&gt;` — добавить объект
+
+- `-Import &lt;файл&gt; -Task &lt;задача&gt; [-Strategy A|B|C]` — импорт с контролем
+
+- `-Status &lt;задача&gt;` — показать статус
+
+- `-Resnapshot &lt;задача&gt;` — обновить слепки
+
+
+
+**Путь:** `scripts\ControlSql\bin\Release\net6.0\publish\ControlSql.exe`
+
+
+
+**Документация:** `docs\services\control-sql-import.md`
+
+
+
+**Теги:** `CONTROL_SQL`, `сервис`, `SQL`, `контроль_целостности`, `импорт`, `dev_golden`
+
+</pre>
+<br>
+<h3>6.3. Когда загружать</h3>
+<br>
+<p>1. <strong>Сразу после создания спецификации</strong> — заметка о планируемом сервисе</p>
+<p>2. <strong>После реализации</strong> — полная информация о сервисе</p>
+<p>3. <strong>После изменений</strong> — обновление при изменении функциональности</p>
+<br>
+<p>---</p>
+<br>
+<h2>7. Чек-лист: документирование нового сервиса</h2>
+<br>
+<pre>
+## Чек-лист: документирование сервиса &lt;ИМЯ&gt;
+
+
+
+- [ ] 1. Создан исполняемый файл (C# или Python)
+
+  - [ ] Путь: `scripts\&lt;ServiceName&gt;\`
+
+  - [ ] Сборка успешна (`dotnet build`)
+
+
+
+- [ ] 2. Создана документация
+
+  - [ ] Путь: `docs\services\&lt;service-name&gt;.md`
+
+  - [ ] Все команды описаны
+
+  - [ ] Параметры задокументированы
+
+  - [ ] Примеры использования
+
+
+
+- [ ] 3. (Опционально) Создана спецификация
+
+  - [ ] Путь: `openspec\specs\&lt;service_name&gt;\spec.md`
+
+  - [ ] Заполнены все разделы шаблона
+
+
+
+- [ ] 4. Создан конфиг (если нужен)
+
+  - [ ] Путь: `config\&lt;service_name&gt;.json`
+
+  - [ ] Секреты в `.local_secrets.json`
+
+
+
+- [ ] 5. Загружено в `ais-catalog` (инструмент `ais-catalog_save_knowledge`)
+
+  - [ ] Название, назначение
+
+  - [ ] Команды
+
+  - [ ] Путь к exe
+
+  - [ ] Путь к документации
+
+  - [ ] Теги
+
+
+
+- [ ] 6. (Опционально) Обновлён AGENTS.md
+
+  - [ ] Команда добавлена в таблицу
+
+  - [ ] Описание в соответствующем разделе
+
+</pre>
+<br>
+<p>---</p>
+<br>
+<h2>8. Типичные ошибки</h2>
+<br>
+<table><tr><th>Ошибка</th><th>Правильное решение</th></tr><tr><td>Нет документации</td><td>Всегда создавать <code>docs\services\&lt;name&gt;.md</code></td></tr><tr><td>Не описан хотя бы один параметр</td><td>Таблица параметров обязательна</td></tr><tr><td>Секреты в config.json</td><td>Секреты в <code>config\.local_secrets.json</code></td></tr><tr><td>Не загружено в <code>ais-catalog</code></td><td>Всегда загружать через <code>ais-catalog_save_knowledge</code></td></tr><tr><td>.ps1 вместо C#/Python</td><td>Только C# (.NET) или Python</td></tr><tr><td>Попытка записать знания в <code>katalog-mcp</code></td><td>Он read-only; запись — в <code>ais-catalog</code></td></tr><tr><td>Нет примеров использования</td><td>Примеры для каждой команды</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>9. Обязательные форматы файлов</h2>
+<br>
+<p>Каждая документация создаётся сразу в трёх форматах:</p>
+<br>
+<table><tr><th>Формат</th><th>Зачем</th></tr><tr><td><code>*.md</code></td><td>исходник (правится)</td></tr><tr><td><code>*.html</code></td><td>просмотр в браузере без конвертации</td></tr><tr><td><code>*.pdf</code></td><td>раздача и печать</td></tr></table>
+<br>
+<p>Конвертация: <code>powershell -NoLogo -File C:\AIS\AI\Prod\scripts\Convert-Docs.ps1 -DocsDir &lt;папка&gt;</code></p>
+<br>
+<p>Требования к оформлению: белый фон, тёмный текст, кириллица в пояснениях,</p>
+<p>латиница — только для технических идентификаторов, таблицы с чёткими границами,</p>
+<p>в тексте — <strong>полные пути</strong> к файлам.</p>
+<br>
+<p>---</p>
+<br>
+<h2>10. Источники</h2>
+<br>
+<p>- Опыт создания CONTROL_SQL: <a href="file:///C:/AIS/AI/Prod/docs/services/control-sql-import.md">control-sql-import.md</a></p>
+<p>- Шаблон спецификации: <a href="file:///C:/AIS/AI/Prod/openspec/specs/_template.md">openspec/specs/_template.md</a></p>
+<p>- Другие сервисы: <code>docs\services\*.md</code></p>
+<p>- Changelog: <code>rules\changelog.md</code></p>
+<br>
+</body></html>

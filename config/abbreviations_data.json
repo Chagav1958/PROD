@@ -1,148 +1,849 @@
 [
   {
     "Header": "Каталоги",
-    "Columns": ["Abbr","Value","Desc"],
-    "Headers": ["Сокращение","Полное имя / Путь","Назначение"],
+    "Columns": [
+      "Abbr",
+      "Value",
+      "Desc"
+    ],
+    "Headers": [
+      "Сокращение",
+      "Полное имя / Путь",
+      "Назначение"
+    ],
     "Data": [
-      {"Abbr":"Current","Value":"C:\\Work\\gold","Desc":"Рабочая (разрабатываемая) версия исходников PB"},
-      {"Abbr":"Main","Value":"C:\\SRC125\\gold","Desc":"Эталонная (промышленная) версия исходников PB"},
-      {"Abbr":"PB_Current","Value":"C:\\AIS\\AI\\Prod\\PB_Current","Desc":"Экспортированные PB-объекты из Current"},
-      {"Abbr":"PB_Main","Value":"C:\\AIS\\AI\\Prod\\PB_Main","Desc":"Экспортированные PB-объекты из Main"},
-      {"Abbr":"BD/dev_golden","Value":"C:\\AIS\\AI\\Prod\\BD\\dev_golden\\","Desc":"SQL-экспорт с сервера dev_golden (Current)"},
-      {"Abbr":"BD/galaxy","Value":"C:\\AIS\\AI\\Prod\\BD\\galaxy\\","Desc":"SQL-экспорт с сервера galaxy (Main)"},
-      {"Abbr":"Ready_*","Value":"C:\\AIS\\1 Release\\<Task>\\Ready_ГГГГ_ММ_ДД","Desc":"Папки с объектами к выпуску"},
-      {"Abbr":"ReadyMerged","Value":"C:\\Temp\\ReadyMerged\\<Task>","Desc":"Сводный набор из всех Ready_*"}
+      {
+        "Abbr": "Current",
+        "Value": "C:\\Work\\gold",
+        "Desc": "Рабочая (разрабатываемая) версия исходников PB"
+      },
+      {
+        "Abbr": "Main",
+        "Value": "C:\\SRC125\\gold",
+        "Desc": "Эталонная (промышленная) версия исходников PB"
+      },
+      {
+        "Abbr": "PB_Current",
+        "Value": "PB_Current",
+        "Desc": "Экспортированные PB-объекты из Current"
+      },
+      {
+        "Abbr": "PB_Main",
+        "Value": "PB_Main",
+        "Desc": "Экспортированные PB-объекты из Main"
+      },
+      {
+        "Abbr": "BD/dev_golden",
+        "Value": "BD\\dev_golden\\",
+        "Desc": "SQL-экспорт с сервера dev_golden (Current)"
+      },
+      {
+        "Abbr": "BD/galaxy",
+        "Value": "BD\\galaxy\\",
+        "Desc": "SQL-экспорт с сервера galaxy (Main)"
+      },
+      {
+        "Abbr": "Ready_\\*",
+        "Value": "C:\\AIS\\1 Release\\<Task>\\Ready_ГГГГ_ММ_ДД",
+        "Desc": "Папки с объектами к выпуску"
+      },
+      {
+        "Abbr": "ReadyMerged",
+        "Value": "C:\\Temp\\ReadyMerged\\<Task>",
+        "Desc": "Сводный набор из всех Ready_\\*"
+      },
+      {
+        "Abbr": "Git_\\*",
+        "Value": "C:\\AIS\\1 Release\\<Task>\\Git_ГГГГ_ММ_ДД",
+        "Desc": "Исходные версии объектов (для сравнения)"
+      }
     ]
   },
   {
     "Header": "Серверы и БД",
-    "Columns": ["Name","Type","Desc"],
-    "Headers": ["Имя","Тип","Назначение"],
+    "Columns": [
+      "Name",
+      "Type",
+      "Desc"
+    ],
+    "Headers": [
+      "Имя",
+      "Тип",
+      "Назначение"
+    ],
     "Data": [
-      {"Name":"dev_golden","Type":"Сервер Sybase ASE","Desc":"Разрабатываемая БД (Current)"},
-      {"Name":"galaxy","Type":"Сервер Sybase ASE","Desc":"Промышленная БД (Main)"},
-      {"Name":"golden","Type":"База данных","Desc":"Имя БД на обоих серверах"},
-      {"Name":"vchaga","Type":"Пользователь Sybase","Desc":"Учётная запись для isql"}
+      {
+        "Name": "dev_golden",
+        "Type": "Сервер Sybase ASE",
+        "Desc": "Разрабатываемая БД (Current)"
+      },
+      {
+        "Name": "galaxy",
+        "Type": "Сервер Sybase ASE",
+        "Desc": "Промышленная БД (Main)"
+      },
+      {
+        "Name": "golden",
+        "Type": "База данных",
+        "Desc": "Имя БД на обоих серверах"
+      },
+      {
+        "Name": "vchaga",
+        "Type": "Пользователь Sybase",
+        "Desc": "Учётная запись для isql"
+      }
     ]
   },
   {
     "Header": "Типы объектов",
-    "Columns": ["Type","Ext","Desc"],
-    "Headers": ["Тип","Расширение","Описание"],
+    "Columns": [
+      "Type",
+      "Ext",
+      "Desc"
+    ],
+    "Headers": [
+      "Тип",
+      "Расширение",
+      "Описание"
+    ],
     "Data": [
-      {"Type":"PBL","Ext":".pbl","Desc":"PowerBuilder Library"},
-      {"Type":"PBT","Ext":".pbt","Desc":"PowerBuilder Target"},
-      {"Type":"SRU/SRW","Ext":".sr*","Desc":"Экспортированные PB-объекты"},
-      {"Type":"Procedure","Ext":".sql","Desc":"Хранимая процедура Sybase ASE"},
-      {"Type":"Functions","Ext":".sql","Desc":"Функция Sybase ASE"},
-      {"Type":"Triggers","Ext":".sql","Desc":"Триггер Sybase ASE"},
-      {"Type":"AIS","Ext":"-","Desc":"Наименование проекта PowerBuilder / Jira"}
+      {
+        "Type": "PBL",
+        "Ext": ".pbl",
+        "Desc": "PowerBuilder Library"
+      },
+      {
+        "Type": "PBT",
+        "Ext": ".pbt",
+        "Desc": "PowerBuilder Target"
+      },
+      {
+        "Type": "SRU/SRW",
+        "Ext": ".sr\\*",
+        "Desc": "Экспортированные PB-объекты"
+      },
+      {
+        "Type": "Procedure",
+        "Ext": ".sql",
+        "Desc": "Хранимая процедура Sybase ASE"
+      },
+      {
+        "Type": "Functions",
+        "Ext": ".sql",
+        "Desc": "Функция Sybase ASE"
+      },
+      {
+        "Type": "Triggers",
+        "Ext": ".sql",
+        "Desc": "Триггер Sybase ASE"
+      },
+      {
+        "Type": "Views",
+        "Ext": ".sql",
+        "Desc": "Представление Sybase ASE"
+      },
+      {
+        "Type": "AIS",
+        "Ext": "—",
+        "Desc": "Наименование проекта PowerBuilder / Jira"
+      }
     ]
   },
   {
     "Header": "Статусы",
-    "Columns": ["Status","Desc"],
-    "Headers": ["Статус","Значение"],
+    "Columns": [
+      "Status",
+      "Desc"
+    ],
+    "Headers": [
+      "Статус",
+      "Значение"
+    ],
     "Data": [
-      {"Status":"READY","Desc":"Объект готов к выводу в ПРОД"},
-      {"Status":"NOT_READY","Desc":"Объект НЕ готов"},
-      {"Status":"NOT_IN_CURRENT","Desc":"Отсутствует в Current"},
-      {"Status":"DIFF_CURRENT","Desc":"Отличается от Current"},
-      {"Status":"NEW_OBJECT","Desc":"Новый объект (отсутствует в Main)"},
-      {"Status":"SAME_AS_MAIN","Desc":"Совпадает с Main"},
-      {"Status":"DIFF","Desc":"Объекты различаются"},
-      {"Status":"NOT_IN_MAIN","Desc":"Есть в Current, отсутствует в Main"}
+      {
+        "Status": "READY",
+        "Desc": "Объект готов к выводу в ПРОД"
+      },
+      {
+        "Status": "NOT_READY",
+        "Desc": "Объект НЕ готов"
+      },
+      {
+        "Status": "NOT_IN_CURRENT",
+        "Desc": "Отсутствует в Current"
+      },
+      {
+        "Status": "DIFF_CURRENT",
+        "Desc": "Отличается от Current"
+      },
+      {
+        "Status": "NEW_OBJECT",
+        "Desc": "Новый объект (отсутствует в Main)"
+      },
+      {
+        "Status": "SAME_AS_MAIN",
+        "Desc": "Совпадает с Main"
+      },
+      {
+        "Status": "DIFF",
+        "Desc": "Объекты различаются"
+      },
+      {
+        "Status": "NOT_IN_MAIN",
+        "Desc": "Есть в Current, отсутствует в Main"
+      }
     ]
   },
   {
     "Header": "Утилиты",
-    "Columns": ["Tool","Desc"],
-    "Headers": ["Утилита","Назначение"],
+    "Columns": [
+      "Tool",
+      "Desc"
+    ],
+    "Headers": [
+      "Утилита",
+      "Назначение"
+    ],
     "Data": [
-      {"Tool":"isql","Desc":"Командная утилита Sybase ASE"},
-      {"Tool":"pbldump","Desc":"Экспорт объектов из PBL в .sr*"},
-      {"Tool":"TortoiseMerge","Desc":"Визуальное сравнение файлов"},
-      {"Tool":"ss.exe","Desc":"Microsoft Visual SourceSafe (VSS) — система контроля версий"},
-      {"Tool":"VSS-Utils.ps1","Desc":"PowerShell модуль для работы с VSS"}
+      {
+        "Tool": "isql",
+        "Desc": "Командная утилита Sybase ASE"
+      },
+      {
+        "Tool": "pbldump",
+        "Desc": "Экспорт объектов из PBL в .sr\\*"
+      },
+      {
+        "Tool": "TortoiseMerge",
+        "Desc": "Визуальное сравнение файлов"
+      },
+      {
+        "Tool": "ss.exe",
+        "Desc": "Microsoft Visual SourceSafe (VSS) — система контроля версий"
+      },
+      {
+        "Tool": "VSS-Utils.ps1",
+        "Desc": "PowerShell модуль для работы с VSS"
+      },
+      {
+        "Tool": "TIKTOKEN / ТИКТОКЕН",
+        "Desc": "Утилита подсчёта токенов (tiktoken OpenAI). scripts\\Count-Token.ps1"
+      }
     ]
   },
   {
     "Header": "VSS команды",
-    "Columns": ["Cmd","Desc","Example","Params"],
-    "Headers": ["Команда","Назначение","Пример","Параметры"],
+    "Columns": [
+      "Cmd",
+      "Desc",
+      "Example",
+      "Params"
+    ],
+    "Headers": [
+      "Команда",
+      "Назначение",
+      "Пример",
+      "Параметры"
+    ],
     "Data": [
-      {"Cmd":"Get","Desc":"Получить последнюю версию из VSS","Example":"Get-VssLatest -Project \"$/Project\" -Recursive","Params":"-Project, -Recursive"},
-      {"Cmd":"Status","Desc":"Узнать состояние объектов (Checked In/Out)","Example":"Get-VssStatus -Project \"$/Project\" -Recursive","Params":"-Project, -Recursive"},
-      {"Cmd":"Properties","Desc":"Узнать кто использует объект","Example":"Get-VssWhoIsUsing -Project \"$/Project\"","Params":"-Project"},
-      {"Cmd":"Checkout","Desc":"Выполнить Check Out объекта","Example":"Set-VssCheckout -Project \"$/Project\" -Comment \"text\" -Recursive","Params":"-Project, -Comment, -Recursive"},
-      {"Cmd":"Checkin","Desc":"Выполнить Check In объекта","Example":"Set-VssCheckin -Project \"$/Project\" -Comment \"text\" -Recursive","Params":"-Project, -Comment, -Recursive"}
+      {
+        "Cmd": "Get",
+        "Desc": "Получить последнюю версию из VSS",
+        "Example": "Get-VssLatest -Project \"$/Project\" -Recursive",
+        "Params": "-Project, -Recursive"
+      },
+      {
+        "Cmd": "Status",
+        "Desc": "Узнать состояние объектов",
+        "Example": "Get-VssStatus -Project \"$/Project\" -Recursive",
+        "Params": "-Project, -Recursive"
+      },
+      {
+        "Cmd": "Properties",
+        "Desc": "Узнать кто использует объект",
+        "Example": "Get-VssWhoIsUsing -Project \"$/Project\"",
+        "Params": "-Project"
+      },
+      {
+        "Cmd": "Checkout",
+        "Desc": "Выполнить Check Out",
+        "Example": "Set-VssCheckout -Project \"$/Project\" -Comment \"text\" -Recursive",
+        "Params": "-Project, -Comment, -Recursive"
+      },
+      {
+        "Cmd": "Checkin",
+        "Desc": "Выполнить Check In",
+        "Example": "Set-VssCheckin -Project \"$/Project\" -Comment \"text\" -Recursive",
+        "Params": "-Project, -Comment, -Recursive"
+      }
     ]
   },
   {
     "Header": "Файлы",
-    "Columns": ["File","Desc","Location"],
-    "Headers": ["Файл","Назначение","Расположение"],
+    "Columns": [
+      "File",
+      "Desc",
+      "Location"
+    ],
+    "Headers": [
+      "Файл",
+      "Назначение",
+      "Расположение"
+    ],
     "Data": [
-      {"File":"config.json","Desc":"Конфигурация путей, Jira","Location":"config/"},
-      {"File":"Prod-GUI.ps1","Desc":"GUI-приложение","Location":"bin/"},
-      {"File":"Compare-Export.ps1","Desc":"Сравнение и RFC","Location":"scripts/"},
-      {"File":"Add-ReleaseComment.ps1","Desc":"Комментарий в Jira с таблицей объектов","Location":"scripts/"},
-      {"File":"Create-RFC.ps1","Desc":"Создание RFC","Location":"scripts/"},
-      {"File":"Run-Tests.ps1","Desc":"Мастер-тест","Location":"scripts/"},
-      {"File":"VSS-Utils.ps1","Desc":"Утилиты VSS","Location":"scripts/"},
-      {"File":"Settings-Module.ps1","Desc":"Модуль настроек","Location":"scripts/"},
-      {"File":"Show-Report.ps1","Desc":"WPF-диалог отчёта","Location":"scripts/"},
-      {"File":"Show-Report-Launcher.ps1","Desc":"Запуск отчёта","Location":"scripts/"},
-      {"File":"abbreviations.md","Desc":"Свод сокращений","Location":"rules/"},
-      {"File":"jira-rules.md","Desc":"Правила Jira RFC","Location":"rules/"}
-    ]
-  },
-  {
-    "Header": "Команды",
-    "Columns": ["Abbr","Desc","Detail"],
-    "Headers": ["Сокращение","Значение","Подробнее"],
-    "Data": [
-      {"Abbr":"ЦИКЛ","Desc":"Цикл автоисправления для указанной ОП","Detail":"auto_fix_loop.ps1 -OpNumber N"},
-      {"Abbr":"OUT / ОБР","Desc":"Анализ ошибок из Output","Detail":"temp\\last_output.log"},
-      {"Abbr":"ОБРВСЕ","Desc":"ОБР + исправить + протестировать + представить","Detail":"Автоматический цикл fix/test по last_output.log"},
-      {"Abbr":"КРЗ","Desc":"Кракозябры — убрать","Detail":"Проанализируй причину и убери кракозябры, чтобы больше они не отображались в таких окнах"},
-      {"Abbr":"ПРОМПТ","Desc":"История пользовательских промптов","Detail":"temp\\user_prompts.log"},
-      {"Abbr":"СТАНДАРТ1","Desc":"Эталон APPL2-стиля","Detail":"Show-Appl2Standard.ps1"},
-      {"Abbr":"НОМ","Desc":"Номер операции в GUI (1-based)","Detail":"Массив $operations"},
-      {"Abbr":"СОКР","Desc":"Сокращения проекта (это окно)","Detail":"Show-Abbreviations.ps1"},
-      {"Abbr":"RR / РР","Desc":"Переключить модель на русский язык","Detail":"При нарушении языкового правила"},
-      {"Abbr":"ЗАПОМНИ","Desc":"Анализ ошибок и запоминание","Detail":"rules/remember-rule.md"},
-      {"Abbr":"СОХР","Desc":"Архив проекта на дату-время","Detail":"Save-Snapshot.ps1"},
-      {"Abbr":"OO / ОО","Desc":"Выполнить todo-лист / продолжить","Detail":"Завершить оставшиеся пункты"},
-      {"Abbr":"ОТЕСТ","Desc":"Тестовый диалог APPL2","Detail":"Show-TestMsg.ps1"},
-      {"Abbr":"ОТЧЁТ","Desc":"Открыть отчёт по задаче Jira","Detail":"Show-Report.ps1 -TaskName <имя>"},
-      {"Abbr":"TASK","Desc":"Начать работу над задачей","Detail":"TASK <имя_задачи> [<папка>]"},
-      {"Abbr":"ИЗМДИЗАЙН","Desc":"Синхронизировать дизайн окон","Detail":"Apply-DesignChanges.ps1"},
-      {"Abbr":"АВТОТЕСТ","Desc":"Автотестирование через Run-Tests.ps1","Detail":"-Test <скрипт> или all"},
-      {"Abbr":"РУДИМЕНТ","Desc":"Поиск рудиментов в скриптах объекта","Detail":"РУДИМЕНТ <объект> или ALL"},
-      {"Abbr":"DLLM","Desc":"Диалоговое окно LLM (список моделей)","Detail":"Show-LLMs.ps1"},
-      {"Abbr":"ALL_LLM","Desc":"DLLM + СПИСОК LLM (все представления моделей)","Detail":"DLLM и список LLM в главном GUI"}
+      {
+        "File": "config.json",
+        "Desc": "Конфигурация путей, Jira",
+        "Location": "config/"
+      },
+      {
+        "File": "AGENTS.md",
+        "Desc": "Центральный файл правил проекта",
+        "Location": "корень"
+      },
+      {
+        "File": "Launch-GUI.ps1",
+        "Desc": "GUI-приложение",
+        "Location": "bin/"
+      },
+      {
+        "File": "prepare_release.bat",
+        "Desc": "Главный оркестратор",
+        "Location": "bin/"
+      },
+      {
+        "File": "Compare-Export.ps1",
+        "Desc": "Сравнение и RFC",
+        "Location": "scripts/"
+      },
+      {
+        "File": "Add-ReleaseComment.ps1",
+        "Desc": "Комментарий в Jira",
+        "Location": "scripts/"
+      },
+      {
+        "File": "Create-RFC.ps1",
+        "Desc": "Создание RFC",
+        "Location": "scripts/"
+      },
+      {
+        "File": "Run-Tests.ps1",
+        "Desc": "Мастер-тест",
+        "Location": "scripts/"
+      },
+      {
+        "File": "VSS-Utils.ps1",
+        "Desc": "Утилиты VSS",
+        "Location": "scripts/"
+      },
+      {
+        "File": "Settings-Module.ps1",
+        "Desc": "Модуль настроек",
+        "Location": "scripts/"
+      }
     ]
   },
   {
     "Header": "Термины и названия",
-    "Columns": ["Term","Desc"],
-    "Headers": ["Термин","Описание"],
+    "Columns": [
+      "Term",
+      "Desc"
+    ],
+    "Headers": [
+      "Термин",
+      "Описание"
+    ],
     "Data": [
-      {"Term":"Current","Desc":"Рабочая версия исходников PB — C:\\Work\\gold"},
-      {"Term":"Main","Desc":"Эталонная версия исходников PB — C:\\SRC125\\gold"},
-      {"Term":"PB_Current","Desc":"Экспорт PB-объектов из Current"},
-      {"Term":"PB_Main","Desc":"Экспорт PB-объектов из Main"},
-      {"Term":"BD","Desc":"Папка SQL-экспортов"},
-      {"Term":"Ready_*","Desc":"Папки объектов к выпуску: Ready_ГГГГ_ММ_ДД"},
-      {"Term":"Describe","Desc":"Папка с описаниями изменений объектов задачи"},
-      {"Term":"Git_*","Desc":"Папка исходных объектов задачи"},
-      {"Term":"Test_*","Desc":"Папка изменённых объектов задачи"},
-      {"Term":"ОТЧЁТ","Desc":"WPF-диалог отчёта по задаче, 4 вкладки"},
-      {"Term":"VSS","Desc":"Microsoft Visual SourceSafe"},
-      {"Term":"RFC","Desc":"Request For Change — заявка в Jira"},
-      {"Term":"Jira","Desc":"Система управления задачами"},
-      {"Term":"PB","Desc":"PowerBuilder"}
+      {
+        "Term": "PB",
+        "Desc": "PowerBuilder — среда разработки клиент-серверных приложений"
+      },
+      {
+        "Term": "ПБ",
+        "Desc": "Прогресс-бар — индикатор выполнения операции"
+      },
+      {
+        "Term": "SQL",
+        "Desc": "Structured Query Language — язык запросов к БД"
+      },
+      {
+        "Term": "VSS",
+        "Desc": "Microsoft Visual SourceSafe — система контроля версий"
+      },
+      {
+        "Term": "RFC",
+        "Desc": "Request For Change — заявка на изменение в Jira"
+      },
+      {
+        "Term": "Jira",
+        "Desc": "Система управления задачами"
+      },
+      {
+        "Term": "PBL",
+        "Desc": "PowerBuilder Library — файл .pbl"
+      },
+      {
+        "Term": "PBD",
+        "Desc": "PowerBuilder Dynamic Library — пропускается при экспорте"
+      },
+      {
+        "Term": "PBT",
+        "Desc": "PowerBuilder Target — файл .pbt"
+      },
+      {
+        "Term": "SR\\*",
+        "Desc": "Экспортированные PB-объекты (.srw, .sru, .srd и др.)"
+      },
+      {
+        "Term": "PROD",
+        "Desc": "Папка собранных объектов к выводу в продуктив"
+      },
+      {
+        "Term": "ОП",
+        "Desc": "Операция = вкладка МОРДА/МОРДА2, открывается при выборе операции в окне. Нумерация 1-based. ОП1 = «Настройки параметров», ОП2 = «Запуск тестов» и т.д. (в коде массив $operations, индекс = ОП − 1). При работе с МОРДА — «вкладки МОРДА», с МОРДА2 — «вкладки МОРДА2»"
+      },
+      {
+        "Term": "TaskName",
+        "Desc": "Имя задачи Jira"
+      },
+      {
+        "Term": "SYS",
+        "Desc": "Префикс системной задачи Jira (SYSTEM-67)"
+      },
+      {
+        "Term": "Golden",
+        "Desc": "Основная БД проекта (набор библиотек golden_\\*)"
+      }
+    ]
+  },
+  {
+    "Header": "Команды",
+    "Columns": [
+      "Abbr",
+      "Desc",
+      "Detail"
+    ],
+    "Headers": [
+      "Сокращение",
+      "Значение",
+      "Подробнее"
+    ],
+    "Data": [
+      {
+        "Abbr": "GITHUB",
+        "Desc": "Обновить git (add + commit с авто-сообщением), сделать push в GitHub. Всегда проверяет отсутствие секретов перед push.",
+        "Detail": ""
+      },
+      {
+        "Abbr": "ЦИКЛ",
+        "Desc": "Запустить цикл автоисправления для указанной ОП",
+        "Detail": "auto_fix_loop.ps1 -OpNumber N"
+      },
+      {
+        "Abbr": "OUT / ОБР",
+        "Desc": "Исправить ошибки по тексту из Output",
+        "Detail": "temp\\last_output.log"
+      },
+      {
+        "Abbr": "/prompts / ПРОМПТ",
+        "Desc": "Показать историю пользовательских промптов",
+        "Detail": "temp\\user_prompts.log"
+      },
+      {
+        "Abbr": "СТАНДАРТ1",
+        "Desc": "Открыть эталон APPL2-стиля (ОКНО_СТАНДАРТ_1)",
+        "Detail": "scripts\\Show-Appl2Standard.ps1"
+      },
+      {
+        "Abbr": "НОМ",
+        "Desc": "Номер операции в GUI (1-based)",
+        "Detail": "Массив $operations"
+      },
+      {
+        "Abbr": "МОРДА",
+        "Desc": "Главное окно GUI (СТАНДАРТ1)",
+        "Detail": "Launch-GUI.ps1 — Prod-GUI.ps1"
+      },
+      {
+        "Abbr": "ДО",
+        "Desc": "Диалоговое окно сервиса",
+        "Detail": "Пример: VSS History"
+      },
+      {
+        "Abbr": "МОРДА2",
+        "Desc": "Главное окно GUI СТАНДАРТ2 (новое)",
+        "Detail": "bin\\Prod-GUI_STANDART2.bat → Prod-GUI_STANDART2.ps1"
+      },
+      {
+        "Abbr": "DLLM",
+        "Desc": "Диалоговое окно LLM — список и статус всех моделей ИИ",
+        "Detail": "Show-LLMs.exe (C#)"
+      },
+      {
+        "Abbr": "ALL_LLM",
+        "Desc": "DLLM + СПИСОК LLM — все представления моделей",
+        "Detail": "Совместное упоминание DLLM и списка LLM"
+      },
+      {
+        "Abbr": "СОКР",
+        "Desc": "Показать все сокращения",
+        "Detail": "Show-Abbreviations.ps1"
+      },
+      {
+        "Abbr": "СОСТ",
+        "Desc": "СОСТояние — показать текущий статус работ: что сделано, что в работе, что осталось, следующий шаг. По задаче — из Describe\\ПЛАН_*.txt + якоря rules\\pending-tasks.md + MCP-знания; по проекту — обзор активных задач",
+        "Detail": "Формат ответа: статус задачи / этапы [x]~[ ] / открытые вопросы"
+      },
+      {
+        "Abbr": "СВЕЖPB / NEWPB",
+        "Desc": "Самый свежий PB-объект из Ready_\\*",
+        "Detail": "Должен совпадать с Current/PB_Current"
+      },
+      {
+        "Abbr": "СВЕЖSQL / NEWSQL",
+        "Desc": "Самый свежий SQL-объект из Ready_\\*",
+        "Detail": "Должен совпадать с dev_golden/BD/dev_golden"
+      },
+      {
+        "Abbr": "OLDPB",
+        "Desc": "Исходный PB-объект из Git_\\*",
+        "Detail": "Должен совпадать с Main/PB_Main"
+      },
+      {
+        "Abbr": "OLDSQL",
+        "Desc": "Исходный SQL-объект из Git_\\*",
+        "Detail": "Должен совпадать с dev_golden/BD/galaxy"
+      },
+      {
+        "Abbr": "СТАРТ",
+        "Desc": "Выполнить preflight-проверку",
+        "Detail": "get_rule(\"preflight\")"
+      },
+      {
+        "Abbr": "TaskPl",
+        "Desc": "Запустить ДО управления TaskPlan",
+        "Detail": "Show-TaskPlanGUI.ps1 — вкладки Обзор/Управление"
+      },
+      {
+        "Abbr": "STELLS",
+        "Desc": "Безопасное скрытие консоли PS через чистый .NET (без P/Invoke) — антивирус не детектит. Методы: Invoke-StellsHide (само-скрытие), Invoke-StellsLaunch (лаунчер), Invoke-StellsCapture (с захватом вывода)",
+        "Detail": "Stells-HideConsole.ps1 — единый модуль. Встроен в СТАНДАРТ1 через Set-MetroTheme.ps1. Команда STELLS <имя_ДО> = применить к диалогу"
+      },
+      {
+        "Abbr": "RR / РР",
+        "Desc": "Принудительно переключить модель на русский язык",
+        "Detail": "При нарушении языкового правила"
+      },
+      {
+        "Abbr": "PBSERV / СЕРВИС PB",
+        "Desc": "Управление 5 мерами защиты разработки PB/SQL (M1 enforcer+константы, M2 запрет bash-обхода, M3 линтер, M4 обязат. claude_*, M5 ждать MCP)",
+        "Detail": "PB-Service.ps1; спека: docs\\services\\pb-service.md"
+      },
+      {
+        "Abbr": "OO / ОО",
+        "Desc": "Выполнить все задачи / продолжить при переполнении",
+        "Detail": "Завершить todo-лист"
+      },
+      {
+        "Abbr": "FIXSHOW",
+        "Desc": "Показать/изменить статусы EDIT/FIXED",
+        "Detail": "Show-OpStatus.ps1"
+      },
+      {
+        "Abbr": "ЗАПОМНИ / RULE_MEMBER",
+        "Desc": "Проанализировать ошибку, запомнить причину",
+        "Detail": "Внести правило в AGENTS.md"
+      },
+      {
+        "Abbr": "РАСКРЫТЬ",
+        "Desc": "Режим максимального раскрытия открытых вопросов. Каждый вопрос — подробно: суть, почему важно, варианты выбора, последствия каждого варианта (в чём выигрываем/проигрываем), примеры, рекомендация и её обоснование, альтернативы. Краткие формулировки недопустимы — ошибка/недопонимание ведёт к тяжёлым последствиям",
+        "Detail": "Применять к разделам «Открытые вопросы» / «Требует решения»"
+      },
+      {
+        "Abbr": "MSG",
+        "Desc": "Отдельное окно-сообщение (MessageBox)",
+        "Detail": "Для уведомлений"
+      },
+      {
+        "Abbr": "FIX N / FIXED N",
+        "Desc": "Перевести ОП N в FIXED (запрет изменений)",
+        "Detail": "N — номер операции"
+      },
+      {
+        "Abbr": "EDIT N",
+        "Desc": "Перевести ОП N в EDIT (разрешение изменений)",
+        "Detail": "N — номер операции"
+      },
+      {
+        "Abbr": "ПБ",
+        "Desc": "Прогресс-бар — индикатор выполнения",
+        "Detail": "Двухуровневый: по типам и по объектам"
+      },
+      {
+        "Abbr": "PB",
+        "Desc": "PowerBuilder — среда разработки",
+        "Detail": "PowerBuilder IDE"
+      },
+      {
+        "Abbr": "TODOWRITE",
+        "Desc": "Встроенный инструмент модели для отслеживания прогресса задач. Создаёт структурированный список.",
+        "Detail": ""
+      },
+      {
+        "Abbr": "ПРОДОБР",
+        "Desc": "ПРОДолжение ОБРаботки по утверждённому плану. Команда — найти задачу в pending-tasks.md или tasks/ со статусом «в работе» (чек-боксы [~] или [ ]) и продолжить выполнение с последней незавершённой контрольной точки. Применяется к любому утверждённому плану (текущему и будущим).",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "ПАРОЛЬ",
+        "Desc": "Открыть сервис смены секретов (C# WPF scripts\\SetupSecrets\\bin\\Release\\net6.0-windows\\Setup-Secrets.exe); вкладка «OpenCode / MCP (вне Git)» — Jira PAT, пароль Confluence, Google-ключ → %USERPROFILE%\\.ais-secrets\\opencode; кнопка «Проверить» — Jira/Confluence.",
+        "Detail": ""
+      },
+      {
+        "Abbr": "MD_SESS",
+        "Desc": "MD-файл SESSии (точка возобновления): подготовить .md-файл с состоянием задачи, что сделано, открытые замечания/дополнительные задания, следующие шаги, ключевые пути — чтобы продолжить в новой сессии. Путь к файлу указывать ПОЛНЫЙ; класть в Describe\\ папки задачи. Применять также при появлении новых замечаний/заданий.",
+        "Detail": ""
+      },
+      {
+        "Abbr": "ОБРВСЕ",
+        "Desc": "Анализ ошибки → исправить → проверить",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "СТРАЖ",
+        "Desc": "<папка_комплекта> — Проверка реестра доработок задачи: `python C:\\AIS\\AI\\Prod\\scripts\\pkg_guard.py <папка>` (код 0 = все доработки на месте; `--compare` — сверка с прежним комплектом; `--skip-missing` — для дельта-комплекта)",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "РЕЕСТР",
+        "Desc": "<папка_комплекта> — Сформировать/обновить реестр доработок задачи: `python C:\\AIS\\AI\\Prod\\scripts\\make_manifest.py <папка> --markers <задача>\\Describe\\markers.json` → `<задача>\\Describe\\manifest.json`",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "OUTPL",
+        "Desc": "Анализ ошибок TaskPlan (`temp\\taskplan_last_output.log`) → диагностика и автоисправление",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "СОХР",
+        "Desc": "Архив проекта (только по команде!)",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "TASK",
+        "Desc": "<имя> — Начать задачу",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "ОО",
+        "Desc": "Продолжить / проверить `todowrite`",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "ОТЧЁТ",
+        "Desc": "Открыть отчёт по задаче",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "СОХРАИС / SAVEAIS",
+        "Desc": "/ — Сохранить знания о проекте в `ais-catalog`",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "СОХРПРОД / SAVEPROD",
+        "Desc": "/ — Сохранить знания о работе в OpenCode в `opencode-mcp`",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "ГРУППА A. Доступ к ASA SQL — только SELECT",
+        "Desc": "Правила строгого запрета доступа к ASA SQL кроме SELECT:",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "КРЗ",
+        "Desc": "Кракозябры — убрать",
+        "Detail": "Проанализируй причину и убери кракозябры, чтобы больше они не отображались в таких окнах"
+      },
+      {
+        "Abbr": "ПРОМПТ",
+        "Desc": "История пользовательских промптов",
+        "Detail": "temp\\user_prompts.log"
+      },
+      {
+        "Abbr": "ЗАПОМНИ",
+        "Desc": "Анализ ошибок и запоминание",
+        "Detail": "rules/remember-rule.md"
+      },
+      {
+        "Abbr": "ОТЕСТ",
+        "Desc": "Тестовый диалог APPL2",
+        "Detail": "Show-TestMsg.ps1"
+      },
+      {
+        "Abbr": "ИЗМДИЗАЙН",
+        "Desc": "Синхронизировать дизайн окон",
+        "Detail": "Apply-DesignChanges.ps1"
+      },
+      {
+        "Abbr": "АВТОТЕСТ",
+        "Desc": "Автотестирование через Run-Tests.ps1",
+        "Detail": "-Test <скрипт> или all"
+      },
+      {
+        "Abbr": "РУДИМЕНТ",
+        "Desc": "Поиск рудиментов в скриптах объекта",
+        "Detail": "РУДИМЕНТ <объект> или ALL"
+      }
+    ]
+  },
+  {
+    "Header": "Проектные",
+    "Columns": [
+      "Abbr",
+      "Desc",
+      "Project"
+    ],
+    "Headers": [
+      "Сокращение",
+      "Значение",
+      "Проект"
+    ],
+    "Data": [
+      {
+        "Abbr": "SYBASE-*",
+        "Desc": "Задача Sybase ASE (комплекты Git_/Test_/Ready_ в 1 Release)",
+        "Project": "1 Release"
+      },
+      {
+        "Abbr": "SUPRT-*",
+        "Desc": "Задача поддержки (комплекты Git_/Test_/Ready_ в 1 Release)",
+        "Project": "1 Release"
+      },
+      {
+        "Abbr": "BSI-*",
+        "Desc": "Задача BSI",
+        "Project": "1 Release"
+      },
+      {
+        "Abbr": "TASK-*",
+        "Desc": "Задача TaskPlan (план, бриф, трекер)",
+        "Project": "Prod/tasks"
+      },
+      {
+        "Abbr": "Test_<дата>",
+        "Desc": "Комплект готовых объектов текущего раунда",
+        "Project": "задача"
+      },
+      {
+        "Abbr": "Git_<дата>",
+        "Desc": "Исходные версии объектов для сравнения",
+        "Project": "задача"
+      },
+      {
+        "Abbr": "DIAG_<дата>",
+        "Desc": "Объекты для диагностики (временные маркеры)",
+        "Project": "задача"
+      },
+      {
+        "Abbr": "Dial_<дата>",
+        "Desc": "Пары старое/новое для сравнения",
+        "Project": "задача"
+      },
+      {
+        "Abbr": "Ready_<дата>",
+        "Desc": "Готовые объекты (только по команде после тестов)",
+        "Project": "задача"
+      },
+      {
+        "Abbr": "Read_<дата>",
+        "Desc": "Объекты к выводу в ПРОДАКШН",
+        "Project": "задача"
+      },
+      {
+        "Abbr": "Exe_<дата>",
+        "Desc": "Сборка golden.exe + pbd (команда СБОРКА)",
+        "Project": "задача"
+      },
+      {
+        "Abbr": "Describe/",
+        "Desc": "Описания изменений, markers.json, manifest.json",
+        "Project": "задача"
+      },
+      {
+        "Abbr": "NEXT / N4",
+        "Desc": "Линейка NEXT4 (N4.Rudiment, каталог Т_ПБ/Т_АСА)",
+        "Project": "NEXT"
+      },
+      {
+        "Abbr": "Katalog",
+        "Desc": "Сервис каталога объектов (descriptions-кэш)",
+        "Project": "Prod"
+      },
+      {
+        "Abbr": "MCPProxy",
+        "Desc": "Шлюз MCP (служба Windows, порт 8080)",
+        "Project": "Prod"
+      },
+      {
+        "Abbr": "ST2",
+        "Desc": "СТАНДАРТ2 GUI (МОРДА2)",
+        "Project": "Prod"
+      },
+      {
+        "Abbr": "BSI-9729",
+        "Desc": "Папка задачи",
+        "Project": "Prod/tasks"
+      },
+      {
+        "Abbr": "SYBASE-19371_19365",
+        "Desc": "Папка задачи",
+        "Project": "Prod/tasks"
+      },
+      {
+        "Abbr": "TASK-MORDA2",
+        "Desc": "Папка задачи",
+        "Project": "Prod/tasks"
+      },
+      {
+        "Abbr": "TASK-OUTPL",
+        "Desc": "Папка задачи",
+        "Project": "Prod/tasks"
+      },
+      {
+        "Abbr": "TASKFIX",
+        "Desc": "Папка задачи",
+        "Project": "Prod/tasks"
+      },
+      {
+        "Abbr": "TASKPLAN-001",
+        "Desc": "Папка задачи",
+        "Project": "Prod/tasks"
+      },
+      {
+        "Abbr": "SUPRT-19100",
+        "Desc": "Папка задачи",
+        "Project": "1 Release"
+      },
+      {
+        "Abbr": "SUPRT-19116",
+        "Desc": "Папка задачи",
+        "Project": "1 Release"
+      },
+      {
+        "Abbr": "SYBASE-",
+        "Desc": "Папка задачи",
+        "Project": "1 Release"
+      },
+      {
+        "Abbr": "SYBASE-19922",
+        "Desc": "Папка задачи",
+        "Project": "1 Release"
+      },
+      {
+        "Abbr": "SYBASE-19941_19939",
+        "Desc": "Папка задачи",
+        "Project": "1 Release"
+      }
     ]
   }
 ]

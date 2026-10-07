@@ -1,0 +1,112 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>README</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>katalog-mcp — проектный контекст Katalog для LLM (только чтение)</h1>
+<br>
+<p>MCP-сервер (stdio, JSON-RPC 2.0) на C# / .NET 6. Даёт агенту единую точку поиска по</p>
+<p>проекту Katalog: сервисы, документы, проекты, MCP-интеграции, связки со спеками</p>
+<p>OpenSpec и правилами — и подсказку для создания нового сервиса.</p>
+<br>
+<h2>Назначение и границы</h2>
+<br>
+<p>- <strong>Только чтение (read-only).</strong> Сервис открывает <code>catalog.db</code> в режиме</p>
+<p>  <code>Mode=ReadOnly</code> и не имеет инструментов записи. Он <strong>не изменяет</strong> каталог,</p>
+<p>  спеки, правила и любые файлы проекта.</p>
+<p>- <strong>Не дублирует хранилище знаний.</strong> Используются уже существующие данные:</p>
+<p>  - <code>C:\AIS\AI\Prod\services\Katalog\data\catalog.db</code> — каталог (услуги, документы, проекты, MCP);</p>
+<p>  - <code>C:\AIS\AI\Prod\openspec\</code> — спеки;</p>
+<p>  - <code>C:\AIS\AI\Prod\.opencode\</code>, <code>C:\AIS\AI\Prod\rules\</code> — правила проекта.</p>
+<p>- Знания пишутся по-прежнему в <code>ais-catalog</code>, спеки — в OpenSpec, правки описаний —</p>
+<p>  в GUI Katalog. Этот сервис только читает.</p>
+<p>- Режим <code>--selftest</code> — отдельная проверка приёмки: он создаёт только отчёт</p>
+<p>  <code>C:\AIS\AI\Prod\temp\katalog-mcp-selftest.json</code> и не изменяет каталог, спеки или правила.</p>
+<br>
+<h2>Инструменты</h2>
+<br>
+<table><tr><th>Инструмент</th><th>Назначение</th><th>Пример вызова</th></tr><tr><td><code>search_services</code></td><td>Поиск сервисов по имени, описанию, параметрам запуска</td><td><code>{&quot;query&quot;:&quot;katalog&quot;,&quot;limit&quot;:10}</code></td></tr><tr><td><code>get_service</code></td><td>Карточка сервиса: путь, цель, описание, точки входа, документы</td><td><code>{&quot;key&quot;:&quot;Katalog&quot;}</code></td></tr><tr><td><code>search_docs</code></td><td>Поиск документов; заголовок берётся из самого документа</td><td><code>{&quot;query&quot;:&quot;TaskPlan&quot;,&quot;fmt&quot;:&quot;md&quot;}</code></td></tr><tr><td><code>get_context</code></td><td>Связка &#171;объект → документы → спеки OpenSpec → правила&#187;</td><td><code>{&quot;key&quot;:&quot;Katalog&quot;}</code></td></tr><tr><td><code>project_overview</code></td><td>Сводка: сущности, документы, сервисы, MCP-серверы, состояния</td><td><code>{}</code></td></tr><tr><td><code>new_service_guide</code></td><td>Данные для нового сервиса: аналоги, спеки, правила, шаблон файлов</td><td><code>{&quot;kind&quot;:&quot;MCP-сервис&quot;}</code></td></tr></table>
+<br>
+<p>Фильтр &#171;без архивов и логов&#187; (<code>archives</code>, <code>archive</code>, <code>snapshot</code>, <code>temp</code>, <code>log</code>,</p>
+<p><code>logs</code>, <code>old</code>, <code>delete</code>, <code>bad</code>, а также сущности типов <code>Archive</code>/<code>Temp</code>) применяется</p>
+<p>по умолчанию и наследует настройку Katalog</p>
+<p>(<code>%LOCALAPPDATA%\Katalog\settings.json</code>, ключ <code>skipArchiveLogs</code>).</p>
+<br>
+<h2>Сборка и запуск</h2>
+<br>
+<pre>
+dotnet build C:\AIS\AI\Prod\scripts\katalog-mcp\KatalogMcp.csproj -c Release
+
+</pre>
+<br>
+<p>Обычный запуск — работа в режиме MCP-сервера по stdio (для MCP-клиента):</p>
+<br>
+<pre>
+C:\AIS\AI\Prod\scripts\katalog-mcp\bin\Release\net6.0\KatalogMcp.exe
+
+</pre>
+<br>
+<p>Самопроверка (прогон всех инструментов по реальному каталогу, отчёт для приёмки по</p>
+<p>спеке <code>openspec\changes\katalog-mcp\spec.md</code>):</p>
+<br>
+<pre>
+C:\AIS\AI\Prod\scripts\katalog-mcp\bin\Release\net6.0\KatalogMcp.exe --selftest
+
+# отчёт: C:\AIS\AI\Prod\temp\katalog-mcp-selftest.json
+
+</pre>
+<br>
+<h2>Регистрация в OpenCode</h2>
+<br>
+<p>Регистрация выполняется в проектной конфигурации <code>C:\AIS\AI\Prod\opencode.jsonc</code> по команде</p>
+<p>&#171;СОХР&#187; (правило проекта). Для OpenCode V2 используется секция <code>mcp.servers</code>; фактическая</p>
+<p>регистрация уже выполнена CLI-командой:</p>
+<br>
+<pre>
+C:\Users\vchaga\AppData\Local\Programs\@opencode-aidesktop\resources\opencode-cli.exe mcp add katalog-mcp -- C:\AIS\AI\Prod\scripts\katalog-mcp\bin\Release\net6.0\KatalogMcp.exe
+
+</pre>
+<br>
+<p>В конфигурации появляется блок:</p>
+<br>
+<pre>
+&quot;mcp&quot;: {
+
+  &quot;servers&quot;: {
+
+    &quot;katalog-mcp&quot;: {
+
+      &quot;type&quot;: &quot;local&quot;,
+
+      &quot;command&quot;: [&quot;C:\\AIS\\AI\\Prod\\scripts\\katalog-mcp\\bin\\Release\\net6.0\\KatalogMcp.exe&quot;]
+
+    }
+
+  }
+
+}
+
+</pre>
+<br>
+<p>Проверка подключения:</p>
+<br>
+<pre>
+C:\Users\vchaga\AppData\Local\Programs\@opencode-aidesktop\resources\opencode-cli.exe mcp list
+
+</pre>
+<br>
+<p>Ожидаемая строка: <code>✓ katalog-mcp connected</code>.</p>
+<br>
+<h2>Деградация</h2>
+<br>
+<p>Если <code>catalog.db</code> отсутствует или недоступен, инструменты возвращают пустой результат</p>
+<p>с пояснением и подсказкой <code>katalog update</code>, а не завершаются с ошибкой (сценарий S9 спеки).</p>
+<br>
+<h2>Спецификация</h2>
+<br>
+<p>Требования и сценарии приёмки — <code>C:\AIS\AI\Prod\openspec\changes\katalog-mcp\spec.md</code>.</p>
+<p>Проверка: <code>C:\AIS\AI\Prod\scripts\spec_check.bat C:\AIS\AI\Prod\openspec\changes\katalog-mcp\spec.md</code>.</p>
+<br>
+</body></html>

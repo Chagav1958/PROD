@@ -1,0 +1,11 @@
+{
+  "archiveRoot": "C:\\AIS\\AI_Archieve",
+  "buckets": ["Delete", "SNAPSHOT", "Шум", "Work"],
+  "scanRoots": ["C:\\AIS\\AI"],
+  "skipDirs": [".git", "node_modules", "$RECYCLE.BIN", "System Volume Information"],
+  "snapshotKeep": 2,
+  "logDir": "C:\\AIS\\AI\\Prod\\logs",
+  "manifestDir": "C:\\AIS\\AI\\Prod\\reports",
+  "catalogDb": "C:\\AIS\\AI\\Prod\\services\\Katalog\\data\\catalog.db",
+  "rulesPath": "C:\\AIS\\AI\\Prod\\config\\katalog.rules.json"
+}

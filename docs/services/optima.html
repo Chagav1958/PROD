@@ -1,0 +1,137 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>optima</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>OPTIMA — сервис оценки LLM и выдачи рекомендаций</h1>
+<br>
+<p>&gt; <strong>Версия:</strong> 1.0 от 23.09.2026 (C# / .NET 6)</p>
+<p>&gt; <strong>Родительский том:</strong> <a href="../master-index.md">Главный том документации</a></p>
+<br>
+<p>---</p>
+<br>
+<h2>1. Назначение</h2>
+<br>
+<p>OPTIMA — сервис оценки текущих доступных языковых моделей и выдачи рекомендаций по их использованию при выполнении текущей спеки (задачи) проекта. Автоматизирует выбор модели по принципу &#171;качественно, но не дорого&#187; на основе каталога проверенных моделей.</p>
+<br>
+<p><strong>Готовый файл:</strong> <code>scripts\Optima.exe</code> (запускается командами <strong>OPTIMA</strong>, <strong>OPTIMA ДА</strong>, <strong>OPTIMA НЕТ</strong>)</p>
+<p><strong>Исходник (C#):</strong> <code>scripts\Optima-CS\</code> (<code>Optima.csproj</code>, <code>Models.cs</code>, <code>Recommender.cs</code>, <code>Program.cs</code>)</p>
+<br>
+<p>---</p>
+<br>
+<h2>2. Возможности и режимы</h2>
+<br>
+<p>Сервис работает в трёх режимах:</p>
+<br>
+<table><tr><th>Команда</th><th>Режим</th><th>Что делает</th></tr><tr><td><code>OPTIMA</code> (или <code>Optima.exe analyze</code>)</td><td>анализ</td><td>Полная оценка каталога моделей и выдача рекомендаций</td></tr><tr><td><code>OPTIMA check</code></td><td>переоценка</td><td>Live-переоценка доступности моделей (HTTP-проверка) + рекомендации</td></tr><tr><td><code>OPTIMA ДА</code> (или <code>Optima.exe da</code>)</td><td>переход</td><td>Остановка текущей спеки и выдача перехода на оптимальную LLM + промпт продолжения</td></tr><tr><td><code>OPTIMA НЕТ</code> (или <code>Optima.exe net</code>)</td><td>ночной прогон</td><td>План длительного автономного выполнения на одной LLM без переключения</td></tr></table>
+<br>
+<p>Любой режим принимает флаг <code>--check</code> — выполняет live-переоценку доступности перед анализом.</p>
+<br>
+<h3>2.1. OPTIMA (анализ)</h3>
+<br>
+<p>Оценивает каталог моделей <code>config\llm_models.json</code> и выдаёт:</p>
+<p>- топ-5 моделей по чистому качеству (без учёта цены);</p>
+<p>- топ-5 по метрике &#171;качество/цена&#187; (ValueScore);</p>
+<p>- бесплатный эшелон (черновики, склейка, глоссарий);</p>
+<p>- итоговую рекомендацию (оптимум качество/цена, максимум качества, модель для ночного прогона);</p>
+<p>- дубли моделей у разных провайдеров — где дешевле.</p>
+<br>
+<p>Отчёт сохраняется в <code>temp\optima_report.txt</code>.</p>
+<br>
+<h3>2.2. OPTIMA ДА (переход на оптимальную LLM)</h3>
+<br>
+<p>Останавливает текущую спеку и выдаёт:</p>
+<p>- <strong>наименование</strong> оптимальной LLM;</p>
+<p>- <strong>провайдера</strong> и ID модели;</p>
+<p>- <strong>обоснование</strong> (рейтинг PB/SQL, цена, контекст, рассуждение, метрика);</p>
+<p>- <strong>промпт</strong> для продолжения спеки на новой LLM (с точкой возобновления).</p>
+<br>
+<p>Сообщение сохраняется в <code>temp\optima_da_handoff.md</code>.</p>
+<br>
+<h3>2.3. OPTIMA НЕТ (ночной автономный прогон)</h3>
+<br>
+<p>Для длительной работы без участия пользователя выбирает <strong>одну наиболее подходящую LLM</strong> (упор на большой контекст и надёжность) и выдаёт:</p>
+<p>- наименование модели, провайдер, обоснование;</p>
+<p>- <strong>промпт</strong> для автономного выполнения спеки до завершения, без остановок и без переключения модели.</p>
+<br>
+<p>План сохраняется в <code>temp\optima_net_run.md</code>.</p>
+<br>
+<h3>2.4. Переоценка доступности моделей</h3>
+<br>
+<p>Ситуация с LLM может измениться в момент запуска OPTIMA (закончился лимит, баланс у провайдера, модель недоступна). Поэтому предусмотрена переоценка доступности перечня моделей:</p>
+<br>
+<p>- <strong><code>Optima.exe check</code></strong> — выполняет живую HTTP-проверку всех моделей (так же, как кнопка &#171;Проверить все&#187; в DLLM) и строит рекомендации только по доступным.</p>
+<p>- <strong>флаг <code>--check</code></strong> — применить переоценку к любому режиму (<code>analyze</code>/<code>da</code>/<code>net</code>).</p>
+<p>- <strong>Без флага</strong> — доступность берётся из общего с DLLM кэша <code>temp\llm_test_results.json</code>; если кэша нет — по признаку <code>verified</code> каталога.</p>
+<br>
+<p>Проверка использует те же запросы, что и DLLM:</p>
+<p>- <code>opencode</code> → <code>https://opencode.ai/zen/v1/chat/completions</code>;</p>
+<p>- <code>opencode-go</code> → <code>https://opencode.ai/zen/go/v1/chat/completions</code>;</p>
+<p>- <code>google</code> → <code>https://generativelanguage.googleapis.com/v1beta/models/{id}:generateContent</code>.</p>
+<br>
+<p>Ключи берутся из <code>%USERPROFILE%\.local\share\opencode\auth.json</code> или переменных окружения (<code>OPENCODE_API_KEY</code>, <code>OPENCODE_GO_API_KEY</code>, <code>GOOGLE_API_KEY</code>).</p>
+<br>
+<p>Статусы: <code>OK</code> (доступна), <code>FreeOnly</code> (бесплатно только из OpenCode), <code>Error</code> (недоступна — лимит/баланс/503/нет ключа). Недоступные модели исключаются из рекомендаций и перечисляются в отчёте.</p>
+<br>
+<p>---</p>
+<br>
+<h2>3. Источник данных</h2>
+<br>
+<p>- <strong>Каталог моделей:</strong> <code>config\llm_models.json</code> — проверенные рабочие модели с характеристиками (<code>pb_rating</code>, <code>sql_rating</code>, <code>group</code>, <code>price</code>, <code>cost_in</code>/<code>cost_out</code>, <code>limit</code>, <code>reasoning</code>, <code>tool_call</code>). Провайдеры: <code>opencode</code> (Zen), <code>opencode-go</code>, <code>google</code>.</p>
+<p>- <strong>Точка возобновления:</strong> файл спеки (по умолчанию <code>C:\AIS\AI\docs\ai-agents\src\RESUME.md</code>), встраивается в промпты режимов ДА/НЕТ.</p>
+<br>
+<p>---</p>
+<br>
+<h2>4. Метрики оценки</h2>
+<br>
+<p>Оценка строится по четырём факторам, вычисляемым из каталога:</p>
+<br>
+<table><tr><th>Фактор</th><th>Формула / шкала</th></tr><tr><td>Качество</td><td><code>(pb_rating + sql_rating) / 2</code>, шкала 1–11</td></tr><tr><td>Цена</td><td>уровень: Бесплатная=0, Низкая=1, Средняя=2, Высокая=3</td></tr><tr><td>Контекст</td><td>1M=3, 256K=2, до 200K=1</td></tr><tr><td>Рассуждение</td><td>Глубокое=2, Chain-of-Thought/Есть=1, Нет=0</td></tr></table>
+<br>
+<p>Итоговые метрики:</p>
+<br>
+<pre>
+ValueScore    (ДА)  = Качество*3 − Цена*4 + Контекст + Рассуждение
+
+OvernightScore(НЕТ) = Качество*3 + Контекст*2 + Рассуждение − Цена
+
+QualityScore        = Качество*3 + Контекст + Рассуждение
+
+</pre>
+<br>
+<p>Для одной и той же модели, доступной у нескольких провайдеров, оставляется самый дешёвый вариант (дедупликация по имени).</p>
+<br>
+<p>---</p>
+<br>
+<h2>5. Параметры командной строки</h2>
+<br>
+<pre>
+Optima.exe [analyze|da|net|check] [--check] [--models &lt;путь&gt;] [--resume &lt;путь&gt;] [--task &lt;имя&gt;]
+
+</pre>
+<br>
+<table><tr><th>Параметр</th><th>По умолчанию</th><th>Назначение</th></tr><tr><td><code>analyze</code> / <code>da</code> / <code>net</code> / <code>check</code></td><td><code>analyze</code></td><td>режим работы</td></tr><tr><td><code>--check</code></td><td>нет</td><td>live-переоценка доступности перед анализом</td></tr><tr><td><code>--models &lt;путь&gt;</code></td><td><code>C:\AIS\AI\Prod\config\llm_models.json</code></td><td>каталог моделей</td></tr><tr><td><code>--resume &lt;путь&gt;</code></td><td><code>C:\AIS\AI\docs\ai-agents\src\RESUME.md</code></td><td>файл точки возобновления</td></tr><tr><td><code>--task &lt;имя&gt;</code></td><td>имя текущей спеки</td><td>заголовок задачи в промптах</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>6. Сборка (обновление exe)</h2>
+<br>
+<pre>
+cd C:\AIS\AI\Prod\scripts\Optima-CS
+
+dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true
+
+</pre>
+<br>
+<p>Затем скопировать <code>publish\Optima.exe</code> в <code>scripts\Optima.exe</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>7. История</h2>
+<br>
+<p>- <strong>v1.1 (23.09.2026)</strong> — добавлена переоценка доступности моделей: режим <code>check</code> и флаг <code>--check</code> (живая HTTP-проверка по логике DLLM), общий кэш <code>temp\llm_test_results.json</code>, исключение недоступных моделей из рекомендаций, раздел &#171;Доступность моделей&#187; в отчёте.</p>
+<p>- <strong>v1.0 (23.09.2026)</strong> — создание сервиса: оценка каталога моделей (качество/цена/контекст/рассуждение), режимы анализа, перехода на оптимальную LLM (ДА) и ночного прогона без переключения (НЕТ); генерация отчётов и промптов продолжения.</p>
+<br>
+</body></html>

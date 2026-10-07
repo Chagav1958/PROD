@@ -6,5 +6,15 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>Show-LLMs</AssemblyName>
     <RootNamespace>Show_LLMs</RootNamespace>
+    <!-- Один exe: нативные библиотеки (e_sqlite3) извлекаются внутрь при старте.
+         Без этого scripts\Show-LLMs.exe без e_sqlite3.dll не мог открыть opencode.db
+         и DLLM тихо откатывался на устаревший auth.json (Bug 01.10.2026). -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <SelfContained>false</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="6.0.16" />
+  </ItemGroup>
 </Project>

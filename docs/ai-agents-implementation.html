@@ -1,0 +1,397 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>ai-agents-implementation</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>Внедрение рекомендаций AI-AGENTS (П1–П4) и сопровождение MCP-серверов</h1>
+<br>
+<p><strong>Дата внедрения:</strong> 23.09.2026</p>
+<p><strong>Назначение документа:</strong> единая точка описания того, что внедрено в проект по итогам</p>
+<p>разбора сервиса AI-AGENTS, как это проверять и как обслуживать.</p>
+<p><strong>Область:</strong> <code>C:\AIS\AI\Prod\</code> (изменения глобального конфига OpenCode — по отдельному</p>
+<p>согласованию с пользователем).</p>
+<br>
+<p>---</p>
+<br>
+<h2>1. Сводка: что внедрено</h2>
+<br>
+<table><tr><th>Пункт</th><th>Решение</th><th>Статус</th><th>Основные файлы</th></tr><tr><td>П1</td><td>Проверки по спецификации (SDD/OpenSpec + автоприёмка)</td><td>Принято</td><td><code>C:\AIS\AI\Prod\scripts\spec_check.py</code>, <code>C:\AIS\AI\Prod\scripts\spec_check.bat</code></td></tr><tr><td>П2</td><td>Инструментальная защита: pre-commit на секреты, глобальный запрет <code>.ps1</code></td><td>Принято</td><td><code>C:\AIS\AI\Prod\scripts\PreCommitHook\</code>, <code>C:\AIS\AI\Prod\.git\hooks\pre-commit</code></td></tr><tr><td>П3</td><td>Векторный поиск <strong>не внедрялся</strong>; вместо него устранена русская морфология FTS5</td><td>Закрыто</td><td><code>C:\AIS\AI\Prod\scripts\ais_catalog_mcp\server.py</code></td></tr><tr><td>П4</td><td>Параллельные агенты: координация уже была, worktree отложен</td><td>Закрыто</td><td><code>C:\AIS\AI\Konflikt\</code></td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>2. П1 — проверки по спецификации</h2>
+<br>
+<p><strong>Состав:</strong> конституция <code>C:\AIS\AI\Prod\openspec\project.md</code>, шаблон</p>
+<p><code>C:\AIS\AI\Prod\openspec\specs\_template.md</code>, методика</p>
+<p><code>C:\AIS\AI\Prod\.opencode\skills\openspec-skill\SKILL.md</code>.</p>
+<br>
+<p><strong>Правило применения:</strong> спека обязательна для задач <code>SYBASE-<em></code> / <code>SUPRT-</em></code> и объёмных</p>
+<p>работ (более 3 этапов или более 3 объектов); короткие явные правки — без спеки.</p>
+<p>Согласование требований (раздел <code>R1..Rn</code>) и критериев готовности идёт <strong>до</strong> кода.</p>
+<br>
+<p><strong>Автоприёмка по спеке.</strong> В сценарии <code>S</code> вставляется исполняемый блок:</p>
+<br>
+<pre>
+</pre>
+<pre>
+</pre>
+<br>
+<p>Поддерживаемые проверки:</p>
+<br>
+<table><tr><th>Тип</th><th>Проверки</th></tr><tr><td><code>file</code></td><td><code>exists</code>, <code>missing</code>, <code>bom</code>, <code>nobom</code>, <code>contains</code>, <code>notcontains</code></td></tr><tr><td><code>sql</code></td><td><code>rows</code>, <code>value</code>, <code>contains</code></td></tr></table>
+<br>
+<p>Параметры запуска:</p>
+<br>
+<table><tr><th>Параметр</th><th>Назначение</th></tr><tr><td>(без параметров)</td><td>прогон всех блоков проверок указанной спеки</td></tr><tr><td><code>--list</code></td><td>показать найденные блоки и покрытие сценариев</td></tr><tr><td><code>--only S3</code></td><td>прогнать один сценарий</td></tr><tr><td><code>--json</code></td><td>вывод результата в JSON</td></tr><tr><td><code>--allow-skip</code></td><td>считать сценарии без блока <code>check</code> пропущенными, а не ошибкой</td></tr></table>
+<br>
+<p>Коды возврата: <code>0</code> — все проверки зелёные, <code>1</code> — есть провал, <code>2</code> — ошибка запуска.</p>
+<p>Пароль Sybase для SQL-проверок берётся из <code>C:\AIS\AI\Prod\config\.local_secrets.json</code></p>
+<p>(DPAPI, расшифровка встроена в скрипт; значение никогда не печатается).</p>
+<br>
+<p><strong>Проверено:</strong> позитивный сценарий — код 0 (значение <code>1054</code> получено из <code>dev_golden</code>),</p>
+<p>негативный — код 1, <code>--list</code> показывает покрытие 1 из 2 сценариев.</p>
+<br>
+<p>---</p>
+<br>
+<h2>3. П2 — инструментальная защита</h2>
+<br>
+<h3>3.1. Git pre-commit (секреты)</h3>
+<br>
+<p>- Исходники: <code>C:\AIS\AI\Prod\scripts\PreCommitHook\</code> (C#, .NET 6).</p>
+<p>- Сборка: <code>dotnet build C:\AIS\AI\Prod\scripts\PreCommitHook\PreCommitHook.csproj -c Release</code></p>
+<p>  → <code>C:\AIS\AI\Prod\scripts\PreCommitHook\bin\Release\net6.0\pre-commit.exe</code>.</p>
+<p>- Хук: <code>C:\AIS\AI\Prod\.git\hooks\pre-commit</code> (обёртка <code>sh</code> с <code>exec</code> на exe).</p>
+<p>- Логика: сканирование файлов, подготовленных к коммиту, по паттернам секретов; при</p>
+<p>  обнаружении коммит отменяется (код 1).</p>
+<p>- <strong>Восстановление после клонирования:</strong> папка <code>.git\hooks\</code> не версионируется git — хук</p>
+<p>  нужно создать заново (команда выше плюс содержимое-обёртка).</p>
+<p>- Проверено сквозным тестом 23.09.2026: чистый индекс — коммит проходит; подготовленный</p>
+<p>  файл с <code>password = &quot;...&quot;</code> — коммит блокируется.</p>
+<br>
+<h3>3.2. Глобальный запрет файлов `.ps1`</h3>
+<br>
+<p>- Конфиг: <code>C:\Users\vchaga\.config\opencode\opencode.jsonc</code> →</p>
+<p>  <code>&quot;permissions&quot;: [{ &quot;action&quot;: &quot;edit&quot;, &quot;resource&quot;: &quot;*.ps1&quot;, &quot;effect&quot;: &quot;deny&quot; }]</code>.</p>
+<p>- Смысл: инструменты записи/правки OpenCode физически не смогут создать или изменить файл</p>
+<p>  <code>.ps1</code> ни в одном проекте (шаблон совпадает по всему пути, регистр не учитывается;</p>
+<p>  сохранённые разрешения правило <code>deny</code> не перекрывают).</p>
+<p>- Перед правкой конфига сделан зашифрованный бэкап:</p>
+<p>  <code>C:\AIS\AI\Prod\archives\JSON-GUARD\json_guard_20260923_215855.enc</code>.</p>
+<p>- <strong>Проверено фактически 23.09.2026:</strong> пробная запись</p>
+<p>  <code>C:\AIS\AI\Prod\temp\deny_probe.ps1</code> отклонена приложением (<code>Permission denied: edit</code>),</p>
+<p>  файл на диске не создан.</p>
+<p>- Обход через консольные команды технически остаётся возможным — дисциплину обеспечивают</p>
+<p>  правила проекта (запрет <code>.ps1</code> закреплён в <code>C:\Users\vchaga\.config\opencode\AGENTS.md</code></p>
+<p>  и в <code>C:\AIS\AI\Prod\AGENTS.md</code>).</p>
+<br>
+<p>---</p>
+<br>
+<h2>4. П3 — поиск по базе знаний: почему без векторов</h2>
+<br>
+<p><strong>Факты, на которых принято решение:</strong></p>
+<br>
+<table><tr><th>Проверка</th><th>Результат</th></tr><tr><td>Объём базы знаний</td><td>154 записи на момент разбора (сейчас 157)</td></tr><tr><td>Состав</td><td><code>knowledge</code> — тексты заметок, <code>object_metadata</code> — 8703 строки метаданных объектов, <code>business_rules</code> — правила</td></tr><tr><td>Поиск</td><td>уже реализован и доступен через MCP (<code>search_knowledge</code>, <code>search_codebase</code>, объекты, документация Sybase)</td></tr><tr><td>Проверка морфологии</td><td>&#171;сканирование&#187; → 2 записи, &#171;сканирования&#187; → <strong>0</strong>: FTS5 ищет только точные токены</td></tr></table>
+<br>
+<p><strong>Вывод:</strong> при 154 записях стоимость векторного индекса (модель embeddings, пайплайн</p>
+<p>индексации, обновление, векторное хранилище) не окупается. Реальная проблема — не</p>
+<p>семантика, а русские окончания; она устранена без инфраструктуры.</p>
+<br>
+<p><strong>Что сделано</strong> в <code>C:\AIS\AI\Prod\scripts\ais_catalog_mcp\server.py</code>:</p>
+<br>
+<table><tr><th>Элемент</th><th>Назначение</th></tr><tr><td><code>query_variants_ru(query)</code></td><td>Формирует варианты выражения MATCH: точный запрос; для 2+ слов — соединение через <code>AND</code>; префиксный вариант (<code>слово</code> без последних 3 символов со звёздочкой)</td></tr><tr><td><code>search_knowledge_rows(conn, query, limit)</code></td><td>Обходит варианты, объединяет результаты без дублей, соблюдает лимит, при ошибке FTS5 переходит на прежний поиск <code>LIKE</code></td></tr><tr><td>Константы <code>MORPH_MIN_LEN=6</code>, <code>MORPH_STRIP=3</code></td><td>Слова короче 6 символов не изменяются; отсекается 3 символа</td></tr></table>
+<br>
+<p>Правила безопасности реализации:</p>
+<br>
+<p>1. FTS5 <strong>не поддерживает скобочные группы</strong> — варианты выполняются отдельными запросами</p>
+<p>   MATCH и объединяются в коде, а не одним сложным выражением.</p>
+<p>2. Слова-операторы FTS5 (<code>AND</code>, <code>OR</code>, <code>NOT</code>, <code>NEAR</code>) и любые спецсимволы в запросе</p>
+<p>   означают &#171;сложный запрос&#187; — такой запрос передаётся без изменений.</p>
+<p>3. Первый вариант — исходный запрос: поведение поиска не ухудшается, морфология только</p>
+<p>   добавляет результаты.</p>
+<br>
+<p><strong>Проверка:</strong></p>
+<br>
+<table><tr><th>Проверка</th><th>Результат</th></tr><tr><td><code>C:\AIS\AI\Prod\scripts\ais_catalog_mcp\morph_test.py</code> (13 случаев по рабочей базе)</td><td>ошибок 0; &#171;сканирования&#187; → 4 записи</td></tr><tr><td><code>C:\AIS\AI\Prod\scripts\ais_catalog_mcp\mcp_live_check.py</code> (настоящий JSON-RPC, свой экземпляр сервера)</td><td>код 0; сервер v1.28.0; &#171;сканирования&#187; → 4 записи</td></tr><tr><td>Регрессии</td><td>нет: запросы с точными формами, многословные и <code>OR</code>-запросы возвращают те же результаты</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>5. П4 — параллельные агенты</h2>
+<br>
+<p><strong>Координация уже реализована</strong> сервисом <code>C:\AIS\AI\Konflikt\</code>: инструменты <code>kf_*</code></p>
+<p>(регистрация, heartbeat, занятие и освобождение юнитов, проверка ресурса перед записью,</p>
+<p>предложения и подтверждения, доска сообщений, эскалация), срок жизни сессии — 60 минут,</p>
+<p>для человека есть шорткат <code>C:\AIS\AI\Konflikt\kf-check.bat</code>.</p>
+<br>
+<p>Правила совместной работы:</p>
+<br>
+<p>- перед записью в спорную зону <code>C:\AIS\AI\Prod\services\Katalog\data\**</code> обязателен</p>
+<p>  <code>kf_check</code>; договорённости принимаются через <code>kf_propose</code> / <code>kf_ack</code>;</p>
+<p>- чужие зоны и юниты не трогаются без явного согласия на доске.</p>
+<br>
+<p><strong>Изоляция через git worktree отложена сознательно:</strong> справочник AI-AGENTS (тема 1.12)</p>
+<p>указывает, что она оправдана при 3+ параллельных задачах. Триггер внедрения: появление</p>
+<p>третьей параллельной сессии или ситуация, когда две сессии начали писать в один файл.</p>
+<br>
+<p>---</p>
+<br>
+<h2>6. Поколения процессов MCP: диагностика и очистка</h2>
+<br>
+<p><strong>Симптом:</strong> код MCP-сервера изменён, но инструмент отвечает по старому поведению.</p>
+<br>
+<p><strong>Причина (установлена фактически 23.09.2026):</strong> <code>opencode-cli.exe</code> работает как служба</p>
+<p>(<code>opencode-cli.exe serve --service</code>) и переживает закрытие окна приложения. При</p>
+<p>переподключении он поднимает новое поколение дочерних MCP-процессов, но старое не</p>
+<p>завершает. За день накопились 5 поколений и 87 процессов Python; вызовы уходили в</p>
+<p>поколение, запущенное за 4 часа до последнего.</p>
+<br>
+<p><strong>Способы применить правку к MCP-серверу:</strong></p>
+<br>
+<p>1. Очистить старые поколения: <code>C:\AIS\AI\Prod\scripts\mcp_process_gc.bat --cleanup --yes</code></p>
+<p>   — служба поднимает новое поколение при следующем подключении.</p>
+<p>2. Полный сброс: завершить в Диспетчере задач службу <code>opencode-cli.exe serve --service</code></p>
+<p>   и открыть OpenCode заново (текущая сессия прерывается).</p>
+<p>3. Привязка инструментов восстанавливается в <strong>новом чате</strong>. Если инструменты исчезли</p>
+<p>   (<code>Unknown tool ...</code>), перезапуск окна не помогает — нужен новый чат.</p>
+<br>
+<p><strong>Диагностика (только чтение):</strong></p>
+<br>
+<pre>
+C:\AIS\AI\Prod\scripts\mcp_process_gc.bat
+
+</pre>
+<br>
+<p>Печатает поколения процессов по каждому MCP-серверу и число лишних. Очистка требует</p>
+<p>явного <code>--yes</code>; без него выполняется только отчёт.</p>
+<br>
+<p><strong>Категорически нельзя</strong> завершать &#171;все процессы Python&#187;: в списке есть</p>
+<p><code>av_monitor.py loop</code> — наблюдатель антивирусных удалений (защита каталога, R7/R8), а также</p>
+<p>штатные пары &#171;venv-redirector → Python312&#187; (это один сервер, а не дубли). Скрипт</p>
+<p>исключает их по имени, а также не трогает CLI-хост и процессы PowerShell.</p>
+<br>
+<p><strong>Побочный эффект остановки процессов:</strong> инструменты MCP текущей сессии отвязываются</p>
+<p>(восстанавливаются в новом чате). Данные при этом не теряются — см. следующий раздел.</p>
+<br>
+<p>---</p>
+<br>
+<h2>7. Резервные копии баз знаний</h2>
+<br>
+<p>Скрипт: <code>C:\AIS\AI\Prod\scripts\db_backup.py</code> (Python, стандартная библиотека).</p>
+<p>Копии: <code>C:\AIS\AI\Prod\archives\KNOWLEDGE-BACKUP\</code> (вне системы контроля версий).</p>
+<br>
+<p>Копирование выполняется через механизм резервного копирования SQLite, поэтому снимок</p>
+<p>согласован даже при активном журнале WAL, а источник не требуется останавливать. После</p>
+<p>копирования выполняется проверка целостности.</p>
+<br>
+<p>Когда применять: перед остановкой или перезапуском процессов MCP, перед массовой чисткой</p>
+<p>базы, после серии крупных записей знаний.</p>
+<br>
+<p>Выполнено 23.09.2026: две серии копий, по три базы (<code>knowledge.db</code> базы знаний — 157</p>
+<p>записей, <code>knowledge.db</code> opencode-mcp — 124 записи, <code>objects.db</code> — 8484 объекта), проверка</p>
+<p>целостности — <code>ok</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>8. Что подтверждено фактически (23.09.2026)</h2>
+<br>
+<table><tr><th>Проверка</th><th>Результат</th></tr><tr><td>Запрет записи <code>.ps1</code> глобальным правилом</td><td>запись отклонена приложением, файл не создан</td></tr><tr><td>Морфология поиска по знаниям (живой сервер по JSON-RPC)</td><td>&#171;сканирования&#187; → 4 записи (было 0), регрессий нет</td></tr><tr><td>Git pre-commit на секретах</td><td>секрет в подготовленном файле блокирует коммит</td></tr><tr><td>Резервные копии баз знаний</td><td>3 базы, проверка целостности <code>ok</code></td></tr><tr><td>Поколения процессов MCP</td><td>одно поколение, лишних процессов 0 (было 87 процессов Python)</td></tr><tr><td>Наблюдатель антивирусных удалений</td><td>работает, не затронут</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>9. Обслуживание: краткие команды</h2>
+<br>
+<table><tr><th>Задача</th><th>Команда / файл</th></tr><tr><td>Приёмка по спеке</td><td><code>C:\AIS\AI\Prod\scripts\spec_check.bat &lt;путь к spec.md&gt;</code></td></tr><tr><td>Сборка pre-commit</td><td><code>dotnet build C:\AIS\AI\Prod\scripts\PreCommitHook\PreCommitHook.csproj -c Release</code></td></tr><tr><td>Проверка морфологии</td><td><code>C:\AIS\AI\Prod\scripts\ais_catalog_mcp\.venv\Scripts\python.exe C:\AIS\AI\Prod\scripts\ais_catalog_mcp\morph_test.py</code></td></tr><tr><td>Проверка сервера по протоколу</td><td><code>python C:\AIS\AI\Prod\scripts\ais_catalog_mcp\mcp_live_check.py</code></td></tr><tr><td>Поколения процессов MCP</td><td><code>C:\AIS\AI\Prod\scripts\mcp_process_gc.bat</code> (отчёт) / <code>--cleanup --yes</code></td></tr><tr><td>Копия баз знаний</td><td><code>python C:\AIS\AI\Prod\scripts\db_backup.py</code></td></tr><tr><td>Бэкап конфигов (шифрованный)</td><td><code>python C:\AIS\AI\Prod\scripts\json-guard.py backup</code></td></tr><tr><td>Сводка состояния КОНФЛИКТ</td><td><code>C:\AIS\AI\Konflikt\kf-check.bat</code></td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>10. Принятые решения и их границы</h2>
+<br>
+<table><tr><th>Решение</th><th>Основание</th><th>Когда пересмотреть</th></tr><tr><td>Векторный поиск и RAG не внедряются</td><td>корпус знаний мал (157 записей), поиск уже есть, инфраструктура не окупается</td><td>при росте базы знаний до тысяч записей или появлении задач семантического поиска по коду</td></tr><tr><td>Git worktree-оркестрация отложена</td><td>окупается от 3+ параллельных задач</td><td>при третьей параллельной сессии или конфликтах за один файл</td></tr><tr><td>Морфология через префиксные варианты, а не полноценный стеммер</td><td>покрывает основные окончания при нулевой инфраструктуре; проверено, регрессий нет</td><td>при жалобах на &#171;шумные&#187; результаты — переход к стеммеру Snowball</td></tr><tr><td>Правки MCP применяются через очистку поколений</td><td>служба <code>opencode-cli.exe serve --service</code> переживает перезапуск окна</td><td>при появлении штатного механизма перезапуска MCP-серверов в OpenCode</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>11. Связанные документы</h2>
+<br>
+<table><tr><th>Документ / источник</th><th>Путь</th></tr><tr><td>Правила проекта (в т. ч. разделы П2, П3, поколения MCP)</td><td><code>C:\AIS\AI\Prod\AGENTS.md</code></td></tr><tr><td>Документация MCP-сервисов</td><td><code>C:\AIS\AI\Prod\docs\service-documentation.md</code></td></tr><tr><td>Архитектура секретов и бэкапов</td><td><code>C:\AIS\AI\Prod\docs\secrets-architecture.md</code></td></tr><tr><td>Главный указатель документации</td><td><code>C:\AIS\AI\Prod\docs\master-index.md</code></td></tr><tr><td>Справочник рекомендаций AI-AGENTS (темы 1.5, 1.6, 1.12, 1.15)</td><td><code>C:\AIS\AI\docs\ai-agents\src\01-technologies.md</code></td></tr><tr><td>Сервис координации КОНФЛИКТ</td><td><code>C:\AIS\AI\Konflikt\README.md</code></td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>12. Кодировка текстовых файлов: почему `.md` без BOM опасен</h2>
+<br>
+<p><strong>Находка (24.09.2026, при переносе SDD-сервиса в новый проект).</strong> Ранее в таблице</p>
+<p>кодировок было указано &#171;<code>.md</code> — UTF-8 без BOM&#187;. Фактическая проверка показала, что</p>
+<p>правило неточное: файлы <code>.md</code> без BOM читаются <strong>неоднозначно</strong>.</p>
+<br>
+<p><strong>Эксперимент.</strong> Один и тот же файл UTF-8 <strong>без BOM</strong> с русским текстом прочитан</p>
+<p>командой <code>Get-Content -Raw</code> (PowerShell 5.1, системная ANSI-страница <code>windows-1251</code>)</p>
+<p>в двух разных процессах:</p>
+<br>
+<table><tr><th>Среда чтения</th><th>Коды первых символов (&#171;Свод…&#187;)</th><th>Результат</th></tr><tr><td>Сеанс PowerShell (консоль <code>cp866</code>)</td><td>1056, 1038, 1056, 1030</td><td><strong>кракозябры</strong> (&#171;Рј&#187; вместо &#171;Св&#187;)</td></tr><tr><td>Дочерний процесс <code>powershell.exe</code></td><td>1057, 1074, 1086, 1076</td><td>корректно</td></tr><tr><td><strong>Тот же файл с BOM</strong> — в обеих средах</td><td>1057, 1074, 1086, 1076</td><td><strong>всегда корректно</strong></td></tr></table>
+<br>
+<p><strong>Вывод:</strong> отсутствие BOM делает кодировку <code>.md</code> зависимой от того, кто читает файл.</p>
+<p>Два риска:</p>
+<br>
+<p>1. <strong>Порт файла при перезаписи.</strong> Если прочитанный без BOM файл записать обратно командой</p>
+<p>   PowerShell (<code>Set-Content</code>, <code>Add-Content</code>, <code>&gt;&gt;</code>) без явной кодировки, русский текст</p>
+<p>   сохранится повреждённым — исходник восстановить будет нечем.</p>
+<p>2. <strong>Неоднозначность для потребителей .NET/C#.</strong> В проекте уже фиксировалось, что <code>.md</code></p>
+<p>   без BOM, фактически сохранённые в CP1251, при чтении через <code>Encoding.UTF8</code> дают</p>
+<p>   &#171;двойную кодировку&#187; (<code>C:\AIS\AI\Prod\docs\katalog-av-attack.md</code>).</p>
+<br>
+<p>**Итоговое правило (исправлено в <code>C:\AIS\AI\Prod\AGENTS.md</code> и</p>
+<p><code>C:\AIS\AI\Prod\.opencode\preflight.mdc</code>):**</p>
+<br>
+<table><tr><th>Категория <code>.md</code></th><th>BOM</th><th>Примеры</th></tr><tr><td>Читает или пишет PowerShell 5.1</td><td><strong>обязателен</strong></td><td><code>AGENTS.md</code>, <code>rules\changelog.md</code>, <code>docs\*.md</code> (их читает <code>Convert-Docs.ps1</code> без указания кодировки)</td></tr><tr><td>Только чтение редактором или LLM</td><td>допустимо без BOM</td><td><code>openspec\project.md</code>, <code>openspec\specs\_template.md</code>, <code>.opencode\skills\openspec-skill\SKILL.md</code></td></tr></table>
+<br>
+<p><strong>Следствие для SDD-сервиса:</strong> файл спеки проверяется блоками <code>check</code> на наличие и</p>
+<p>содержимое (<code>exists</code>, <code>contains</code>), а проверку <code>nobom</code> применять к спекам не следует —</p>
+<p>она проверяет не кодировку, а проектное соглашение, которое для них не действует.</p>
+<p>Проверку <code>bom</code> стоит применять к файлам из первой категории (например, к <code>AGENTS.md</code>).</p>
+<br>
+<p>---</p>
+<br>
+<h2>13. Как применить SDD в уже работающей сессии</h2>
+<br>
+<p>Правила из <code>C:\AIS\AI\Prod\AGENTS.md</code> и скилл <code>openspec-skill</code> лежат в проекте, но</p>
+<p><strong>контекст ранее запущенной сессии их не подхватит автоматически</strong>: правила читаются при</p>
+<p>старте сессии. Поэтому есть два рабочих пути.</p>
+<br>
+<h3>Путь 1. Новая сессия (предпочтительный)</h3>
+<br>
+<p>Открыть новый чат в том же окне проекта и передать короткое задание:</p>
+<br>
+<p>&gt; Применяй SDD/OpenSpec по разделу &#171;Spec-Driven Development&#187; в</p>
+<p>&gt; <code>C:\AIS\AI\Prod\AGENTS.md</code> и методике</p>
+<p>&gt; <code>C:\AIS\AI\Prod\.opencode\skills\openspec-skill\SKILL.md</code>. Спека обязательна ДО кода:</p>
+<p>&gt; <code>C:\AIS\AI\Prod\openspec\changes\&lt;КЛЮЧ&gt;\spec.md</code> из шаблона</p>
+<p>&gt; <code>C:\AIS\AI\Prod\openspec\specs\_template.md</code>. Согласуй со мной сводку (цель + R + S) до</p>
+<p>&gt; реализации. Приёмка — прогон</p>
+<p>&gt; <code>C:\AIS\AI\Prod\scripts\spec_check.bat &lt;spec.md&gt;</code> (код 0).</p>
+<br>
+<h3>Путь 2. Инструкция в текущую сессию</h3>
+<br>
+<p>Вставить тот же текст в существующий чат. Если у сессии отключены MCP-инструменты</p>
+<p>(<code>Unknown tool</code>), инструкцию на доске КОНФЛИКТ она не прочитает — тогда нужен именно</p>
+<p>текст от пользователя, а heartbeat и claim выполняются через CLI:</p>
+<p><code>python C:\AIS\AI\Konflikt\konflikt.py heartbeat &lt;актор&gt;</code>.</p>
+<br>
+<h3>Что делать с уже сделанной работой</h3>
+<br>
+<p>Спека, написанная после кода, — отчёт, а не SDD (см. раздел &#171;Ловушки&#187; методики).</p>
+<p>Поэтому:</p>
+<br>
+<p>- <strong>уже реализованное</strong> описывается фактами в отчёте и точке возобновления</p>
+<p>  (<code>C:\AIS\1 Release\&lt;задача&gt;\Describe\</code>, <code>C:\AIS\AI\Prod\docs\*.md</code>) — дублировать это в</p>
+<p>  <code>openspec\changes\</code> не нужно;</p>
+<p>- <strong>спека заводится на следующий инкремент</strong> (то, что ещё не сделано), и с неё начинается</p>
+<p>  цикл: спека → согласование → код → приёмка.</p>
+<br>
+<h3>Ограничения раннера приёмки (важно для планирования проверок)</h3>
+<br>
+<p>Поддерживаются только два типа блоков:</p>
+<br>
+<table><tr><th>Тип</th><th>Что проверяет</th><th>Чего не может</th></tr><tr><td><code>file</code></td><td>наличие, отсутствие, BOM, содержимое, отсутствие содержимого</td><td>запуск программ</td></tr><tr><td><code>sql</code></td><td>число строк, значение, вхождение — в базе Sybase</td><td>файлы не-Сибас (JSON, логи кэша)</td></tr></table>
+<br>
+<p>Следствия для практики:</p>
+<br>
+<p>- проверки вида &#171;запустить скрипт и убедиться в выводе&#187; (например, аудит триггер-токенов,</p>
+<p>  сканирование на символ замены <code>U+FFFD</code>, регенерация кэша) **автоматикой не</p>
+<p>  покрываются** — их либо принимают вручную по чек-листу &#171;Критерии готовности&#187;, либо</p>
+<p>  раннер дополняется типом <code>cmd</code> (запуск команды, проверка кода возврата и/или текста</p>
+<p>  вывода);</p>
+<p>- проверки по <code>Katalog\data</code> (кеш описаний) — только <code>file</code> (наличие/отсутствие) и</p>
+<p>  <code>sql</code> (если данные попали в Sybase); JSON-кеш напрямую не проверяется;</p>
+<p>- если сценарий нельзя описать блоком <code>check</code>, это не повод отказываться от сценария —</p>
+<p>  ранник печатает покрытие <code>M/N</code>, и разницу закрывают ручной проверкой.</p>
+<br>
+<h3>Обязательный шаг для сессий, работающих с кириллицей</h3>
+<br>
+<p>Если сессия правит <code>.cs</code>/<code>.py</code>, которые <strong>читают</strong> <code>.md</code> (например, разбор документов в</p>
+<p>каталог), знать про кодировку из раздела 12 и про особенность .NET: в .NET 6 вызов</p>
+<p><code>Encoding.GetEncoding(1251)</code> выбрасывает <code>NotSupportedException</code>, пока не подключён пакет</p>
+<p><code>System.Text.Encoding.CodePages</code> и не вызван</p>
+<p><code>Encoding.RegisterProvider(CodePagesEncodingProvider.Instance)</code>. Без этого &#171;умный&#187;</p>
+<p>декодер молча уходит в <code>catch</code> и возвращает пустую строку — русские тексты выглядят</p>
+<p>пустыми или с символом замены <code>U+FFFD</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>14. Дефект П2: `core.hooksPath` перекрыл `.git/hooks` (найдено 29.09.2026)</h2>
+<br>
+<p><strong>Суть.</strong> Установленный 23.09.2026 хук лежал в <code>C:\AIS\AI\Prod\.git\hooks\pre-commit</code>,</p>
+<p>но в репозитории задана локальная настройка <code>core.hooksPath = scripts/</code>. При заданном</p>
+<p><code>core.hooksPath</code> git берёт хуки <strong>только</strong> оттуда, а <code>.git\hooks</code> полностью игнорирует —</p>
+<p>хук молча не выполнялся. Дополнительно выяснилось, что в каталоге <code>scripts/</code> файла</p>
+<p><code>pre-commit</code> (без расширения) нет вообще, то есть активного pre-commit хука в проекте</p>
+<p>не существовало; глобальный пользовательский хук</p>
+<p>(<code>C:\Users\vchaga\.config\git\hooks\secrets-scan.sh</code>) той же настройкой тоже</p>
+<p>перекрыт.</p>
+<br>
+<p><strong>Как обнаружено.</strong> При сборке комплекта переноса автотест сканера дал неожиданные</p>
+<p>результаты, а отладочный запуск показал сообщения чужого сканера (<code>SECRET-SCAN: …</code>) —</p>
+<p>значит, исполнялся не тот хук.</p>
+<br>
+<p><strong>Исправление.</strong></p>
+<br>
+<p>1. Хук обёрнут в переносимую форму: путь к сканеру ищется относительно самого файла</p>
+<p>   (уровни <code>../..</code>, <code>..</code>, <code>.</code>), поэтому он работает и в <code>.git/hooks</code>, и в <code>scripts/</code>.</p>
+<p>2. Хук установлен по фактическому <code>core.hooksPath</code> → <code>C:\AIS\AI\Prod\scripts\pre-commit</code>.</p>
+<p>3. Сканер доработан против ложных срабатываний (значение короче 8 символов; плейсхолдеры</p>
+<p>   и подстановки пропускаются; пример в кавычках-кодах внутри <code>.md</code> пропускается; список</p>
+<p>   исключений <code>pre-commit.allow.txt</code>). Закрыта реальная дыра: секрет вида</p>
+<p>   <code>cfg[&quot;password&quot;] = &quot;...&quot;</code> раньше не обнаруживался.</p>
+<p>4. Добавлен автотест <code>C:\AIS\AI\Prod\scripts\PreCommitHook\selftest_hook.py</code>: 9 кейзов,</p>
+<p>   результат — расхождений 0.</p>
+<p>5. Правило <code>core.hooksPath</code> записано в <code>C:\AIS\AI\Prod\AGENTS.md</code> (раздел &#171;Хуки и</p>
+<p>   permissions&#187;) и в методику комплекта.</p>
+<br>
+<p><strong>Проверка.</strong> Макет репозитория с <code>core.hooksPath=scripts</code>: коммит с</p>
+<p><code>cfg[&quot;password&quot;] = &quot;abc123secret&quot;</code> отменён (код 1); чистые примеры документации, маски и</p>
+<p>короткие значения проходят.</p>
+<br>
+<p><strong>Вывод для переноса:</strong> установщик комплекта определяет <code>core.hooksPath</code> и кладёт хук</p>
+<p>именно туда, а в отчёте печатает выбранный путь.</p>
+<br>
+<p>---</p>
+<br>
+<h2>15. Комплект переноса на другой проект и ПК</h2>
+<br>
+<p><strong>Расположение:</strong> <code>C:\AIS\AI\Prod\dist\sdd-kit\</code> (README: <code>README.md</code> + <code>.html</code> + <code>.pdf</code>).</p>
+<br>
+<p><strong>Состав:</strong> установщик (<code>install.bat</code> / <code>install.py</code>), конституция-шаблон, шаблон спеки,</p>
+<p>скилл методики, раннер приёмки <code>spec_check</code>, обслуживающие скрипты (<code>db_backup</code>,</p>
+<p><code>mcp_process_gc</code>), пример спеки, документация, опциональная часть со сканером секретов и</p>
+<p>автотестом.</p>
+<br>
+<p><strong>Что сделано для переносимости.</strong></p>
+<br>
+<table><tr><th>Источник проблемы</th><th>Решение в комплекте</th></tr><tr><td>Абсолютные пути <code>C:\AIS\...</code> в скриптах и правилах</td><td>раннер сам вычисляет корень проекта; лаунчеры ищут Python относительно себя; в текстах — относительные пути</td></tr><tr><td>Жёсткие настройки БД (сервер, логин, клиент, кодировка, DPAPI-entropy)</td><td>файл <code>spec_check.config.json</code> с необязательными ключами и откатом к значениям по умолчанию; ошибочные значения отбрасываются с предупреждением</td></tr><tr><td><code>cp1251</code> как единственная кодировка SQL</td><td>ключ <code>sql_encoding</code></td></tr><tr><td>Поведение при перезаписи существующих файлов</td><td>копия в <code>&lt;проект&gt;\.sdd-kit-backup\&lt;метка&gt;\</code>, идентичные файлы не трогаются, конституция не перезаписывается, фрагмент правил не дублируется</td></tr><tr><td>Хук в <code>.git\hooks</code> при заданном <code>core.hooksPath</code></td><td>установщик определяет действующий каталог хуков и сообщает его в отчёте</td></tr><tr><td>Ложные срабатывания сканера секретов на документации</td><td>порог длины, плейсхолдеры, пропуск примеров в кавычках-кодах, <code>pre-commit.allow.txt</code>, автотест</td></tr></table>
+<br>
+<p><strong>Установка (3 шага).</strong></p>
+<br>
+<pre>
+dist\sdd-kit\install.bat --project &lt;проект&gt; --project-name &quot;Имя&quot; --verify
+
+&lt;заполнить openspec\project.md и spec_check.config.json&gt;
+
+&lt;проект&gt;\scripts\spec_check.bat &lt;проект&gt;\samples\spec-example.md
+
+</pre>
+<br>
+<p><strong>Проверено фактически (29.09.2026):</strong> установка в чистый проект — конституция с</p>
+<p>подстановкой имени, конфиги, <code>AGENTS.md</code> с разделом SDD, записи в <code>.gitignore</code>, пример</p>
+<p>спеки; прогон примера — <code>OK=3 FAIL=0 SKIP=1</code>, покрытие 2/2, код 0; повторная установка —</p>
+<p>тихая, без бэкапов; опциональная часть в репозитории с <code>core.hooksPath=scripts</code> — сборка</p>
+<p>сканера, автотест 9/9, коммит с секретом отменён. Регрессия в исходном проекте не</p>
+<p>возникла: <code>spec_check.bat</code> даёт те же коды (0 / 1), <code>db_backup.py</code> копирует базы,</p>
+<p><code>mcp_process_gc.bat</code> работает.</p>
+<br>
+<p><strong>Что в комплект сознательно не вошло:</strong> база знаний проекта и её MCP-серверы, секреты,</p>
+<p>глобальные настройки редактора (запрет <code>.ps1</code> переносится вручную, с бэкапом конфига),</p>
+<p>справочник AI-AGENTS (глоссарий) — при необходимости отдельным пакетом вместе с</p>
+<p>корпусом документов.</p>
+<br>
+<br>
+<br>
+</body></html>

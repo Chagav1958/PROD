@@ -1,6 +1,6 @@
-# Проект AIS Release Preparation — Главный том документации
+﻿# Проект AIS Release Preparation — Главный том документации
 
-> **Версия:** 1.0 от 07.08.2026
+> **Версия:** 1.1 от 23.09.2026
 > **Назначение:** единая точка входа в документацию проекта. Содержит указатели на все сервисы, объекты, правила, MCP-сервера, плагины и подсистемы.
 
 ---
@@ -26,7 +26,7 @@
 | Сервис | Файл | Назначение | Документация |
 |--------|------|-----------|-------------|
 | **МОРДА2** (СТАНДАРТ2) | `bin\Prod-GUI_STANDART2.ps1` | Главное окно подготовки релизов (19 операций) | [morda2.html](services/morda2.html) + [.pdf](services/morda2.pdf) |
-| **DLLM** | `scripts\Show-LLMs.ps1` | Диалоговое окно управления LLM-моделями | `services/dllm.md` (планируется) |
+| **DLLM** | `scripts\Show-LLMs.exe` | Диалоговое окно управления LLM-моделями (C#, данные из `config\llm_models.json`) | [dllm.md](services/dllm.md) |
 | **TaskPlan** | `scripts\Show-TaskPlanGUI.ps1` | Планировщик задач с WPF-интерфейсом | `services/taskplan.md` (планируется) |
 | **ПРОДОБР** | `scripts\Show-ProdObr-GUI.ps1` | Мониторинг обработки задач с прогресс-барами | `services/prodobr.md` (планируется) |
 | **ObjectInfo** | `bin\Show-ObjectInfo.bat` | Справочник объектов PB/SQL с зависимостями | `services/objinfo.md` (планируется) |
@@ -59,6 +59,7 @@
 | **sybase-docs** | `-m sybase_mcp.server` | Документация Sybase ASE 15.5 и PB 12.5 | [mcp-servers.html](services/mcp-servers.html) + [.pdf](services/mcp-servers.pdf) |
 | **atlassian** | `mcp-atlassian` | Доступ к Jira и Confluence (только чтение) | [mcp-servers.html](services/mcp-servers.html) + [.pdf](services/mcp-servers.pdf) |
 | **ews** | `run_server.py` | Доступ к Exchange/Outlook (почта, календарь, контакты) | [mcp-servers.html](services/mcp-servers.html) + [.pdf](services/mcp-servers.pdf) |
+| **Обслуживание MCP** | `scripts\mcp_process_gc.bat` | Поколения процессов MCP, применение правок к серверам, диагностика и очистка | [ai-agents-implementation.html](ai-agents-implementation.html) + [.pdf](ai-agents-implementation.pdf) |
 
 ---
 
@@ -100,6 +101,7 @@
 | `rules\changelog.md` | История изменений и исправленных багов |
 | `rules\pending-tasks.md` | Отложенные задачи |
 | `rules\testing-rules.md` | Правила тестирования |
+| `docs\ai-agents-implementation.md` | Внедрение рекомендаций AI-AGENTS (П1–П4): проверки по спеке, защита `.ps1` и pre-commit, морфология поиска по знаниям, поколения процессов MCP |
 
 ---
 

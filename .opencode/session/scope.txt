@@ -1,18 +1,6 @@
-C:\AIS\AI\Prod\tasks\dwDebug
-C:\AIS\AI\Prod\PB_Current\_dwdebugger
-C:\AIS\AI\Prod\PB_Main\dwdebugger
-C:\AIS\AI\Prod\rules\pending-tasks.md
+C:\AIS\AI\Prod\bin
+C:\Users\vchaga\Desktop\ПРОД
 C:\AIS\AI\Prod\temp
-C:\AIS\AI\Prod\reports
-C:\AIS\AI\Prod\MCP_DIAG\
-C:\AIS\AI\Prod\config\
-C:\AIS\AI\Prod\opencode.jsonc
-C:\AIS\AI\Prod\.gitignore
+C:\AIS\AI\Prod\rules
 C:\AIS\AI\Prod\AGENTS.md
-C:\AIS\AI\Prod\scripts\SetupSecrets\
-C:\AIS\AI\Prod\scripts\Setup-Secrets.bat
-C:\AIS\AI\Prod\docs\secrets-architecture.md
-C:\AIS\AI\Prod\docs\secrets-architecture.html
-C:\AIS\AI\Prod\docs\secrets-architecture.pdf
-C:\Users\vchaga\.config\opencode\
-C:\Users\vchaga\.ais-secrets\
+C:\AIS\1 Release\SYBASE-19922\

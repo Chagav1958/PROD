@@ -7,7 +7,7 @@ table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #c
 th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
 <h1>DLLM — Диалоговое окно управления LLM-моделями</h1>
 <br>
-<p>&gt; <strong>Версия:</strong> 1.0 от 07.08.2026</p>
+<p>&gt; <strong>Версия:</strong> 2.2 от 01.10.2026 (лимиты аккаунтов, панель аккаунтов, копирование ключа)</p>
 <p>&gt; <strong>Родительский том:</strong> <a href="../master-index.md">Главный том документации</a></p>
 <br>
 <p>---</p>
@@ -16,36 +16,79 @@ th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</s
 <br>
 <p>DLLM (Диалоговое окно LLM) — WPF-интерфейс для просмотра, управления и тестирования языковых моделей, подключённых через провайдеры OpenCode.</p>
 <br>
-<p><strong>Файл:</strong> <code>scripts\Show-LLMs.ps1</code> (1625 строк)</p>
+<p><strong>Готовый файл:</strong> <code>scripts\Show-LLMs.exe</code> (запускается командой <strong>DLLM</strong>)</p>
+<p><strong>Исходник (C#):</strong> <code>scripts\Show-LLMs-CS\</code> (<code>Show-LLMs.csproj</code>, <code>Models.cs</code>, <code>MainWindow.xaml</code>, <code>MainWindow.xaml.cs</code>)</p>
 <br>
 <p>---</p>
 <br>
 <h2>2. Возможности</h2>
 <br>
-<p>- <strong>Список моделей</strong> — таблица всех LLM с полями: название, доступность, рейтинг PB/SQL, цена, контекст</p>
-<p>- <strong>Сортировка и фильтрация</strong> — по цене, интеллекту, рассуждениям, скорости</p>
-<p>- <strong>Кнопка &#171;Проверить все&#187;</strong> — автоматическая проверка доступности всех моделей через API</p>
-<p>- <strong>Смена текущей модели</strong> — выбор основной и малой моделей для OpenCode</p>
-<p>- <strong>Статистика</strong> — счётчики: всего, работоспособно, недоступно</p>
-<p>- <strong>Process-ключи</strong> — отображение предупреждений об API-ключах из process environment</p>
+<p>- <strong>Список моделей</strong> — таблица со столбцами: название, провайдер, группа, пиктограммы (изображения/код), PB, SQL, PROD, цена, лимиты, мощность, рассуждение, разрешённые модальности, ID, статус, время проверки, причина.</p>
+<p>- <strong>Цветовая подсветка строк:</strong> недоступна — светло-розовый; доступна и бесплатна — светло-зелёный; доступна, дорогая и мощная — светло-серый.</p>
+<p>- <strong>Сортировка:</strong> клик по заголовку любой колонки (в т.ч. с пиктограммами) в обе стороны; плюс 3-уровневая сортировка через выпадающие списки (включая поля &#171;Изображения&#187; и &#171;Код&#187;).</p>
+<p>- <strong>Копирование:</strong> поля &#171;Название LLM&#187;, &#171;Провайдер&#187;, &#171;ID модели&#187; выделяются и копируются.</p>
+<p>- <strong>Кнопка &#171;Проверить все&#187;</strong> — реальный HTTP-тест доступности всех моделей (Zen/Go через <code>chat/completions</code>, Google через <code>generateContent</code>).</p>
+<p>- <strong>Колонка &#171;Остаток&#187; — прозрачный 3D-прогресс-бар</strong> (шаблон <code>QuotaBarTemplate</code>): израсходованная часть — светло-розовый градиент, оставшаяся — светло-синий, сверху глянцевый блик; полупрозрачные (~60% альфа). Модели без данных от API — пустой светло-серый бар. Tooltip — полный текст (час/неделя/месяц + сбросы). Сортируется по колонке (модели без данных — в конец).</p>
+<p>- <strong>Колоны &#171;Остаток&#187; и &#171;Аккаунт&#187; смещены вправо</strong> — в самом конце таблицы (после &#171;Причина&#187;).</p>
+<p>- <strong>Колонка &#171;Аккаунт&#187;</strong> — скрывается автоматически, если данных нет ни у одной модели (<code>ApplyColumnVisibility</code>); при наличии ключей в <code>opencode.db</code> показывается сразу при старте (не только после &#171;Проверить все&#187;). Маска ключа для понимания, под каким доступом идёт работа.</p>
+<p>  - <strong>Free-модели Zen</strong> (<code>mimo-v2.<em>-free</code>, <code>nemotron-</em>-free</code>, <code>big-pickle</code>): API остаток <strong>не сообщает</strong> (403 <code>FreeTierError</code> без данных; все пути <code>/usage</code> на Zen — 404) — пустой серый ПБ; лимит виден внутри GUI OpenCode и на <code>console.opencode.ai</code>.</p>
+<p>  - Суточное исчерпание free-лимита (429) → статус &#171;До завтра&#187;, ПБ полностью розовый, tooltip &#171;суточный лимит исчерпан — восстановится &lt;время&gt;&#187; (<code>TryExtractReset</code>).</p>
+<p>  - <strong>Zen pay-as-you-go</strong>: API лимита нет; при 402 → ПБ полностью розовый, tooltip &#171;Баланс: 0 (исчерпан)&#187;.</p>
+<p>- <strong>Колонка &#171;Аккаунт&#187; + панель &#171;Аккаунты&#187; внизу окна</strong> — под каким доступом идёт работа: маска ключа (<code>oc_sk_38b3...F6mR</code>). Ключ читается из <code>opencode.db</code> (приоритет: БД → <code>auth.json</code> → env).</p>
+<p>- <strong>Кнопка &#171;Копировать ключ&#187;</strong> — копирует полный API-ключ выбранного провайдера в буфер и показывает, <strong>куда добавлять деньги</strong>: Zen/Go — <code>console.opencode.ai</code>, Google — <code>aistudio.google.com</code>. Полный ключ нигде не логируется.</p>
+<p>- <strong>Смена текущей модели</strong> — запись <code>model</code>/<code>small_model</code> в <code>~/.config/opencode/opencode.jsonc</code>.</p>
+<p>- <strong>Кэш результатов</strong> — <code>temp\llm_test_results.json</code>; <strong>лог</strong> — <code>tech_journal_*.log</code>.</p>
+<p>- Две вкладки: &#171;Доступные&#187; и &#171;Все модели&#187;.</p>
 <br>
 <p>---</p>
 <br>
-<h2>3. Провайдеры (из opencode.jsonc)</h2>
+<h2>3. Источник данных</h2>
 <br>
-<table><tr><th>Провайдер</th><th>Тип</th><th>Моделей</th></tr><tr><td>RouterAI</td><td>основной, платный</td><td>6 (Claude, GPT, DeepSeek, Gemini)</td></tr><tr><td>Ollama</td><td>локальный, бесплатный</td><td>2 (Qwen, DeepSeek Coder)</td></tr><tr><td>Yandex GPT</td><td>отключён</td><td>1</td></tr><tr><td>Anthropic</td><td>отключён</td><td>1</td></tr></table>
+<p>- <strong>Каталог моделей:</strong> <code>config\llm_models.json</code> — только проверенные рабочие из РФ модели с характеристиками (<code>pb_rating</code>, <code>sql_rating</code>, <code>group</code>, <code>price</code>, <code>limit</code>, <code>modalities</code>, <code>reasoning</code>, <code>tool_call</code>). Провайдеры: <code>opencode</code> (Zen), <code>opencode-go</code>, <code>google</code>.</p>
+<p>- <strong>Текущая модель:</strong> <code>opencode.jsonc</code> (пользовательский и проектный).</p>
+<p>- Модели США (Claude/GPT/Gemini-via-Zen, Grok) исключены — недоступны из РФ (HTTP 503).</p>
 <br>
 <p>---</p>
 <br>
 <h2>4. Критерии оценки моделей</h2>
 <br>
-<table><tr><th>Параметр</th><th>Шкала</th><th>Описание</th></tr><tr><td>PB Rating</td><td>1-11</td><td>Качество анализа PowerBuilder-кода</td></tr><tr><td>SQL Rating</td><td>1-11</td><td>Качество анализа SQL/Sybase</td></tr><tr><td>Cost</td><td>$/токен</td><td>input &#215; output</td></tr><tr><td>Context</td><td>токенов</td><td>Максимальный размер контекста</td></tr><tr><td>Reasoning</td><td>bool</td><td>Поддержка рассуждений</td></tr><tr><td>Tool Call</td><td>bool</td><td>Поддержка вызова инструментов</td></tr><tr><td>Speed</td><td>строка</td><td>Оценка скорости ответа</td></tr></table>
+<table><tr><th>Параметр</th><th>Шкала</th><th>Описание</th></tr><tr><td>PB Rating</td><td>1-11</td><td>Качество анализа PowerBuilder-кода</td></tr><tr><td>SQL Rating</td><td>1-11</td><td>Качество анализа SQL/Sybase</td></tr><tr><td>PROD</td><td>0-100</td><td>Пригодность для PROD: (PB+SQL)&#215;5</td></tr><tr><td>Цена</td><td>Бесплатная / Низкая / Средняя / Высокая</td><td>Ориентировочный уровень стоимости</td></tr><tr><td>Лимиты</td><td>—</td><td>Размер контекста</td></tr><tr><td>Группа</td><td>1/2/3</td><td>1 — дешёвая, 2 — мощная недорогая, 3 — мощная</td></tr><tr><td>Рассуждение</td><td>Нет / Есть / Chain-of-Thought / Глубокое</td><td>Поддержка reasoning</td></tr></table>
 <br>
 <p>---</p>
 <br>
-<h2>5. Экономическая выгода</h2>
+<h2>5. Сборка (обновление exe)</h2>
 <br>
-<p>- <strong>Быстрый выбор модели:</strong> вместо ручного редактирования opencode.jsonc — один клик</p>
-<p>- <strong>Экономия токенов:</strong> автоматический выбор дешёвой модели для простых задач</p>
-<p>- <strong>Мониторинг доступности:</strong> кнопка &#171;Проверить все&#187; экономит ~10 минут ручной проверки</p>
+<pre>
+cd C:\AIS\AI\Prod\scripts\Show-LLMs-CS
+
+dotnet publish -c Release -v quiet
+
+</pre>
+<br>
+<p>RuntimeIdentifier, PublishSingleFile и IncludeNativeLibrariesForSelfExtract заданы в csproj —</p>
+<p>сборка сразу даёт <strong>единый self-extract exe</strong>. Скопировать</p>
+<p><code>bin\Release\net6.0-windows\win-x64\publish\Show-LLMs.exe</code> → <code>scripts\Show-LLMs.exe</code>.</p>
+<br>
+<p>&gt; <strong>Важно (Bug-067):</strong> без <code>IncludeNativeLibrariesForSelfExtract=true</code> рядом с exe нужна</p>
+<p>&gt; <code>e_sqlite3.dll</code> — без неё DLLM не читает <code>opencode.db</code> и молча откатывается на устаревший <code>auth.json</code>.</p>
+<p>&gt; Перед сборкой закрывать запущенный экземпляр (<code>Stop-Process -Name Show-LLMs</code>).</p>
+<br>
+<p>---</p>
+<br>
+<h2>6. Тестовый прогон моделей (рейтинги PB/SQL)</h2>
+<br>
+<p><code>C:\AIS\AI\Prod\temp\llm_bench.py</code> — 7 задач (PB: String(Boolean), продолжение <code>&amp;</code>, GOTO;</p>
+<p>SQL: convert/datetime, ISNULL, getdate, диалект) через реальные запросы к активному провайдеру.</p>
+<p>Результаты: <code>temp\llm_bench_results.json</code>. Прогон 01.10.2026: 5/7 моделей 10/10-9/10.</p>
+<br>
+<p>---</p>
+<br>
+<h2>7. История</h2>
+<br>
+<p>- <strong>v2.2 (01.10.2026)</strong> — остаток лимита (Go <code>/usage</code>: час/неделя/месяц + сбросы), колонки &#171;Остаток&#187; и &#171;Аккаунт&#187;, панель &#171;Аккаунты&#187;, кнопка &#171;Копировать ключ&#187; с подсказкой кабинета; распознавание 402 → &#171;Баланс исчерпан&#187;. Исправлен Bug-067: single-file exe без <code>e_sqlite3.dll</code> молча откатывался на устаревший ключ <code>auth.json</code> — теперь нативная библиотека вшивается (<code>IncludeNativeLibrariesForSelfExtract=true</code>). Whitelist/каталог синхронизированы с провайдерами (41 модель, сняты deprecated: glm-5.1, kimi-k2.6, qwen3.6-plus/3.7-max, hy4-preview и др.).</p>
+<br>
+<p>- <strong>v2.1 (28.09.2026)</strong> — чтение рабочего ключа из <code>opencode.db</code> (таблица <code>credential</code>, <code>active=1</code>), приоритет: БД → <code>auth.json</code> → переменные среды. Причина: GUI OpenCode хранит действующие ключи в базе, а <code>auth.json</code> может содержать устаревший ключ (из-за чего проверка доступности давала 402/403 при рабочих моделях). Провайдер Zen в GUI переименован в <strong>&#171;OpenCode Console&#187;</strong> (endpoint прежний — <code>opencode.ai/zen/v1</code>).</p>
+<p>- <strong>v2.0 (22.09.2026)</strong> — перевод на C# (WPF), данные вынесены в <code>config\llm_models.json</code>, добавлены цветовая подсветка, пиктограммы, копирование, сортировка по заголовкам. Старый <code>Show-LLMs.ps1</code>/<code>.pyw</code> перенесены в архив <code>scripts\_archive_pyw_ps1</code>.</p>
+<p>- <strong>v1.0 (07.08.2026)</strong> — исходная PowerShell-версия (<code>Show-LLMs.ps1</code>, 1625 строк).</p>
+<br>
 </body></html>

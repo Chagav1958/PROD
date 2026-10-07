@@ -1,6 +1,6 @@
 ---
 name: sborka-skill
-description: Сервис СБОРКА: сборка golden.exe и *.pbd, выход Exe_yyyy_mm_dd__hh_mm, режим GALAXY, объекты *_CHAGA, повышение версии в golden.srj. Используй ТОЛЬКО при команде СБОРКА, сборке exe/pbd, реже — как подэтап TASK-сессии для тестирования. Не используй для обычных задач.
+description: Сервис СБОРКА: сборка golden.exe и *.pbd, выход Exe_YYYY_MM_DD__hh_mm (единый формат имени папки комплекта), режим GALAXY, объекты *_CHAGA, повышение версии в golden.srj. Используй ТОЛЬКО при команде СБОРКА, сборке exe/pbd, реже — как подэтап TASK-сессии для тестирования. Не используй для обычных задач.
 ---
 
 # Сервис «СБОРКА»
@@ -23,9 +23,9 @@ description: Сервис СБОРКА: сборка golden.exe и *.pbd, вых
 - `C:\AIS\AI\Prod\scripts\Show-Sborka-GUI.ps1` — ДО (параметры: имя задачи, папка выгрузки, вариант 1/2)
 - OrcaScript: `C:\Program Files (x86)\Sybase\Shared\PowerBuilder\orcascr125.exe`
 
-## Выход `Exe_yyyy_mm_dd__hh_mm`
+## Выход `Exe_YYYY_MM_DD__hh_mm`
 
-- Формат имени как у `Test_*`. Если папка за дату есть — создать новую с суффиксом времени (`_hh_mm`)
+- Формат по ЕДИНОМУ правилу имени папки комплекта `<Префикс>_YYYY_MM_DD__hh_mm` (см. AGENTS.md «ЕДИНЫЙ ФОРМАТ ИМЁН ПАПОК КОМПЛЕКТОВ») — имя формирует `Sborka-Golden.ps1` из ТЕКУЩИХ даты и времени; вручную имя НЕ писать
 - Содержимое: `golden.exe`, `*.pbd`, `*.dll`, `*.ini`, `*.ocx`, `RELEASE_NOTES.txt`
 - Копирование вспомогательных файлов из `C:\Work\gold\golden_start\EXE`
 

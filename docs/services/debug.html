@@ -1,0 +1,198 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>debug</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>DEBUG — рантайм-трассировка PowerBuilder без MessageBox</h1>
+<br>
+<p>Сервис <strong>DEBUG</strong> автоматизирует разбор сложных дефектов АИС, когда сообщение об</p>
+<p>ошибке формирует объект-предок для большого числа объектов и точное место сразу</p>
+<p>неочевидно. Вместо неудобных &#171;ручных маркеров в виде MessageBox&#187; используется</p>
+<p>штатный трассировщик PowerBuilder <code>uf_log</code> → окно <code>w_log_trace</code>.</p>
+<br>
+<p>- <strong>Расположение сервиса:</strong> <code>C:\AIS\AI\Prod\services\DEBUG\</code></p>
+<p>- <strong>Спецификация:</strong> <code>C:\AIS\AI\Prod\openspec\changes\DEBUG\spec.md</code></p>
+<p>- <strong>Скилл:</strong> <code>C:\AIS\AI\Prod\.opencode\skills\debug-skill\SKILL.md</code></p>
+<p>- <strong>Запуск:</strong> команда <code>DEBUG</code> (лаунчер <code>C:\AIS\AI\Prod\services\DEBUG\debug.bat</code>)</p>
+<p>- <strong>Технология:</strong> Python 3.12, только стандартная библиотека (без внешних зависимостей)</p>
+<br>
+<h2>Идея</h2>
+<br>
+<p>1. В application <code>golden</code> (библиотека <code>golden_start</code>) обработчик <code>systemerror</code></p>
+<p>   переводится в тестовый режим:</p>
+<br>
+<p>   ```</p>
+<p>   event systemerror;/<em>Test AI</em>/ //if IsValid(gnv_app)  then gnv_app.event pfc_systemerror()</p>
+<p>   if IsValid(gnv_app) and error.number &lt;&gt; -14 then gnv_app.event pfc_systemerror()</p>
+<p>   end event</p>
+<p>   ```</p>
+<br>
+<p>   Это обязательно: штатный <code>pfc_systemerror</code></p>
+<p>   (<code>C:\AIS\AI\Prod\PB_Current\pfcapsrv\pfc_n_cst_appmanager.sru</code>, стр.215–277)</p>
+<p>   в конце вызывает <code>this.event pfc_exit()</code>, т.е. **без отсечения каждый тестовый</p>
+<p>   маркер закрывал бы АИС**. <code>SignalError()</code> даёт <code>error.number = -14</code>, поэтому</p>
+<p>   маркеры не доходят до <code>pfc_systemerror</code>, а реальные ошибки — доходят.</p>
+<br>
+<p>2. В подозрительные места вставляются маркеры:</p>
+<br>
+<p>   ```</p>
+<p>   /<em>Test AI</em>/ PopulateError( 65522, &#39;[D01] &#39; + String(ll_id) + &#39; | &#39; + ls_state); SignalError(); uf_log()</p>
+<p>   ```</p>
+<br>
+<p>   - <code>/<em>Test AI</em>/</code> — единый тег разметки (по нему сервис снимает маркеры);</p>
+<p>   - <code>[D&lt;nn&gt;]</code> — уникальный номер точки в начале текста (по нему <code>analyze</code></p>
+<p>     отличает маркеры DEBUG от прочих вызовов <code>uf_log</code>);</p>
+<p>   - <code>PopulateError</code> заполняет <code>Error.number</code>/<code>Error.text</code>, <code>SignalError()</code></p>
+<p>     заполняет <code>Error.object / line / ObjectEvent / WindowMenu</code> текущим местом,</p>
+<p>     <code>uf_log()</code> открывает <code>w_log_trace</code> и пишет строку журнала.</p>
+<br>
+<p>3. При работе АИС в окне <code>w_log_trace</code> копятся записи со временем и адресом.</p>
+<br>
+<p>4. При появлении ошибки пользователь выкладывает её текст; время фиксируется</p>
+<p>   командой <code>DEBUG mark-error</code>.</p>
+<br>
+<p>5. Журнал выгружается из окна (<code>Copy</code> / <code>Extract</code>).</p>
+<br>
+<p>6. <code>DEBUG analyze</code> по времени ошибки определяет, между какими маркерами она возникла.</p>
+<br>
+<p>7. <code>DEBUG uninstall</code> удаляет все маркеры и возвращает правленые объекты.</p>
+<br>
+<h2>Сессия и задача (кто в режиме DEBUG)</h2>
+<br>
+<p><code>debug.bat</code> <strong>не угадывает</strong> — сессия передаётся автоматически через переменную</p>
+<p>окружения <code>OPENCODE_SESSION_ID</code> (уникальна для каждого окна OpenCode). Сервис по</p>
+<p>ней читает <strong>заголовок сессии</strong> из БД OpenCode (только <code>SELECT</code>,</p>
+<p><code>~\.local\share\opencode\opencode.db</code>, таблица <code>session_v2</code>/<code>session</code>) и извлекает</p>
+<p>ключ задачи (<code>SYBASE-<em></code>/<code>SUPRT-</em></code>), например:</p>
+<br>
+<pre>
+OPENCODE_SESSION_ID=ses_...  -&gt;  заголовок &quot;SYBASE-19922 2026-10-02 14:40&quot;  -&gt;  задача SYBASE-19922
+
+</pre>
+<br>
+<p>Команда <code>DEBUG start [--task KEY]</code>:</p>
+<br>
+<p>- привязывает текущую сессию к задаче (<code>state\bindings\&lt;session-id&gt;.json</code>);</p>
+<p>- ставит <strong>глобальный замок</strong> <code>state\active.json</code>.</p>
+<br>
+<p><strong>Почему замок обязателен:</strong> <code>golden.sra</code> и <code>d_log_trace.srd</code> — общий <code>PB_Current</code>,</p>
+<p>и трассированный <code>golden.exe</code> один. Одновременно в режиме DEBUG может быть **одна</p>
+<p>задача**; вторая сессия получает отказ, пока не выполнит <code>DEBUG stop</code> (или не</p>
+<p>перехватит замок через <code>--force</code>). Всё остальное состояние — по-задачно:</p>
+<p><code>state\tasks\&lt;KEY&gt;\</code> (sessions, reports, backup_markers, markers.json).</p>
+<br>
+<h2>Команды</h2>
+<br>
+<table><tr><th>Команда</th><th>Действие</th></tr><tr><td><code>DEBUG start [--task &lt;ключ&gt;] [--force]</code></td><td>Привязать сессию к задаче и включить режим DEBUG (глобальный замок)</td></tr><tr><td><code>DEBUG stop</code></td><td>Снять привязку и замок</td></tr><tr><td><code>DEBUG install</code></td><td>Тестовый <code>systemerror</code> (golden.sra) + полная дата-время (d_log_trace.srd), бэкапы</td></tr><tr><td><code>DEBUG restore</code></td><td>Вернуть <code>golden.sra</code> и <code>d_log_trace.srd</code> из бэкапа (сверка SHA256)</td></tr><tr><td><code>DEBUG gatecheck --plan &lt;json&gt;</code></td><td>Проверить план маркеров <strong>без вставки</strong> (гейты и якоря)</td></tr><tr><td><code>DEBUG add --plan &lt;json&gt; [--task &lt;ключ&gt;]</code></td><td>Вставить маркеры по плану LLM (с гейтами)</td></tr><tr><td><code>DEBUG mark-error --text &quot;&lt;сообщение&gt;&quot; [--task &lt;ключ&gt;] [--session &lt;id&gt;]</code></td><td>Зафиксировать дату-время и текст ошибки</td></tr><tr><td>`DEBUG analyze --file &lt;экспорт&gt; [--session &lt;id&gt;] [--task &lt;ключ&gt;] [--format auto\</td><td>text\</td><td>html\</td><td>xls] [--out &lt;файл&gt;]`</td><td>Разобрать журнал и локализовать ошибку между маркерами</td></tr><tr><td><code>DEBUG uninstall [--root &lt;каталог&gt;…] [--dry-run]</code></td><td>Удалить все маркеры, восстановить объекты, проверить 0 остатков</td></tr><tr><td><code>DEBUG status [--task &lt;ключ&gt;]</code></td><td>Состояние: сессия, задача, замок, install, число файлов с маркерами</td></tr></table>
+<br>
+<h2>Два режима установки маркеров (место определяет LLM)</h2>
+<br>
+<p>LLM выполняет анализ и <strong>определяет места</strong>; дальше — любой из режимов:</p>
+<br>
+<p><strong>Режим A. LLM вставляет сама</strong> — правит <code>.sr*</code> штатным редактором, соблюдая</p>
+<p>соглашение о маркере. Сервис используется для <code>install/mark-error/analyze/uninstall</code>.</p>
+<br>
+<p><strong>Режим B. Сервис вставляет по плану LLM</strong> — LLM формирует JSON-план, сервис</p>
+<p>проверяет гейты и вставляет.</p>
+<br>
+<h3>Формат плана маркеров</h3>
+<br>
+<pre>
+{
+
+  &quot;task&quot;: &quot;SYBASE-XXXXX&quot;,
+
+  &quot;insertions&quot;: [
+
+    {
+
+      &quot;file&quot;: &quot;C:\\AIS\\AI\\Prod\\PB_Current\\golden_subject\\u_entity_agreement_card.sru&quot;,
+
+      &quot;object&quot;: &quot;u_entity_agreement_card&quot;,
+
+      &quot;container&quot;: &quot;ue_display&quot;,
+
+      &quot;anchor&quot;: &quot;dw_card.pfc_retrieve(&quot;,
+
+      &quot;position&quot;: &quot;before&quot;,
+
+      &quot;id&quot;: &quot;D01&quot;,
+
+      &quot;text&quot;: &quot;&#39;id=&#39; + String(ll_id) + &#39; state=&#39; + ls_state&quot;
+
+    }
+
+  ]
+
+}
+
+</pre>
+<br>
+<p>- <code>file</code> или <code>object</code> — целевой объект (если <code>file</code> нет, ищется <code>&lt;object&gt;.srw/.sru/...</code> в <code>PB_Current</code>);</p>
+<p>- <code>container</code> — функция/событие (для проверки CTOR-GATE и отчёта);</p>
+<p>- <code>anchor</code> — фрагмент строки-якоря (обязан быть <strong>единственным</strong> в файле, иначе укажите <code>anchor_line</code>);</p>
+<p>- <code>position</code> — <code>before</code> / <code>after</code>;</p>
+<p>- <code>id</code> — <code>D&lt;nn&gt;</code> (если не указан, присваивается автоматически);</p>
+<p>- <code>text</code> — выражение-остаток сообщения (без внешних кавычек; сервис оборачивает в <code>&#39;[Dxx] …&#39;</code>).</p>
+<br>
+<p>Сервис вставляет строку:</p>
+<br>
+<pre>
+&lt;отступ&gt;/*Test AI*/ PopulateError( 65522, &#39;[&lt;id&gt;] &lt;text&gt;&#39;); SignalError(); uf_log()
+
+</pre>
+<br>
+<h3>Гейты `gatecheck` / `add`</h3>
+<br>
+<p>Проверяются автоматически: <code>id</code> (<code>D&lt;nn&gt;</code>, уникальность), одна строка (без переводов</p>
+<p>строк), отсутствие <code>{}</code> и <code>&amp;</code>, парность одинарных кавычек, <code>anchor</code> найден и</p>
+<p>единственен, файл существует, <code>CTOR-GATE</code> (запрет constructor/destructor).</p>
+<p><strong>Не проверяются</strong> типы и область видимости — их ловит только компилятор PB</p>
+<p>(<strong>Rebuild в PB IDE обязателен</strong>), см. знание <code>ais-catalog</code> id=258.</p>
+<br>
+<h2>Пошаговый порядок работы</h2>
+<br>
+<p>1. <strong>Включить режим:</strong> <code>DEBUG start --task SYBASE-XXXXX</code>.</p>
+<p>2. <strong>Установить трассировку:</strong> <code>DEBUG install</code>.</p>
+<p>3. <strong>Разметить точки:</strong> режим A (правка <code>.sr*</code>) или режим B</p>
+<p>   (<code>DEBUG gatecheck --plan …</code> → <code>DEBUG add --plan …</code>).</p>
+<p>4. <strong>Собрать и импортировать</strong>, запустить АИС, воспроизвести сценарий.</p>
+<p>5. <strong>Зафиксировать ошибку:</strong> <code>DEBUG mark-error --text &quot;…&quot; --task SYBASE-XXXXX</code>.</p>
+<p>6. <strong>Выгрузить журнал</strong> из <code>w_log_trace</code> (<code>Extract</code>: Text/CSV или HTMLTable).</p>
+<p>7. <strong>Разобрать:</strong> <code>DEBUG analyze --file C:\путь\к\журналу.txt</code> — отчёт в</p>
+<p>   <code>state\tasks\&lt;KEY&gt;\reports\</code>.</p>
+<p>8. <strong>Снять разметку:</strong> <code>DEBUG uninstall</code>.</p>
+<p>9. <strong>Выключить режим:</strong> <code>DEBUG stop</code>.</p>
+<br>
+<h2>Даты и время в журнале</h2>
+<br>
+<p><code>DEBUG install</code> меняет формат колонки <code>dt</code> в <code>d_log_trace.srd</code> с <code>hh:mm:ss:fff</code></p>
+<p>на <code>yyyy-mm-dd hh:mm:ss:fff</code> (и добавляет дату в <code>s_filter</code>). Дата-время обязательна</p>
+<p>для каждой записи — сопоставление &#171;время ошибки ↔ маркеры&#187; должно работать в</p>
+<p>многодневном тесте. Данные уже хранятся как полный <code>DateTime</code>; миграция не требуется.</p>
+<br>
+<h2>Правила PowerScript для маркеров</h2>
+<br>
+<p>- Маркер — <strong>одна строка</strong>, без переносов <code>&amp;</code>, без фигурных скобок <code>{}</code>.</p>
+<p>- Типы приводить явно: <code>String(...)</code> для чисел и дат; <code>String()</code> не принимает <code>Boolean</code>.</p>
+<p>- Не вставлять в constructor/destructor.</p>
+<p>- В конце текста — фактическое значение переменной, а не только литерал.</p>
+<br>
+<h2>Кодировки и целостность</h2>
+<br>
+<p>- При правке <code><em>.sr</em></code> сохраняется исходная кодировка (<code>golden.sra</code> и <code>d_log_trace.srd</code> —</p>
+<p>  UTF-8 с BOM, <code>EF BB BF</code>); сервис определяет кодировку по первым байтам.</p>
+<p>- Запись — во временный файл с атомарной заменой и verify-after-write.</p>
+<p>- Бэкапы оригиналов: <code>state\backup\</code>; бэкапы файлов под маркеры — <code>state\tasks\&lt;KEY&gt;\backup_markers\</code>.</p>
+<p>- Журнал действий: <code>state\debug.log</code> (JSONL). Сессии фиксации ошибок: <code>state\tasks\&lt;KEY&gt;\sessions\</code>.</p>
+<br>
+<h2>Ограничения</h2>
+<br>
+<p>- Форматы <code>PSReport</code> и <code>PDF</code> авторазбор не поддерживают — выгружайте Text/CSV/HTMLTable.</p>
+<p>- <code>analyze</code> ориентируется на тег <code>[D&lt;nn&gt;]</code> в начале текста маркера.</p>
+<p>- Сервис не компилирует и не импортирует PB-объекты — это штатный процесс СБОРКА/TASK.</p>
+<p>- Одновременно трассируется одна задача (общий <code>PB_Current</code> и один <code>golden.exe</code>).</p>
+<br>
+</body></html>

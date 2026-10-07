@@ -1,94 +1,133 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "disabled_providers": ["anthropic"],
+  // AI-AGENTS (23.09.2026): запрет .ps1 — см. AGENTS.md
+  // Причина: антивирус (KES + Defender) удаляет PowerShell-скрипты (Bug-063/064/065).
+  // Сервисы и скрипты: C#/.NET, Python, .bat/.cmd (только простой лаунчер).
+  "permissions": [
+    { "action": "edit", "resource": "*.ps1", "effect": "deny" }
+  ],
   "provider": {
     "google": {
       "options": {
         "apiKey": "{file:~/.ais-secrets/opencode/google_api_key.txt}"
       },
-      "blacklist": [
-        "gemini-3.1-pro-preview-customtools",
-        "gemini-3.1-flash-lite-image",
-        "gemini-2.5-flash-image",
-        "gemini-3-pro-image",
-        "gemini-3.1-pro-preview",
-        "gemini-2.5-computer-use-preview-10-2025",
-        "gemini-3.1-flash-live-preview",
-        "gemini-2.5-pro-preview-tts",
-        "gemini-3.1-flash-lite-preview",
-        "gemini-2.5-flash-preview-tts",
-        "gemini-embedding-001",
-        "gemini-3.1-flash-image",
-        "gemini-3-pro-image-preview",
-        "gemini-3.1-flash-tts-preview",
-        "gemma-4-31b-it",
-        "gemma-4-26b-a4b-it",
-        "gemini-embedding-2",
-        "gemini-3.5-live-translate-preview",
-        "gemini-2.5-pro",
-        "gemini-3.1-flash-image-preview",
-        "gemini-omni-flash-preview"
+      "whitelist": [
+        "gemini-3.6-flash",
+        "gemini-3.5-flash",
+        "gemini-3.1-pro"
+      ]
+    },
+    "opencode": {
+      "whitelist": [
+        "deepseek-v4-pro",
+        "deepseek-v4-flash",
+        "deepseek-v4.1-flash",
+        "kimi-k3",
+        "kimi-k2.6",
+        "glm-5.3",
+        "glm-5.2",
+        "glm-5.1",
+        "glm-5.3-flash",
+        "minimax-m3",
+        "minimax-m2.7",
+        "qwen3.8-flash",
+        "mimo-v2.6-flash-free",
+        "mimo-v2.5-free",
+        "nemotron-3-ultra-free",
+        "nemotron-3.5-lightning-free",
+        "big-pickle"
+      ]
+    },
+    "opencode-go": {
+      "whitelist": [
+        "deepseek-v4-flash",
+        "deepseek-flash",
+        "deepseek-v4-flash-vision-exp",
+        "deepseek-v4.1-flash",
+        "deepseek-v4-pro",
+        "glm-5.3-flash",
+        "glm-5.3",
+        "glm-5.2",
+        "kimi-k2.7-code",
+        "kimi-k3",
+        "minimax-m3",
+        "mimo-v2.6-flash",
+        "mimo-v2.6-pro",
+        "mimo-v2.5",
+        "mimo-v2.5-pro",
+        "qwen3.8-flash",
+        "qwen3.8-max",
+        "qwen3.7-plus",
+        "longcat-2.0",
+        "longcat-2.5-preview-free",
+        "space-bunny-free",
+        "hy3"
       ]
     }
   },
-  "model": "google/gemini-3.5-flash",
-  "small_model": "google/gemini-3.1-flash-lite",
+  "model": "opencode/nemotron-3-ultra-free",
+  "small_model": "opencode/nemotron-3.5-lightning-free",
+  "snapshots": false,
+  "watcher": {
+    "ignore": [
+      "**/bin/**",
+      "**/obj/**",
+      "**/node_modules/**",
+      "**/.venv/**",
+      "**/__pycache__/**",
+      "**/.git/**",
+      "**/Prod/**",
+      "C:/AIS/AI/Prod/**",
+      "C:\\AIS\\AI\\Prod\\**"
+    ]
+  },
   "mcp": {
     "atlassian": {
-      "type": "local",
-      "command": ["C:\\AIS\\AI\\atlassian-mcp\\.venv\\Scripts\\mcp-atlassian.exe"],
-      "enabled": true,
-      "environment": {
-        "JIRA_URL": "https://mytask.renins.com",
-        "JIRA_PERSONAL_TOKEN": "{file:~/.ais-secrets/opencode/jira_token.txt}",
-        "CONFLUENCE_URL": "https://wiki.renins.com",
-        "CONFLUENCE_PERSONAL_TOKEN": "",
-        "CONFLUENCE_USERNAME": "vchaga",
-        "CONFLUENCE_API_TOKEN": "{file:~/.ais-secrets/opencode/confluence_password.txt}",
-        "READ_ONLY_MODE": "true",
-        "ENABLED_TOOLS": "confluence_search,confluence_get_page,jira_search,jira_get_issue"
-      }
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/atlassian",
+      "enabled": true
     },
     "sybase-docs": {
-      "type": "local",
-      "command": ["C:\\AIS\\AI\\sybase-docs-mcp\\venv\\Scripts\\python.exe", "-m", "sybase_mcp.server"],
-      "enabled": true,
-      "environment": {
-        "DOCS_ROOT": "C:\\AIS\\AI\\sybase-docs-mcp",
-        "PYTHONUNBUFFERED": "1"
-      }
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/sybase-docs",
+      "enabled": true
     },
     "rules-mcp": {
-      "type": "local",
-      "command": ["C:\\AIS\\AI\\sybase-docs-mcp\\venv\\Scripts\\python.exe", "C:\\AIS\\AI\\rules-mcp\\run.py"],
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/rules-mcp",
       "enabled": true
     },
     "ais-objects": {
-      "type": "local",
-      "command": ["C:\\AIS\\AI\\Prod\\scripts\\ais_objects_mcp\\.venv\\Scripts\\python.exe", "C:\\AIS\\AI\\Prod\\scripts\\ais_objects_mcp\\server.py"],
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/ais-objects",
       "enabled": true
     },
     "ais-catalog": {
-      "type": "local",
-      "command": ["C:\\AIS\\AI\\Prod\\scripts\\ais_catalog_mcp\\.venv\\Scripts\\python.exe", "C:\\AIS\\AI\\Prod\\scripts\\ais_catalog_mcp\\server.py"],
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/ais-catalog",
       "enabled": true
     },
     "opencode-mcp": {
-      "type": "local",
-      "command": ["C:\\AIS\\AI\\Prod\\scripts\\opencode_mcp\\.venv\\Scripts\\python.exe", "C:\\AIS\\AI\\Prod\\scripts\\opencode_mcp\\server.py"],
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/opencode-mcp",
+      "enabled": true
+    },
+    "ai-agents": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/ai-agents",
       "enabled": true
     },
     "ews": {
-      "type": "local",
-      "command": ["C:\\AIS\\AI\\Prod\\ews-mcp\\.venv\\Scripts\\python.exe", "C:\\AIS\\AI\\Prod\\ews-mcp\\run_server.py"],
-      "cwd": "C:\\AIS\\AI\\Prod\\ews-mcp",
-      "environment": {
-        "EWS_AUTH_TYPE": "ntlm",
-        "EWS_INSECURE_SKIP_VERIFY": "true",
-        "TIMEZONE": "Europe/Moscow",
-        "MCP_TRANSPORT": "stdio"
-      },
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/ews",
       "enabled": true,
       "timeout": 120000
+    },
+    "konflikt": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/konflikt",
+      "enabled": true
     }
   },
   "lsp": {

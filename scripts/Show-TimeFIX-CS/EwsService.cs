@@ -46,26 +46,33 @@ namespace Show_TimeFIX
             {
                 var weekEnd = weekStart.AddDays(7);
                 var cView = new CalendarView(weekStart, weekEnd, 100);
+                // Загружаем полный набор свойств сразу в запросе — иначе IsCancelled/MyResponseType
+                // могут быть недоступны (недетерминированно) и классификация Canceled «плывёт».
+                cView.PropertySet = new PropertySet(BasePropertySet.FirstClassProperties);
                 var items = _service.FindAppointments(WellKnownFolderName.Calendar, cView).Result;
                 foreach (var a in items)
                 {
                     try
                     {
-                        a.Load();
-                        if (a.IsCancelled) continue;
-                        if (a.Subject != null &&
-                            (a.Subject.StartsWith("Canceled:") || a.Subject.StartsWith("Отменено:")))
-                            continue;
+                        // Признак отмены — префикс темы (логика в SubjectUtil, покрыта тестами).
+                        string raw = a.Subject ?? "";
+                        bool canceled = SubjectUtil.IsCanceledSubject(raw);
+                        string subj = canceled ? SubjectUtil.StripCanceledPrefix(raw) : raw;
                         var dur = a.IsAllDayEvent ? "весь день" : 
                             (a.End - a.Start).TotalMinutes >= 1440 ? "весь день" :
                             $"{(a.End - a.Start).TotalMinutes:F0} мин";
+                        MeetingResponseType rt = MeetingResponseType.Unknown;
+                        try { rt = a.MyResponseType; } catch { /* свойство недоступно */ }
                         result.Add(new CalendarEntryEx
                         {
+                            Id = a.Id?.UniqueId ?? "",
                             Date = a.Start.ToString("dd.MM.yyyy"),
                             Time = a.Start.ToString("HH:mm") + "-" + a.End.ToString("HH:mm"),
-                            Subject = a.Subject ?? "",
+                            Subject = subj,
                             Duration = dur,
-                            Start = a.Start, End = a.End, Location = a.Location ?? ""
+                            Start = a.Start, End = a.End, Location = a.Location ?? "",
+                            ResponseType = rt,
+                            IsCanceled = canceled
                         });
                     }
                     catch { /* skip individual item errors */ }
@@ -101,18 +108,72 @@ namespace Show_TimeFIX
             {
                 var today = DateTime.Today;
                 var cView = new CalendarView(today, today.AddDays(1), 50);
-                cView.PropertySet = new PropertySet(AppointmentSchema.Subject);
                 var items = _service.FindAppointments(WellKnownFolderName.Calendar, cView).Result;
                 foreach (var a in items)
                 {
-                    if (a.IsCancelled) continue;
-                    if (a.Subject != null &&
-                        a.Subject.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (a.Subject == null) continue;
+                    // Пропускаем отменённые (префикс темы) — логика в SubjectUtil.
+                    if (SubjectUtil.IsCanceledSubject(a.Subject)) continue;
+                    if (a.Subject.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0)
                         return true;
                 }
                 return false;
             }
             catch (Exception ex) { MainWindow.Log("EWS", $"HasEvent error: {ex.Message}"); return false; }
+        }
+
+        /// <summary>
+        /// Подтверждает мероприятие (приглашение) в Exchange/Outlook — отправляет
+        /// ответ «Принято» организатору. Для встреч, где пользователь организатор,
+        /// подтверждение не требуется.
+        /// </summary>
+        public bool ConfirmMeeting(CalendarEntryEx evt, out string error)
+        {
+            error = "";
+            if (!_initialized) { error = "нет подключения к Exchange"; return false; }
+            try
+            {
+                Appointment appt;
+                if (!string.IsNullOrEmpty(evt.Id))
+                {
+                    appt = Appointment.Bind(_service, new ItemId(evt.Id)).Result;
+                }
+                else
+                {
+                    // Резервный поиск по теме и времени начала.
+                    var cView = new CalendarView(evt.Start.AddMinutes(-1), evt.End.AddMinutes(1), 50);
+                    var items = _service.FindAppointments(WellKnownFolderName.Calendar, cView).Result;
+                    Appointment? found = null;
+                    foreach (var a in items)
+                    {
+                        if (a.Subject == evt.Subject && a.Start == evt.Start) { found = a; break; }
+                    }
+                    if (found == null) { error = "мероприятие не найдено в календаре"; return false; }
+                    appt = found;
+                }
+
+                appt.Load(new PropertySet(AppointmentSchema.Subject, AppointmentSchema.MyResponseType)).Wait();
+                if (appt.MyResponseType == MeetingResponseType.Organizer)
+                {
+                    error = "вы организатор — подтверждение не требуется";
+                    return false;
+                }
+                if (appt.MyResponseType == MeetingResponseType.Accept)
+                {
+                    MainWindow.Log("EWS", $"Already accepted: {appt.Subject}");
+                    return true;
+                }
+
+                appt.Accept(true).Wait(); // true = отправить ответ организатору
+                MainWindow.Log("EWS", $"Accepted: {appt.Subject}");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                MainWindow.Log("EWS", $"Accept error: {ex.Message}");
+                return false;
+            }
         }
 
         private static EwsCredentials? ReadCredentials()
@@ -164,6 +225,7 @@ namespace Show_TimeFIX
 
     public class CalendarEntryEx
     {
+        public string Id { get; set; } = "";
         public string Date { get; set; } = "";
         public string Time { get; set; } = "";
         public string Subject { get; set; } = "";
@@ -172,5 +234,7 @@ namespace Show_TimeFIX
         public DateTime Start { get; set; }
         public DateTime End { get; set; }
         public string Location { get; set; } = "";
+        public MeetingResponseType ResponseType { get; set; }
+        public bool IsCanceled { get; set; }
     }
 }

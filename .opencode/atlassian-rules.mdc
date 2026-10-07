@@ -1,0 +1,112 @@
+---
+description: Atlassian MCP (Jira + Confluence) — аутентификация, причины 401, постоянное решение
+alwaysApply: false
+---
+
+# Atlassian MCP — аутентификация (Jira + Confluence)
+
+Постоянное решение проблемы «Confluence 401 / Jira работает, Confluence — нет». Не передиагностировать заново.
+
+## 1. Причина (установлена, проверена пробами 22.09.2026)
+
+**Confluence (`https://wiki.renins.com`) — это Server/Data Center, а не Cloud.** У него **отдельное
+хранилище учётных данных**, не связанное с Jira. Поэтому:
+
+- **Jira PAT не подходит для Confluence** ни как Bearer, ни как Basic:
+  - `Bearer <jira_pat>` → `200`, но `type=anonymous` (Confluence игнорирует Bearer-PAT);
+  - `Basic vchaga:<jira_pat>` → `401`.
+- Confluence принимает **свой** credential: либо **Basic (логин + пароль домена)**, либо
+  **Confluence PAT** (создаётся в самом Confluence: Профиль → Personal Access Tokens).
+
+> **ВАЖНО (проверено 22.09.2026): на `wiki.renins.com` Personal Access Tokens НЕДОСТУПНЫ** —
+> в профиле пользователя нет пункта «Personal Access Tokens» (старый/урезанный Server).
+> Поэтому рабочий вариант только один — **Basic: логин домена + пароль**.
+
+То есть «Confluence 401» ≠ «протух токен, нужна ротация». Это **отдельное хранилище** — в поле
+Confluence должен лежать **Confluence-креденшел**, а не Jira-токен.
+
+## 2. Конфигурация (эталон)
+
+Блок `atlassian` в `opencode.jsonc` (проектный `C:\AIS\AI\Prod\opencode.jsonc` **и** глобальный
+`C:\Users\vchaga\.config\opencode\opencode.jsonc` — оба должны совпадать, т.к. проектный `mcp`
+перекрывает пользовательский):
+
+```jsonc
+"atlassian": {
+  "type": "local",
+  "command": ["C:\\AIS\\AI\\atlassian-mcp\\.venv\\Scripts\\mcp-atlassian.exe"],
+  "enabled": true,
+  "environment": {
+    "JIRA_URL": "https://mytask.renins.com",
+    "JIRA_PERSONAL_TOKEN": "{file:~/.ais-secrets/opencode/jira_token.txt}",
+    "CONFLUENCE_URL": "https://wiki.renins.com",
+    "CONFLUENCE_PERSONAL_TOKEN": "",
+    "CONFLUENCE_USERNAME": "vchaga",
+    "CONFLUENCE_API_TOKEN": "{file:~/.ais-secrets/opencode/confluence_password.txt}",
+    "READ_ONLY_MODE": "true",
+    "ENABLED_TOOLS": "confluence_search,confluence_get_page,jira_search,jira_get_issue"
+  },
+  "timeout": 60000
+}
+```
+
+**Ключевые правила:**
+- Ключ называется **`environment`** (не `env`!) — иначе блок не применяется (Bug-080).
+- `CONFLUENCE_PERSONAL_TOKEN` — **пустая строка `""`** (обязательно): в Server/DC PAT имеет приоритет
+  над Basic; если в системном окружении унаследован `CONFLUENCE_PERSONAL_TOKEN` с Jira-токеном,
+  пустое значение его перебивает и Confluence переключается на Basic.
+- `CONFLUENCE_API_TOKEN` = пароль домена **или** Confluence PAT (в Basic он идёт как password).
+
+## 3. Где хранятся секреты (не в Git)
+
+`%USERPROFILE%\.ais-secrets\opencode\`:
+
+| Файл | Содержимое | Сервис |
+|------|-----------|--------|
+| `jira_token.txt` | Jira PAT (44 симв.) | Jira (работает) |
+| `confluence_password.txt` | **пароль домена** (Basic; PAT на этом сервере недоступен) | Confluence |
+| `google_api_key.txt` | Google API-ключ | — |
+
+Менять через сервис **«ПАРОЛЬ»** (C# WPF `scripts\SetupSecrets\...\Setup-Secrets.exe`, вне Git):
+вкладка **«OpenCode / MCP (вне Git)»** → поле «Confluence пароль» → «Сохранить» → **перезапуск OpenCode**.
+
+## 4. Мгновенная проверка (не гадать)
+
+```powershell
+& "C:\AIS\AI\atlassian-mcp\.venv\Scripts\python.exe" "C:\AIS\AI\Prod\MCP_DIAG\Script\probe_confluence_now.py"
+```
+
+Печатает только статусы (секреты не выводятся). Ожидаемый результат рабочего состояния:
+- `Basic(vchaga:confluence_password) -> 200 | anonymous=False`.
+
+Если `401` и пароль в файле = 8 символов вида `Zz1111...` — это **плейсхолдер**, нужен реальный креденшел.
+
+## 5. Памятка «как не решать 100 раз»
+
+1. Confluence 401 → сразу читать этот файл (`rules-mcp_get_full_rule("atlassian")`).
+2. Прогнать `probe_confluence_now.py`.
+3. `401` на Basic → обновить `confluence_password.txt` через «ПАРОЛЬ» → перезапуск OpenCode.
+4. `200 anonymous` на Bearer → значит в `CONFLUENCE_PERSONAL_TOKEN` попал Jira-токен: выставить `""`.
+5. Инструменты `jira_*`/`confluence_*` отсутствуют вовсе → проверить ключ `environment` (Bug-080) и перезапуск.
+
+## 6. Пароль домена периодически меняется — это ШТАТНО (не баг)
+
+Корпоративная политика периодически меняет пароль домена. Confluence использует Basic (логин + пароль
+домена), поэтому **при каждой смене пароля 401 возвращается** — именно поэтому «проблема возникает
+в каждом проекте». Jira при этом продолжает работать (там долгоживущий PAT, он не ротируется).
+
+Это не разовая настройка, а **штатная процедура при смене пароля**:
+
+1. Прогнать `probe_confluence_now.py` → увидеть `401` на Basic.
+2. Открыть сервис **«ПАРОЛЬ»**: `C:\AIS\AI\Prod\scripts\Setup-Secrets.bat`
+   (или команда **ПАРОЛЬ**) → вкладка **«OpenCode / MCP (вне Git)»** → поле **«Confluence пароль»**
+   → вписать **новый пароль домена** → «Сохранить».
+3. **Перезапустить OpenCode** (конфиг читается при старте).
+4. Прогнать `probe_confluence_now.py` → ожидается `200 | anonymous=False`.
+
+**Как снизить частоту (по согласованию):**
+- Попросить администратора Confluence **включить Personal Access Tokens** (тогда токен долгоживущий,
+  ротации нет) — на 22.09.2026 функция на `wiki.renins.com` недоступна.
+- Использовать **сервисную учётную запись** для Confluence (её пароль не меняется по политике пользователя).
+
+**Правило:** при 401 — не передиагностировать, а сразу выполнить шаги 1–4. Jira-токен не трогать.

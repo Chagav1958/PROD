@@ -1,0 +1,543 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>katalog</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>KATALOG — единый каталог разработок C:\AIS\AI</h1>
+<br>
+<p>&gt; <strong>Версия:</strong> 1.0 (утверждена)</p>
+<p>&gt; <strong>Дата:</strong> 23.09.2026</p>
+<p>&gt; <strong>Статус:</strong> утверждена</p>
+<br>
+<p>---</p>
+<br>
+<h2>1. Проблема</h2>
+<br>
+<p>Папка <code>C:\AIS\AI</code> содержит большое количество разработок, документации и сервисов в разном состоянии</p>
+<p>(50+ сущностей верхнего уровня, ~500 000 файлов). Одновременно в ней идёт активное создание новых</p>
+<p>сущностей (проекты, MCP-серверы, сервисы, документы).</p>
+<br>
+<p>Отсутствует <strong>единый актуальный обзор</strong> всего, что есть в <code>C:\AIS\AI</code>:</p>
+<br>
+<p>- не видно, какие проекты существуют, зачем они, в каком состоянии;</p>
+<p>- документация и сервисы разнесены по разным папкам, ссылки устаревают;</p>
+<p>- дубли и &#171;мёртвые&#187; папки накапливаются без разбора;</p>
+<p>- запуск сервисов и открытие документов требует знания точных путей и параметров.</p>
+<br>
+<p><strong>Задача KATALOG:</strong> дать пользователю единое окно/документ с актуальным перечнем проектов,</p>
+<p>документации и сервисов, с кликабельными путями, оценкой состояния и рекомендациями по наведению порядка.</p>
+<br>
+<p>---</p>
+<br>
+<h2>2. Существующее состояние (не изобретать заново)</h2>
+<br>
+<p>Уже есть разрозненные каталоги и инструменты, которые KATALOG должен <strong>консолидировать</strong>, а не дублировать:</p>
+<br>
+<table><tr><th>Существующий артефакт</th><th>Что покрывает</th><th>Ограничение</th></tr><tr><td><code>C:\AIS\AI\Prod\docs\catalog.md</code> (+ <code>.html</code>/<code>.pdf</code>)</td><td>Каталог 160 документов <code>docs/</code> и <code>Test\Specs\</code></td><td>Только документация, только две папки</td></tr><tr><td><code>C:\AIS\AI\Prod\docs\services_catalog.md</code></td><td>Каталог 24 сервисов (консоль/WPF/hook/TASK)</td><td>Ручное ведение, неполон</td></tr><tr><td><code>C:\AIS\AI\Prod\services\Library\Library.csproj</code></td><td>C#/.NET 6 сервис, генерирует <code>catalog.md/html/pdf</code></td><td>Сканирует только <code>docs/</code> + <code>Specs/</code>, без оценки/сервисов</td></tr><tr><td><code>ais-objects</code> MCP (<code>objects.db</code>)</td><td>Каталог PB/SQL объектов (2606 PB, 2250 SQL)</td><td>Объекты БД, не &#171;проекты&#187; ФС</td></tr><tr><td><code>ais-catalog</code> MCP (<code>knowledge.db</code>)</td><td>Бизнес-правила, знания по объектам/задачам</td><td>Знания LLM, не структура ФС</td></tr><tr><td><code>docs/do-file-mapping.md</code>, <code>docs/do-short-names.md</code></td><td>Маппинг ДО ↔ исполняемый файл</td><td>Ручной, частичный</td></tr></table>
+<br>
+<p><strong>Вывод:</strong> есть два генератора каталогов (Library для доков, ручной services_catalog для сервисов) и</p>
+<p>два MCP-каталога объектов. KATALOG объединяет это в <strong>один актуальный обзор всей папки</strong> <code>C:\AIS\AI</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>3. Целевая картина (функциональные требования)</h2>
+<br>
+<p>KATALOG выдаёт <strong>три каталога</strong> + <strong>отчёт с рекомендациями</strong>:</p>
+<br>
+<h3>3.1 Каталог проектов</h3>
+<p>Для каждого проекта/разработки в <code>C:\AIS\AI</code>:</p>
+<p>- <strong>Наименование</strong> и <strong>цель разработки</strong>;</p>
+<p>- <strong>состав объектов</strong> (подпапки, ключевые файлы, количество);</p>
+<p>- <strong>документация</strong> — полный путь, открывается двойным кликом;</p>
+<p>- <strong>исполняемые файлы</strong> — полный путь + параметры вызова, запускаются двойным кликом (если возможно);</p>
+<p>- <strong>текущее состояние</strong> и <strong>оценка работоспособности</strong>;</p>
+<p>- <strong>рекомендация</strong>: развивать / сохранить / заархивировать / удалить / объединить с дублем.</p>
+<br>
+<h3>3.2 Каталог документации</h3>
+<p>- наименование, цель (из заголовка/описания), состав, полный кликабельный путь.</p>
+<p>- <strong>одна карточка на логический документ</strong>: <code>.md</code> + <code>.html</code> + <code>.pdf</code> одного и того же материала</p>
+<p>  показываются одной строкой с перечнем форматов (не тремя дублями);</p>
+<p>- <strong>подвкладки по типам файлов</strong>: Все / MD / HTML / PDF / DOCX-XLSX / CHM / Прочее —</p>
+<p>  со счётчиками в заголовках; документ с несколькими форматами попадает в подвкладку</p>
+<p>  старшего приоритета (<code>md</code> &gt; <code>html</code> &gt; <code>pdf</code> &gt; <code>office</code> &gt; <code>chm</code>);</p>
+<p>- <strong>колонка &#171;Размер&#187;</strong>: для документа — размер файла (для мультиформатной карточки —</p>
+<p>  сумма размеров всех её файлов, например <code>html &#183; md &#183; pdf</code> = 237 КБ); для проекта,</p>
+<p>  сервиса-папки и MCP — суммарный размер папки; для логического сервиса — сумма</p>
+<p>  размеров его компонентов. Формат русский: <code>5,8 КБ</code>, <code>683,5 МБ</code>, <code>289 Б</code>;</p>
+<p>- <strong>две независимые оси фильтрации</strong> документации: тип документа (верхний ряд:</p>
+<p>  руководства, спеки, правила, отчёты...) И формат файла (нижний ряд: Все/MD/HTML/PDF/...).</p>
+<p>  Обе оси применяются одновременно: например &#171;Спеки&#187; + &#171;MD&#187; даёт только спеки в markdown;</p>
+<p>- <strong>счётчики в подвкладках учитывают контекст</strong>: в режиме &#171;Только основные документы&#187;</p>
+<p>  и при выбранном типе показывается количество именно этой выборки, а не всего каталога;</p>
+<p>- <strong>пустые подвкладки скрываются</strong>: если в текущей выборке нет ни регламентов, ни PDF,</p>
+<p>  ни DOCX — такие вкладки не показываются, чтобы пустой список не выглядел как ошибка;</p>
+<br>
+<p>- <strong>режим &#171;Только основные документы&#187;</strong> (включён по умолчанию). Основной документ —</p>
+<p>  тот, на который не ссылается ни один другой документ каталога. Составные документы</p>
+<p>  (главы, приложения, разделы) показываются по требованию: снять галочку &#171;Только основные&#187;.</p>
+<p>  Факт 27.09.2026: основных 206, составных 85 (из 291 карточки);</p>
+<p>- <strong>граф связей документов</strong>: при разборе текста (<code>md</code>/<code>html</code>) каталог ищет упоминания</p>
+<p>  других файлов документации рядом (тот же каталог, родитель или <code>docs/</code>) и строит связь</p>
+<p>  &#171;документ содержит документ&#187;. Второй формат того же документа (<code>md</code>/<code>html</code>/<code>pdf</code> одной</p>
+<p>  карточки) связью не считается. Всего найдено 635 связей;</p>
+<p>- <strong>колонка &#171;Док-в&#187;</strong> — сколько документов входит в состав этого документа;</p>
+<p>- <strong>раскрытие состава</strong>: контекстное меню &#171;Состав документа...&#187; показывает документы,</p>
+<p>  входящие в выбранный, &#171;Кто ссылается на документ...&#187; — обратные связи. Пример цепочки:</p>
+<p>  <code>C:\AIS\AI\Prod\DOKI\Docs\index.html</code> → 29 документов; <code>ОТЧЁТ_DOKI.md</code> → 15;</p>
+<p>- <strong>колонка &#171;Файл&#187;</strong> — имя файла документа (без пути), чтобы отличать одноимённые</p>
+<p>  документы разных проектов;</p>
+<p>- <strong>подвкладки по типам документа</strong> (определяются по содержимому текста):</p>
+<p>  Руководства (описание созданного сервиса) &#183; Обзоры и каталоги &#183; Архитектура &#183;</p>
+<p>  Регламенты &#183; Спеки &#183; Правила &#183; Отчёты &#183; Планы &#183; Исследования &#183; Прочее.</p>
+<p>  Факт 27.09.2026 (только основные): руководства 38, обзоры 12, архитектура 3,</p>
+<p>  спеки 23, правила 20, отчёты 7, планы 5, исследования 1, прочее 97;</p>
+<br>
+<p>- <strong>подвкладки по виду документа</strong> (верхний ряд): &#171;Вся документация&#187; / &#171;Спеки&#187; / &#171;Правила&#187;.</p>
+<p>  Признаки спеки (уточнение пользователя 26.09.2026): файл в формате <code>.md</code>; это не файл</p>
+<p>  правил; в тексте/имени/пути есть признаки спеки или спецификации</p>
+<p>  (<code>spec.md</code>, <code>SPEC_<em></code>, <code>СПЕКА</em></code>, <code>techspec*</code>, &#171;спецификация&#187;, &#171;критерии приёмки&#187;, <code>WHEN…THEN</code>,</p>
+<p>  <code>R1:</code>/<code>S1:</code>); в отличие от документации, одноимённый файл существует <strong>только</strong> в формате</p>
+<p>  <code>.md</code> — рядом нет <code>.html</code>/<code>.pdf</code>;</p>
+<p>- <strong>файлы правил</strong> выделены отдельно: <code>AGENTS.md</code> / <code>CLAUDE.md</code> / <code>GEMINI.md</code>, <code>*.mdc</code>,</p>
+<p>  а также файлы в папках <code>rules</code>, <code>Common</code>, <code>.opencode</code>, <code>pilot</code>. Правила бывают только</p>
+<p>  в текстовом виде (<code>.md</code>/<code>.mdc</code>/<code>.txt</code>) — HTML-страница из папки <code>pilot</code> правилом не считается;</p>
+<p>- <strong>колонка &#171;Описание&#187; содержит заголовок из самого файла</strong> (уточнение пользователя</p>
+<p>  26.09.2026), а не техническое имя файла. Порядок извлечения заголовка:</p>
+<p>  1) <code>title:</code> / <code>name:</code> из YAML front matter; 2) <code># Заголовок</code>; 3) <code>## Подзаголовок</code>;</p>
+<p>  4) жирная строка <code><strong>Текст</strong></code>; 5) для HTML — <code>&lt;h1&gt;</code>, затем <code>&lt;title&gt;</code>;</p>
+<p>  6) если заголовка нет — первый содержательный абзац. Значения, похожие на имя</p>
+<p>  файла (<code>01-technologies.md</code>, <code>odds:schema.md — pbx-glob-css</code>), заголовком не считаются;</p>
+<p>- описание документа = первый содержательный абзац, а если его нет — заголовок из файла;</p>
+<p>- <strong>только актуальная версия</strong>: предыдущие версии уходят в архив с причиной;</p>
+<p>- <strong><code>.txt</code> в документацию не попадает</strong> (уточнение пользователя 25.09.2026) — файл остаётся в БД,</p>
+<p>  но показывается в шуме/архиве с причиной <code>Текстовый файл .txt — не документация</code>;</p>
+<p>- <strong>файлы с &#171;кракозябрами&#187;</strong> (результат неверного декодирования: U+FFFD, UTF-8, прочитанный как</p>
+<p>  CP1251/CP1252) в документацию не попадают — причина <code>Кракозябры (неверная кодировка файла)</code>;</p>
+<p>- <strong>копии одного файла не дублируются</strong>: одинаковые имя + размер + дата в одном проекте</p>
+<p>  схлопываются, копия помечается <code>Дубликат копии проекта: &lt;оригинал&gt;</code>;</p>
+<p>- <strong>вложенные копии проекта</strong> (<code>...\ews-mcp\ews-mcp\...</code>, <code>...\PB_LSP\PB_LSP\...</code>) →</p>
+<p>  архив с причиной <code>Вложенная копия проекта (папка в себе)</code>;</p>
+<p>- справочники (SyBase/PowerBuilder, распакованные CHM) вынесены в отдельную вкладку &#171;Справочники&#187;.</p>
+<br>
+<h3>3.3 Каталог сервисов</h3>
+<p>- наименование, цель, состав, полный кликабельный путь, параметры запуска;</p>
+<p>- <strong>подвкладки по типу интерфейса</strong> (уточнение пользователя 26.09.2026):</p>
+<p>  - <strong>GUI</strong> — приложение с окном: в <code>.csproj</code> указано <code>WinExe</code> / <code>UseWPF</code> / <code>UseWindowsForms</code></p>
+<p>    или рядом есть <code>App.xaml</code> / <code>MainWindow.xaml</code>; у <code>.exe</code> подсистема PE равна 2;</p>
+<p>    в Python-коде используется <code>tkinter</code> / <code>PyQt</code> / <code>PySide</code> / <code>customtkinter</code> / <code>Kivymd</code>;</p>
+<p>  - <strong>CMD (с параметрами)</strong> — консольные и вызываемые из командной строки: <code>.bat</code>/<code>.cmd</code>,</p>
+<p>    <code>python -m ...</code>, <code>dotnet run</code>, MCP-серверы, утилиты с аргументами;</p>
+<p>  - <strong>Не определено</strong> — если тип определить не удалось (для ручной проверки);</p>
+<p>- <strong>описание сервиса берётся из документации</strong>: каталог ищет документ, где упоминается</p>
+<p>  имя сервиса или его компонентов, и подставляет текст оттуда. Технические заглушки</p>
+<p>  сканировщика (&#171;Пакетный лаунчер&#187;, &#171;Исполняемый файл&#187;, &#171;Точка входа&#187;, &#171;Проект .NET&#187;)</p>
+<p>  описанием не считаются и заменяются содержательным текстом;</p>
+<p>- <strong>отдельное поле &#171;Параметры запуска&#187;</strong>: реальные аргументы из launcher-файла</p>
+<p>  (<code>.bat</code>/<code>.cmd</code> — первая значимая строка команды), а если их нет — из блока &#171;Запуск&#187; /</p>
+<p>  &#171;Параметры&#187; в документе по этому сервису;</p>
+<p>- <strong>колонка &#171;Документация&#187;</strong> — путь к документу, где описан сервис;</p>
+<br>
+<p>- наименование, цель, состав, полный кликабельный путь, параметры запуска;</p>
+<p>- MCP-серверы (<code>rules-mcp</code>, <code>sybase-docs-mcp</code>, <code>atlassian-mcp</code>, <code>sybooks-mcp</code>, <code>wiki_mcp</code>, <code>ews-mcp</code>,</p>
+<p>  <code>ais-dotnet-mcp</code> и др.) — отдельной группой &#171;Интеграции / MCP-серверы&#187;: их запускает OpenCode через</p>
+<p>  <code>opencode.jsonc</code>/<code>.mcp.json</code>, а не двойной клик.</p>
+<br>
+<h3>3.4 Команда обновления</h3>
+<p>По команде KATALOG <strong>пересканирует</strong> <code>C:\AIS\AI</code>, добавляет новое, удаляет несуществующее,</p>
+<p>обновляет изменённое (инкрементально + режим полного пересканирования).</p>
+<br>
+<h3>3.5 Рекомендации по наведению порядка</h3>
+<p>Отдельный блок/вкладка с эвристиками по структурированию (дубли, мусор, &#171;мёртвые&#187; папки).</p>
+<br>
+<p>---</p>
+<br>
+<h2>4. Сравнение вариантов формы выдачи (по запросу)</h2>
+<br>
+<p>Ниже все варианты UI/выдачи оценены по удобству, функциональности, механизму обновления и способу</p>
+<p>открытия документов / запуска сервисов.</p>
+<br>
+<h3>4.1 Вариант A — WPF-приложение (C#/.NET 6-windows)</h3>
+<br>
+<table><tr><th>Критерий</th><th>Оценка</th></tr><tr><td><strong>Что это</strong></td><td>Нативное окно-каталог (как существующие <code>Show-*-CS</code> ДО): дерево проектов слева, детали справа, вкладки &#171;Проекты / Документация / Сервисы / Рекомендации&#187;</td></tr><tr><td><strong>Удобство</strong></td><td>Высокое: поиск, фильтры, сортировка, цветовая маркировка состояния, иконки типов</td></tr><tr><td><strong>Функциональность</strong></td><td>Максимальная: клики запускают файлы/сервисы, кнопка &#171;Обновить&#187;, экспорт</td></tr><tr><td><strong>Обновление</strong></td><td>Кнопка &#171;Обновить&#187; / F5 → фоновое сканирование → обновление таблиц в реальном времени; фоновый авто-пересчёт по таймеру (опционально)</td></tr><tr><td><strong>Открытие документов</strong></td><td>Двойной клик → <code>Process.Start(fullPath)</code> (открывает .md/.pdf/.html в ассоциированном приложении); проверка <code>File.Exists</code> с подсветкой битых ссылок</td></tr><tr><td><strong>Запуск сервисов</strong></td><td>Двойной клик на <code>.exe</code>/<code>.bat</code>/<code>.csproj</code> → <code>Process.Start</code>; параметры вызова показываются подсказкой, есть кнопка &#171;Запустить с параметрами&#187; (диалог ввода)</td></tr><tr><td><strong>Плюсы</strong></td><td>Единый живой инструмент, привычный пользователю (весь проект на ДО/WPF), интерактивность</td></tr><tr><td><strong>Минусы</strong></td><td>Нужна сборка/публикация <code>.exe</code>; не просматривается без запуска приложения</td></tr></table>
+<br>
+<h3>4.2 Вариант B — статический HTML-каталог (генерируется)</h3>
+<br>
+<table><tr><th>Критерий</th><th>Оценка</th></tr><tr><td><strong>Что это</strong></td><td>Один/несколько <code>.html</code> с <code>file:///</code> ссылками (как <code>docs/catalog.html</code> от Library), открываются в браузере</td></tr><tr><td><strong>Удобство</strong></td><td>Среднее-высокое: работает везде, ссылки кликабельны, есть поиск браузера; но нет динамических фильтров/сортировки без JS</td></tr><tr><td><strong>Функциональность</strong></td><td>Достаточная для чтения; оценка состояния — цветом; рекомендации — отдельная секция</td></tr><tr><td><strong>Обновление</strong></td><td>Только перегенерацией файла (команда/запуск генератора); нет live-обновления</td></tr><tr><td><strong>Открытие документов</strong></td><td>Клик по <code>file:///...</code> → браузер откроет .md/.html/.pdf; .docx/.exe браузер предложит скачать/запустить (не &#171;открыть в приложении&#187; — менее удобно)</td></tr><tr><td><strong>Запуск сервисов</strong></td><td>Ограничен: <code>file:///</code> на <code>.exe</code>/<code>.bat</code> <strong>не запускает</strong> (браузер блокирует исполнение из file://), только открывает папку/файл для скачивания</td></tr><tr><td><strong>Плюсы</strong></td><td>Ноль установки, портируемость, можно просматривать без запущенного приложения, совместимо с тройным форматом docs</td></tr><tr><td><strong>Минусы</strong></td><td>Нет живого обновления, слабый запуск exe, нет интерактивности</td></tr></table>
+<br>
+<h3>4.3 Вариант C — CLI + JSON/HTML</h3>
+<br>
+<table><tr><th>Критерий</th><th>Оценка</th></tr><tr><td><strong>Что это</strong></td><td>Консольная утилита <code>katalog.exe</code> с командами: <code>list</code>, <code>update</code>, <code>export --html/--json</code>, <code>recommend</code></td></tr><tr><td><strong>Удобство</strong></td><td>Низкое для человека (терминал), высокое для скриптов/LLM/MCP</td></tr><tr><td><strong>Функциональность</strong></td><td>Полная программно: JSON — источник для других систем (MCP, LLM-агенты)</td></tr><tr><td><strong>Обновление</strong></td><td>Команда <code>katalog update</code> — детерминированный пересчёт</td></tr><tr><td><strong>Открытие/запуск</strong></td><td>Нет прямого — только выводит путь, открывает пользователь вручную</td></tr><tr><td><strong>Плюсы</strong></td><td>Машиночитаемый, встраивается в автоматизацию, дешёвый</td></tr><tr><td><strong>Минусы</strong></td><td>Неудобно человеку, противоречит требованию &#171;открывать двойным кликом&#187;</td></tr></table>
+<br>
+<h3>4.4 Вариант D — гибрид: WPF (главный) + экспорт HTML/JSON (вторичный)</h3>
+<br>
+<table><tr><th>Критерий</th><th>Оценка</th></tr><tr><td><strong>Что это</strong></td><td>WPF-приложение как основной интерфейс; из него/командой генерируются статический HTML и JSON</td></tr><tr><td><strong>Удобство</strong></td><td>Максимальное: интерактив + переносимый HTML-срез</td></tr><tr><td><strong>Функциональность</strong></td><td>Объединяет A и C</td></tr><tr><td><strong>Обновление</strong></td><td>Живое в WPF + перегенерация HTML/JSON по команде</td></tr><tr><td><strong>Плюсы</strong></td><td>Покрывает все сценарии; HTML используется как &#171;печатная версия&#187;, JSON — для MCP/LLM</td></tr><tr><td><strong>Минусы</strong></td><td>Больше кода (но ядро единое — разница только в рендере)</td></tr></table>
+<br>
+<h3>4.5 Рекомендация</h3>
+<p><strong>Вариант D</strong> (WPF — основной интерфейс, HTML/JSON — экспорт) при фиксированной технологии</p>
+<p>C#/.NET + WPF. Ядро сканирования и модель данных едины; WPF и HTML/JSON — два &#171;рендера&#187; одного каталога.</p>
+<p>Это напрямую закрывает требование &#171;открывать/запускать двойным кликом&#187; (реализуемо только в WPF, не в чистом HTML).</p>
+<br>
+<p>---</p>
+<br>
+<h2>5. Технология и размещение</h2>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td><strong>Язык/фреймворк</strong></td><td>C# / .NET 6.0-windows (WPF), по образцу <code>Show-*-CS</code> и <code>Library</code></td></tr><tr><td><strong>Форма</strong></td><td>WPF-приложение + CLI-режим экспорта</td></tr><tr><td><strong>Размещение кода</strong></td><td><code>C:\AIS\AI\Prod\services\Katalog\Katalog.sln</code> (по образцу <code>Prod\services\Library</code>)</td></tr><tr><td><strong>Артефакт</strong></td><td><code>katalog.exe</code> (self-contained или framework-dependent, по образцу <code>Show-LLMs.exe</code>)</td></tr><tr><td><strong>Хранилище</strong></td><td>SQLite <code>C:\AIS\AI\Prod\services\Katalog\data\catalog.db</code> (по образцу <code>ais_objects_mcp\objects.db</code>)</td></tr><tr><td><strong>Правило</strong></td><td><strong>НЕ .ps1</strong> (антивирус Bug-063/064/065); только C#/.NET. Секреты не читаются и не сохраняются</td></tr><tr><td><strong>Область сканирования</strong></td><td>Только <code>C:\AIS\AI</code> (по решению пользователя); корень задаётся конфигом</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>6. Модель данных (SQLite)</h2>
+<br>
+<pre>
+scan_run(id, started_at, finished_at, files_scanned, status)
+
+entity(                     -- любая сущность ФС верхнего уровня (проект/сервис/папка-доков)
+
+  id, kind,                 -- project | service | mcp-server | docs | raw | archive | temp
+
+  name, root_path,          -- абсолютный путь корня сущности
+
+  goal,                     -- цель (override &gt; README/AGENTS.md/спеки/эвристики)
+
+  description,
+
+  file_count, total_bytes,
+
+  last_modified,
+
+  state,                    -- working | partial | unverified | abandoned | duplicate
+
+  recommendation,           -- develop | keep | archive | delete | merge
+
+  recommendation_reason,
+
+  updated_at)
+
+override(                   -- ручная курируемая правка (sidecar), ключ — путь сущности
+
+  root_path,                -- PRIMARY KEY = путь сущности
+
+  kind, goal, description, launch_args, category)
+
+mcp_server(                 -- MCP-сервер: входная точка + способ подключения
+
+  id, entity_id, entry_point, config_file, transport, status)
+
+artifact(                   -- исполняемый файл / документ / исходник внутри сущности
+
+  id, entity_id, kind,      -- executable | document | source | config
+
+  name, full_path,          -- полный путь (кликабельный)
+
+  launch_args,              -- параметры вызова (для executable)
+
+  description, exists_flag)
+
+doc(                        -- документ (md/html/pdf/docx/chm) — быстрая выборка по типу
+
+  id, entity_id, name, full_path, fmt, title, updated_at,
+
+  doc_key,                  -- ключ логического документа (объединяет форматы и версии)
+
+  version_key,              -- явная версия/дата, если распознана
+
+  is_current, is_archived, is_noise,   -- актуальность/архивность/шум
+
+  area,                     -- Current | Archive | Noise | Reference
+
+  archive_reason,           -- ПОЧЕМУ убран из актуальных (текстом, для пользователя)
+
+  source_kind, size_bytes)
+
+doc_group(                  -- агрегат для GUI: одна карточка = одна строка
+
+  id, entity_id, doc_key, title, area, archive_reason,
+
+  current_doc_id, versions_count)
+
+</pre>
+<br>
+<p>Ключевое требование: <code>full_path</code> и <code>launch_args</code> хранятся явно, чтобы WPF мог</p>
+<p><code>File.Exists</code>-проверку и <code>Process.Start(path, args)</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>7. Логика сканирования (обнаружение сущностей)</h2>
+<br>
+<h3>7.1 Классификация верхнего уровня `C:\AIS\AI`</h3>
+<p>Каждая запись первого уровня классифицируется по маркерам:</p>
+<br>
+<table><tr><th>Тип</th><th>Маркеры</th></tr><tr><td><strong>service</strong></td><td>наличие <code>.sln</code>/<code>.csproj</code> с <code>OutputType=Exe/WinExe</code>, <code>pyproject.toml</code>/<code>setup.py</code>, <code>.exe</code>/<code>.bat</code>/<code>.py</code>-вход</td></tr><tr><td><strong>mcp-server</strong></td><td><code>server.py</code> + <code>pyproject.toml</code> / запись в <code>mcpServers</code> (<code>opencode.jsonc</code>, <code>.mcp.json</code>)</td></tr><tr><td><strong>project</strong></td><td><code>AGENTS.md</code>, <code>README.md</code>, <code>.opencode/</code>, <code>docs/</code>, <code>src/</code>, <code>PB_*</code>, <code>BD/</code></td></tr><tr><td><strong>docs</strong></td><td>преимущественно <code>.md/.html/.pdf</code> без исполняемого ядра</td></tr><tr><td><strong>archive</strong></td><td>имена <code>OLD</code>, <code>_old</code>, <code>Merge</code>, <code>Prod_clean</code>, <code>AIS_old</code>, <code>Backup</code></td></tr><tr><td><strong>temp</strong></td><td><code>Logs</code>, <code>Temp</code>, <code>.pytest_cache</code>, <code>__pycache__</code>, <code>Download</code>, <code>Export</code></td></tr><tr><td><strong>raw</strong></td><td>не классифицировано → вкладка &#171;На разбор&#187; для ручной пометки</td></tr></table>
+<br>
+<h3>7.2 Определение цели</h3>
+<p>Порядок поиска цели/назначения сущности:</p>
+<p>1. <code>AGENTS.md</code> / <code>README.md</code> (первые заголовки);</p>
+<p>2. файл <code>docs/services/&lt;имя&gt;.md</code> или <code>&lt;имя&gt;.md</code> с &#171;Версия/Назначение&#187;;</p>
+<p>3. <code>*.csproj</code> <code>&lt;Description&gt;</code> / <code>&lt;AssemblyTitle&gt;</code>;</p>
+<p>4. эвристика по имени и содержимому (если пусто — пометить &#171;цель не указана&#187; и выдать в рекомендациях).</p>
+<br>
+<h3>7.3 Обнаружение исполняемых файлов и параметров</h3>
+<p>- <strong>.exe</strong> (собранные) → параметры из одноимённого <code>docs/services/*.md</code> (блок &#171;Запуск&#187;), из <code>--help</code>, из кода (argparse/CommandLineParser);</p>
+<p>- <strong>.csproj</strong> (<code>OutputType</code> Exe/WinExe) → команда <code>dotnet run [-- args]</code>, параметры из <code>Program.cs</code> (парсер аргументов);</p>
+<p>- <strong>.bat/.cmd</strong> → показываются как вызываемые, параметры из комментариев первой строки;</p>
+<p>- <strong>.py</strong> с <code>if __name__ == &quot;__main__&quot;</code> / <code>argparse</code> → <code>python file.py [args]</code>, параметры из <code>argparse</code>.</p>
+<br>
+<h3>7.4 Обнаружение документов</h3>
+<p>Рекурсивно: <code>.md</code>, <code>.html</code>, <code>.pdf</code>, <code>.docx</code>, <code>.xlsx</code>, <code>.chm</code>; заголовок/название из имени файла</p>
+<p>или первого <code>#</code>-заголовка (для <code>.md</code>). Ограничения обхода: <code>__pycache__</code>, <code>node_modules</code>,</p>
+<p><code>bin/</code>, <code>obj/</code>, <code>.git</code>, <code>.pytest_cache</code>.</p>
+<br>
+<p><code>.txt</code> сканируется, но правилами каталога переводится в шум (см. раздел 11): <code>.txt</code> — это</p>
+<p>служебные/промежуточные данные, а не документация.</p>
+<br>
+<h3>7.4.1 Проверка кодировки (кракозябры)</h3>
+<p>После извлечения заголовка/описания документ проверяется детектором неверного декодирования.</p>
+<p>Маркеры: <code>U+FFFD</code>, UTF-8-байты, прочитанные как CP1251 (<code>&#195;</code>, <code>&#194;</code>, <code>&#209;</code>, <code>&#208;</code>, <code>&#226;€</code>, <code>Р&#176;СЂРёВ</code></p>
+<p>с некириллическими символами после <code>Р</code>/<code>С</code>), последовательность <code>&#239;&#191;&#189;</code>.</p>
+<p>Детектор намеренно <strong>строгий</strong>: на нормальном русском тексте (&#171;Ростов&#187;, &#171;Работа&#187;, &#171;Раздел&#187;,</p>
+<p>&#171;Развёртывание&#187;, &#171;Список&#187;) ложных срабатываний нет — это проверяется самотестом</p>
+<p><code>katalog mojibake</code> (8 контрольных случаев, включая 3 заведомо битых).</p>
+<br>
+<h3>7.5 Оценка состояния и работоспособности</h3>
+<p>Признаки, влияющие на оценку:</p>
+<p>- наличие собранного <code>.exe</code> и его дата относительно исходников;</p>
+<p>- свежесть <code>last_modified</code>;</p>
+<p>- наличие маркеров незавершённости: <code>TODO</code>, <code>FIXME</code>, <code>[ ]</code> в <code>ПЛАН_РЕАЛИЗАЦИИ.txt</code>, <code>pending</code>;</p>
+<p>- наличие <code>errors.log</code>/<code>*.log</code> с <code>ERROR</code>;</p>
+<p>- пересечение с существующими каталогами (<code>services_catalog.md</code>, <code>do-file-mapping.md</code>).</p>
+<br>
+<p>Шкала: <strong>working</strong> (рабочий), <strong>partial</strong> (частично), <strong>unverified</strong> (не проверен), <strong>abandoned</strong> (заброшен), <strong>duplicate</strong> (дубль).</p>
+<br>
+<h3>7.6 Рекомендации по наведению порядка</h3>
+<p>Эвристики (выводятся в блок &#171;Рекомендации&#187;, KATALOG <strong>ничего не удаляет сам</strong>):</p>
+<p>- дубли: пары <code>AIS_old</code>/<code>AIS</code>, <code>OLD</code>/<code>Prod</code>, <code>Prod_clean</code>/<code>Prod</code>, <code>Merge</code> — предложить объединить/архивировать;</p>
+<p>- &#171;мёртвые&#187; папки: не менялись &gt; 6 мес. и нет исполняемых файлов → архивировать;</p>
+<p>- мусор: <code>Temp</code>, <code>Logs</code>, <code>.pytest_cache</code>, <code>__pycache__</code>, <code>Download</code> → очистить;</p>
+<p>- разрозненная документация → предложить переместить в единый <code>docs/</code> (со ссылкой на правило тройного формата md/html/pdf);</p>
+<p>- сервисы без спекуляции → создать <code>docs/services/&lt;имя&gt;.md</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>8. Обновление каталога (команда)</h2>
+<br>
+<p>- <strong>WPF:</strong> кнопка &#171;Обновить&#187; / F5 → асинхронное сканирование (прогресс-бар), затем перезаполнение таблиц.</p>
+<p>- <strong>CLI:</strong> <code>katalog.exe update [--full]</code> (по умолчанию инкрементально по <code>last_modified</code>/<code>exists</code>).</p>
+<p>- <strong>Пересчёт — только по явной команде/кнопке.</strong> Автоматический фоновый пересчёт по таймеру НЕ предусмотрен (решено 23.09.2026).</p>
+<p>- <strong>Инкрементальный алгоритм:</strong> пройти дерево → для каждой сущности/артефакта сравнить с <code>catalog.db</code> →</p>
+<p>  - новый путь → INSERT;</p>
+<p>  - пропавший путь → DELETE (или пометить <code>exists_flag=0</code>);</p>
+<p>  - изменившийся → UPDATE;</p>
+<p>  - итог в <code>scan_run</code> (добавлено/удалено/изменено).</p>
+<p>- <strong>Полное пересканирование</strong> (<code>--full</code>) — пересборка с нуля.</p>
+<br>
+<p>---</p>
+<br>
+<h2>9. Открытие документов и запуск сервисов (WPF)</h2>
+<br>
+<p>- Двойной клик по документу → <code>Process.Start(new ProcessStartInfo(fullPath) { UseShellExecute = true })</code></p>
+<p>  (открывает в ассоциированном приложении); битые ссылки подсвечиваются красным.</p>
+<p>- Двойной клик по исполняемому → <code>Process.Start(fullPath, launchArgs)</code>; если требуются параметры —</p>
+<p>  контекстное меню &#171;Запустить с параметрами&#187; (поле ввода).</p>
+<p>- Кнопка &#171;Открыть в папке&#187; → <code>Process.Start(&quot;explorer.exe&quot;, &quot;/select,&quot; + fullPath)</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>10. Интеграция с существующим</h2>
+<br>
+<p>- Команда в <code>C:\AIS\AI\Prod\AGENTS.md</code> → <strong>KATALOG</strong> (запуск <code>katalog.exe</code>) и <strong>KATALOG -Update</strong>.</p>
+<p>- <code>katalog.exe export --html</code> → <code>C:\AIS\AI\Prod\docs\katalog.html</code> (в дополнение к <code>catalog.html</code>);</p>
+<p>- <code>katalog.exe export --json</code> → источник для будущего MCP-сервера <code>katalog-mcp</code> (на базе <code>catalog.db</code>);</p>
+<p>- разовый импорт курируемых текстов из <code>docs/services_catalog.md</code> и <code>docs/services/*.md</code> → <code>data/overrides.json</code>;</p>
+<p>  далее <code>services_catalog.md</code> <strong>генерируется</strong> KATALOG&#39;ом из <code>catalog.db</code> + <code>overrides.json</code> (решено);</p>
+<p>- не конфликтует с <code>ais-objects</code>/<code>ais-catalog</code> MCP: те каталогизируют объекты БД, KATALOG — структуру ФС.</p>
+<br>
+<p>---</p>
+<br>
+<h2>11. Правила каталога: актуальное / архив / шум / справочники</h2>
+<br>
+<p>Правила вынесены в редактируемый файл <code>C:\AIS\AI\Prod\config\katalog.rules.json</code></p>
+<p>(реализация — <code>Katalog.Core\CatalogRules.cs</code>). Правка файла применяется <strong>без пересборки <code>.exe</code></strong>;</p>
+<p>пересчёт — <code>katalog reindex</code> (1–2 сек) или <code>katalog update</code> (полный скан, ~100 сек).</p>
+<br>
+<h3>11.1 Области и что в них попадает</h3>
+<br>
+<table><tr><th>Область</th><th>Правило</th><th>Куда показывается</th></tr><tr><td><strong>Current</strong></td><td>рабочий проект/документ, не подпадает под архив/шум/справочник</td><td>Проекты, Документация, Сервисы</td></tr><tr><td><strong>Archive</strong></td><td>сегменты <code>archives</code>, <code>snapshot</code>, <code>old</code>, <code>temp</code>, <code>log(s)</code>, <code>backup</code>, <code>restore</code>, <code>safety</code>, <code>ais-restructured</code>, <code>prod_clean</code>, <code>merge</code>, <code>download</code>, <code>export</code>; в имени <code>backup</code>/<code>copy</code>/<code>previous</code>/<code>.bak</code></td><td>Архив (с причиной)</td></tr><tr><td><strong>Noise</strong></td><td><code>test(s)</code>, <code>debug</code>, <code>diag</code>, <code>dist</code>, <code>build</code>, <code>bin</code>, <code>obj</code>, <code>scratch</code>, <code>__prompts__</code>, <code>scripts_pb_lsp</code>, <code>__pycache__</code>; расширения <code>.log/.err/.out/.jsonl</code>; <strong><code>.txt</code></strong>; <strong>кракозябры</strong></td><td>Общие/без описания + Архив</td></tr><tr><td><strong>Reference</strong></td><td><code>sybooks</code>, <code>powerbuilder</code>, <code>source docs</code>, <code>chm</code>, <code>chm_out</code>, <code>chm_cache</code>, <code>chm_en_backup</code>, <code>extract</code>, <code>translate</code>, <code>translated</code>, <code>decompile</code>, <code>.opencode</code>, <code>.config</code>, <code>rules</code>; распакованные страницы CHM</td><td>Справочники</td></tr></table>
+<br>
+<h3>11.2 Группировка документов</h3>
+<br>
+<p>- <code>doc_key</code> = <code>doc|корень_сущности|относительная_папка|нормализованное_имя</code> —</p>
+<p>  <code>.md</code>/<code>.html</code>/<code>.pdf</code> одного материала попадают в одну группу → одна карточка.</p>
+<p>- Из имени вырезаются версия (<code>v2</code>, <code>ver-3</code>) и дата (<code>2026_09_25</code>) → <code>version_key</code>.</p>
+<p>- Версии выбираются детерминированно: максимальный <code>version_key</code>, затем дата изменения,</p>
+<p>  затем приоритет формата (<code>md</code> &gt; <code>html</code> &gt; <code>chm</code> &gt; <code>pdf</code> &gt; <code>docx</code> &gt; <code>txt</code>).</p>
+<p>- Распакованные CHM (<code>chm_out</code>, <code>chm_cache</code>, <code>extract</code>, <code>translated</code>, <code>...\doc\html\...</code>)</p>
+<p>  схлопываются в одну справочную единицу, а не в тысячи отдельных документов.</p>
+<br>
+<h3>11.3 Логические сервисы</h3>
+<br>
+<p>- <code>artifact_key</code> = ближайший каталог с манифестом (<code>.mcp.json</code>, <code>pyproject.toml</code>,</p>
+<p>  <code>package.json</code>, <code>server.py</code>, <code><em>.csproj</code>, <code></em>.sln</code>) → компоненты одного сервиса</p>
+<p>  (<code>ews-mcp</code>, <code>v5</code>, <code>src</code>) собираются в одну карточку.</p>
+<p>- В корне <code>scripts</code> каждый launcher — отдельный сервис, если рядом нет своего каталога.</p>
+<p>- Параметры запуска извлекаются из <code>.bat</code>/<code>.cmd</code> (первая значимая строка команды)</p>
+<p>  без запуска файлов.</p>
+<br>
+<h3>11.4 Проверка правил</h3>
+<br>
+<pre>
+katalog stats                      # метрики + разбивка шума по причинам + контроль кракозябр
+
+katalog reindex                    # пересчёт групп/актуальности без обхода ФС
+
+katalog explain &lt;путь&gt;             # почему файл попал в такую-то область (с учётом содержимого)
+
+katalog mojibake                   # отчёт по кракозябрам (UTF-8) + самотест детектора
+
+katalog mojibake --flagged         # что именно было помечено как кракозябры (проверка ложных)
+
+katalog docheading &lt;путь&gt;          # заголовок и описание, извлечённые из файла
+
+katalog docfacts &lt;путь&gt;            # команды запуска и упомянутые файлы из документа
+
+katalog redesc [--limit N]         # перечитать заголовки и описания всех документов
+
+                [--fmt md,html]    # из файлов (нужно после правки правил извлечения:
+
+                                   # обычный update файлы, не менявшиеся в ФС, не перечитывает).
+
+                                   # --fmt ограничивает перечитывание форматами (быстрее)
+
+</pre>
+<br>
+<p>Факт приёмки 25.09.2026: активных документов 291 карточка, 0 <code>.txt</code> в активной документации,</p>
+<p><code>кракозябр: 0</code>, шум 439 (347 <code>.txt</code> + 92 тестовых/отладочных).</p>
+<br>
+<h3>11.5 Почему в каталоге появлялись дубли документов (анализ 25.09.2026)</h3>
+<br>
+<p>Проверено по 605 активным файлам: 43 заголовка встречались многократно, 139 строк.</p>
+<br>
+<table><tr><th>Причина</th><th>Доля</th><th>Пример</th><th>Реализованное правило</th></tr><tr><td><strong>Вложенная копия проекта</strong></td><td>26 файлов</td><td><code>C:\AIS\AI\Visualization\ews-mcp\ews-mcp\docs\API.md</code> (проект внутри себя)</td><td><code>Вложенная копия проекта</code> → Архив</td></tr><tr><td><strong>Параллельная развёртка проекта</strong></td><td>~82 файла</td><td><code>ews-mcp</code> в 3 местах: <code>Prod\ews-mcp</code>, <code>Prod\Export_MCP\mcp-servers\ews-mcp</code>, <code>Visualization\ews-mcp</code></td><td><code>Дубликат копии проекта</code> → Архив (внутри одного проекта)</td></tr><tr><td><strong>Отчёты агрегатора</strong></td><td>8 файлов</td><td><code>Orchestrator\Final-Report\aggregated-20260807_101421\project-b\stage-2-done.md</code></td><td>сегмент <code>final-report</code> и префикс <code>aggregated-</code> → Архив</td></tr><tr><td><strong>Устаревшая документация рядом с новой</strong></td><td>40 файлов</td><td><code>ews-mcp\docs\legacy\API.md</code> и <code>ews-mcp\v5\docs\API.md</code></td><td>сегмент <code>legacy</code>/<code>deprecated</code> → Архив</td></tr><tr><td><strong>Заглушки и демо</strong></td><td>20 файлов</td><td><code>stage-2-done.md</code> (48 байт) в <code>Orchestrator\demos\project-*</code></td><td>сегмент <code>demos</code> → Шум; файл &lt; 400 байт без заголовка → Шум</td></tr></table>
+<br>
+<h3>11.6 Рекомендации, чтобы дубли не появлялись снова</h3>
+<br>
+<p>1. <strong>Не разворачивать проект в самого себя.</strong> Проверять целевой путь развёртки: если</p>
+<p>   <code>target</code> начинается с <code>source</code> — развёртка запрещена. Именно так появились <code>ews-mcp\ews-mcp</code></p>
+<p>   и <code>PB_LSP\PB_LSP</code>.</p>
+<p>2. <strong>Держать один экземпляр проекта.</strong> <code>ews-mcp</code> и <code>sybase-docs-mcp</code> существуют в трёх копиях</p>
+<p>   (<code>C:\AIS\AI\</code>, <code>Prod\Export_MCP\mcp-servers\</code>, <code>Visualization\</code>). Оригинал оставить в</p>
+<p>   <code>C:\AIS\AI\&lt;имя&gt;</code>, копии заменить ссылкой/junction либо убрать.</p>
+<p>3. <strong>Не хранить отчёты рядом с исходниками.</strong> <code>Orchestrator\Final-Report\aggregated-*</code> —</p>
+<p>   результат агрегации, а не документация; такие каталоги писать в</p>
+<p>   <code>C:\AIS\AI\Prod\reports\orchestrator\</code>.</p>
+<p>4. <strong>Старую документацию — в <code>docs\legacy\</code>.</strong> Правило: при замене документа старая версия</p>
+<p>   переносится в <code>docs\legacy\</code>, а не остаётся в <code>docs\</code>.</p>
+<p>5. <strong>Демо-проекты — в <code>demos\</code> с шаблоном-маркером.</strong> Файлы-заглушки вида <code><em>-done.md</code>/<code>report-</em>.md</code></p>
+<p>   не должны попадать в общую документацию.</p>
+<p>6. <strong>Один источник документации, а не копии.</strong> Для <code>ews-mcp</code> документация лежит в трёх</p>
+<p>   деревьях; каталог покажет это как дубликаты, но убрать их нужно на уровне развёртки.</p>
+<p>7. <strong>Регулярно проверять:</strong> <code>katalog stats</code> показывает число активных карточек и разбивку шума;</p>
+<p>   рост числа &#171;Дубликат копии проекта&#187; — сигнал, что снова появилась развёртка.</p>
+<br>
+<p>---</p>
+<br>
+<h3>11.7 Качество описаний и объединение одного материала (28.09.2026)</h3>
+<br>
+<p><strong>Проблема.</strong> В подвкладке &#171;Обзоры и каталоги&#187; строка <code>index</code> показывала</p>
+<p>ОПИСАНИЕ = <code>index</code>, хотя в файле <code>C:\AIS\AI\PB_LSP\docs\instructions\index.html</code></p>
+<p>есть заголовок <code>PB_LSP — LSP-сервер для PowerBuilder 12.5 + ASA SQL</code>.</p>
+<p>Причина: представителем группы <code>index.html</code> + <code>index.pdf</code> выбирался самый свежий</p>
+<p>файл, а у PDF заголовок не извлекается и оставалось имя файла.</p>
+<br>
+<p><strong>Что сделано.</strong></p>
+<br>
+<p>1. <strong>Представитель группы выбирается по качеству заголовка, а не по дате</strong></p>
+<p>   (<code>DocRow.FromGroup</code>, требование R33):</p>
+<p>   сначала файлы с настоящим заголовком (<code>HasRealTitle</code> — заголовок отличается</p>
+<p>   от имени файла и не короче 3 символов), затем приоритет формата</p>
+<p>   (<code>md</code> → <code>html</code> → <code>docx/xlsx</code> → <code>chm</code> → <code>pdf</code>), затем дата изменения.</p>
+<p>2. <strong>Описание — первый содержательный абзац</strong> (<code>ExtractParagraph</code>, R34):</p>
+<p>   пропускаются YAML front matter (<code>--- name: ...</code>), строки markdown-таблиц</p>
+<p>    (<code>| Поле | Значение |</code>), разделители, HTML-теги, цитаты, <strong>блоки кода</strong> и</p>
+<p>    оглавление. Раньше в описание попадали строки вида <code>--- name: exchange-assistant</code></p>
+<p>    и даже содержимое примеров (<code>name: my-skill</code> из блока ``` в</p>
+<p>    <code>C:\AIS\AI\Prod\docs\skills-guide.md</code>).</p>
+<p>3. <strong>Один материал — одна строка</strong> (<code>MergeSameDocuments</code>, R35):</p>
+<p>   карточки с одинаковым нормализованным заголовком (с отброшенными версией</p>
+<p>   и датой) объединяются в одну строку с перечнем проектов. Например</p>
+<p>   <code>PB_LSP — LSP-сервер для PowerBuilder...</code> встречается в <code>C:\AIS\AI\PB_LSP</code></p>
+<p>   и <code>C:\AIS\AI\Visualization\PB_LSP</code> — в таблице это одна строка.</p>
+<p>4. <strong>Раскрытие вариантов</strong> двумя способами:</p>
+<p>   контекстное меню &#171;Варианты документа (Ctrl+двойной клик)&#187; и Ctrl+двойной клик</p>
+<p>   по строке. Открывается окно &#171;Документ — сведения&#187; с тремя вкладками:</p>
+<p>   <em>Файлы материала</em> (формат, размер, дата, заголовок и путь каждого файла),</p>
+<p>   <em>Команды запуска</em> и <em>Упомянутые файлы</em> — то, что реально написано</p>
+<p>   в тексте документа. Кнопки &#171;Открыть файл&#187; и &#171;Открыть папку&#187;;</p>
+<p>   по двойному клику на команде открывается папка проекта.</p>
+<p>5. <strong>Без настоящего заголовка — объединение только внутри проекта</strong> (R37):</p>
+<p>   <code>index.pdf</code> из разных проектов не склеиваются, ключ = <code>проект + имя файла</code>.</p>
+<p>6. <strong>Команды и файлы из документа</strong> (<code>DocFacts</code>, R36): из текста документа</p>
+<p>   (md/html/txt/bat; для PDF — из одноимённого соседнего md/html) извлекаются</p>
+<p>   команды запуска с параметрами вызова и упомянутые файлы. Распознавание</p>
+<p>   строгое, чтобы не тащить прозу: берутся строки блоков кода и инлайновые</p>
+<p>   фрагменты вида <code>katalog export --html</code>, а описание вида</p>
+<p>   &#171;KATALOG выдаёт <strong>три каталога</strong>&#187; отбрасывается по тире-разделителю,</p>
+<p>   двоеточию, флагу с заглавной буквы и числу слов с кириллицей.</p>
+<p>8. <strong>Запасное описание из вводной цитаты</strong>: у индекса серии сразу идёт таблица оглавления, поэтому берётся блок <code>&gt; Серия справочников (задача DOKI)…</code>; строки-сноски и продолжения таблиц (<code>* — включения …</code>) описанием не считаются.</p>
+<p>   Отдельно устранён случай, когда описание отбрасывалось из-за упоминания файла: связный текст длиннее 90 символов или из шести и более слов считается абзацем, а не именем файла, даже если внутри есть <code>SKILL.md</code> или <code>readme.pdf</code>.</p>
+<p>   Проверка из командной строки: <code>katalog docfacts &lt;путь&gt;</code>.</p>
+<p>7. <strong>Строки-метаданные пропускаются</strong>: &#171;<strong>Дата составления:</strong> 05.08.2026&#187;,</p>
+<p>   &#171;<strong>Версия:</strong> 1.0&#187;, &#171;<strong>Проект:</strong> AIS Service&#187; — это не описание,</p>
+<p>   поэтому берётся следующий содержательный абзац.</p>
+<p>6. <strong>Устойчивость заголовка к формату</strong> (R38): закрывающий <code>---</code> front matter</p>
+<p>   распознаётся в любой из первых строк (у <code>SKILL.md</code> он на 8-й — раньше весь файл</p>
+<p>   пропускался и описание оставалось путём); слаг из <code>name:</code> уступает настоящему</p>
+<p>   <code>#</code>-заголовку; для PDF заголовок берётся из поля <code>/Title</code> словаря <code>Info</code></p>
+<p>   (без внешних библиотек — разбор байтов файла).</p>
+<br>
+<p><strong>Метрики после внедрения (28.09.2026):</strong> основных документов 206 → 182</p>
+<p>карточки (24 материала объединены), 87 материалов имеют несколько вариантов;</p>
+<p>устранены ложные объединения <code>index</code>/<code>readme</code> из разных проектов.</p>
+<br>
+<p>---</p>
+<br>
+<br>
+<h2>12. Ограничения и безопасность</h2>
+<br>
+<p>- Только <strong>чтение</strong> файловой системы: KATALOG ничего не удаляет/не перемещает — только предлагает.</p>
+<p>- <strong>НЕ .ps1</strong> (антивирус); C#/.NET только.</p>
+<p>- Не читать и не выводить секреты (<code>config/.local_secrets.json</code>, <code>credentials.env</code>, <code>*.key</code>) — исключить из сканирования/вывода.</p>
+<p>- Не выводить конфиденциальные данные (правило безопасности SQL/данных — к каталогу не применимо, но не сканировать содержимое БД-дампов глубже имён).</p>
+<p>- Корректная работа с именами папок в кодировке Windows-1251 (в <code>C:\AIS\AI</code> есть папки с &#171;кракозябрами&#187;, напр. <code>JS_???</code>): использовать <code>Encoding.Default</code>/<code>FileSystemInfo</code> без потерь; такие имена подсвечивать как &#171;имя повреждено → переименовать&#187;.</p>
+<br>
+<p>---</p>
+<br>
+<h2>13. План реализации (этапы)</h2>
+<br>
+<table><tr><th>#</th><th>Этап</th><th>Результат</th></tr><tr><td>0</td><td>Консолидация: изучить <code>Library</code>, <code>services_catalog.md</code>, <code>do-file-mapping.md</code></td><td>Карта повторного использования</td></tr><tr><td>1</td><td>Модель данных + SQLite-слой (схема из &#167;6) + <code>overrides.json</code></td><td><code>catalog.db</code>, миграции</td></tr><tr><td>2</td><td>Сканер ФС: обход <code>C:\AIS\AI</code>, классификация (7.1, включая <code>mcp-server</code>), метрики</td><td><code>ScanResult</code></td></tr><tr><td>3</td><td>Детектор цели/документов/исполняемых (7.2–7.4) + разовый импорт <code>services_catalog.md</code> → <code>overrides.json</code></td><td>заполненная <code>entity</code>/<code>artifact</code>/<code>doc</code></td></tr><tr><td>4</td><td>Оценка состояния + рекомендации (7.5–7.6)</td><td><code>state</code>, <code>recommendation</code></td></tr><tr><td>5</td><td>CLI (<code>update</code>, <code>export --html/--json</code>, <code>list</code>, <code>recommend</code>)</td><td><code>katalog.exe</code></td></tr><tr><td>6</td><td>WPF GUI: дерево + вкладки &#171;Проекты / Документация / Сервисы / Интеграции-MCP / На разбор / Рекомендации&#187; + &#171;Обновить&#187; + двойной клик</td><td>рабочее ДО</td></tr><tr><td>7</td><td>Экспорт HTML/JSON + автогенерация <code>services_catalog.md</code></td><td>файлы каталога</td></tr><tr><td>8</td><td>Автотесты (сканер на фикстурной папке, инкремент, экспорт) + публикация <code>.exe</code></td><td>покрытие</td></tr><tr><td>9</td><td>Команда <code>KATALOG</code> в <code>AGENTS.md</code> + документация (md/html/pdf)</td><td>интеграция</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>14. Критерии приёмки</h2>
+<br>
+<p>1. <code>KATALOG</code> открывает WPF-окно с вкладками &#171;Проекты / Документация / Справочники / Общие-без-описания / Сервисы / Архив / Интеграции-MCP / На разбор / Рекомендации&#187;.</p>
+<p>2. Каждый проект: наименование, цель, состав, кликабельные пути доков и исполняемых, оценка, рекомендация.</p>
+<p>3. Двойной клик по <code>.md/.pdf/.html/.exe</code> открывает/запускает (проверка <code>File.Exists</code>).</p>
+<p>4. <code>KATALOG -Update</code> добавляет новые сущности, удаляет пропавшие, обновляет изменённые; время &lt; 120 сек на <code>C:\AIS\AI</code>.</p>
+<p>5. Экспорт <code>katalog.html</code> / <code>katalog.json</code> генерируется без ошибок; пути полные.</p>
+<p>6. MCP-серверы попадают в группу &#171;Интеграции / MCP-серверы&#187; (тип <code>mcp-server</code>), не в &#171;Сервисы&#187;.</p>
+<p>7. Курируемые тексты импортированы в <code>overrides.json</code>; <code>services_catalog.md</code> генерируется, ручной текст не теряется.</p>
+<p>8. Вкладка &#171;На разбор&#187; показывает все неклассифицированные сущности; ручная пометка сохраняется и переносит сущность в нужный каталог.</p>
+<p>9. Сервис собран как <code>.exe</code> (не <code>.ps1</code>), секреты не читаются/не выводятся.</p>
+<p>10. Отчёт &#171;Рекомендации&#187; указывает конкретные дубли/мусор с путями.</p>
+<p>11. Актуальная документация — только карточки без <code>.txt</code> и без кракозябр; нарушения видны в <code>katalog stats</code> и <code>katalog mojibake</code>.</p>
+<p>12. Мультиформатный материал (<code>.md</code>+<code>.html</code>+<code>.pdf</code>) показан одной карточкой с перечнем форматов.</p>
+<p>13. Навигация &#171;Проект → Сервисы → Документация&#187; работает из контекстного меню и двойного клика.</p>
+<br>
+<p>---</p>
+<br>
+<h2>15. Принятые решения</h2>
+<br>
+<table><tr><th>#</th><th>Вопрос</th><th>Решение</th></tr><tr><td>1</td><td>Пересчёт каталога</td><td>Только по кнопке/команде (<code>KATALOG -Update</code> / F5). Фонового авто-пересчёта по таймеру нет.</td></tr><tr><td>2</td><td>MCP-серверы</td><td>Отдельный тип <code>mcp-server</code>, группа &#171;Интеграции / MCP-серверы&#187;. Не относятся к &#171;Сервисам&#187; (запуск не двойным кликом, а через <code>opencode.jsonc</code>/<code>.mcp.json</code>).</td></tr><tr><td>3</td><td>Источник цели/параметров</td><td>Гибрид: авто-скан (существование/пути/состояние) + курируемый sidecar <code>data/overrides.json</code>; разовый импорт из <code>services_catalog.md</code>/<code>docs/services/*.md</code>; <code>services_catalog.md</code> далее генерируется.</td></tr><tr><td>4</td><td>Нераспознанные сущности (<code>raw</code>)</td><td>Вкладка &#171;На разбор&#187; + ручная пометка (сохраняется в <code>overrides.json</code>); лёгкие эвристики (<code>SYBASE-*</code>/<code>SUPRT-*</code> → артефакт задачи, <code>Download</code>/<code>Temp</code>/<code>Logs</code> → <code>temp</code>).</td></tr></table>
+<br>
+</body></html>

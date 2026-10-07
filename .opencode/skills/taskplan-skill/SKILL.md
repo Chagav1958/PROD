@@ -33,7 +33,7 @@ description: Сервис TaskPlan — управление объёмными �
 
 ## Что создаёт «Новый план»
 
-- Папка задачи (`Describe\`, `Git_YYYY_MM_DD`, `Test_YYYY_MM_DD`)
+- Папка задачи (`Describe\`, `Git_YYYY_MM_DD__hh_mm`, `Test_YYYY_MM_DD__hh_mm`)
 - `ПЛАН_РЕАЛИЗАЦИИ.txt` с чек-боксами
 - `plan_state.json` — зеркало для ДО-индикатора
 

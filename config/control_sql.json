@@ -1,0 +1,14 @@
+{
+  "databases": {
+    "dev_golden": {
+      "server": "{file:config.json:sybase.server}",
+      "database": "dev_golden",
+      "user": "{file:config.json:sybase.login}",
+      "password": "{file:.local_secrets.json:sybase.password}"
+    }
+  },
+  "default_db": "dev_golden",
+  "snapshot_root_template": "{task_root}\\Git_{timestamp}",
+  "isql_path": "C:\\Program Files\\Sybase\\SQL Anywhere 12\\bin64\\isql.exe",
+  "isql_timeout_sec": 30
+}

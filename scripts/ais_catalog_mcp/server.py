@@ -5,6 +5,7 @@ MCP-сервер каталога AIS (SQLite + FTS5)
 import sqlite3
 import json
 import os
+import re
 import sys
 from datetime import datetime
 from mcp.server import Server
@@ -19,6 +20,87 @@ def get_db():
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     return conn
+
+# --- Русская морфология для FTS5 (AI-AGENTS, П3, 23.09.2026) ---
+# SQLite FTS5 ищет только точные токены: запрос «сканирования» НЕ находит запись
+# со словом «сканирование». FTS5 НЕ поддерживает скобочные группы, поэтому вместо
+# одного выражения выполняются НЕСКОЛЬКО вариантов MATCH, результаты объединяются:
+#   1) исходный запрос              — поведение полностью совпадает с прежним;
+#   2) «слово1» AND «слово2»       — все слова запроса в любом порядке (для 2+ слов);
+#   3) «стем1»* AND «стем2»*       — префиксы без последних 3 символов (русские
+#                                    окончания): «сканирования» -> «сканирова»*,
+#                                    «правила» -> «прав»*.
+# Вариант 3 срабатывает только для простых запросов (слова/цифры/подчёркивание).
+# Сложные запросы FTS5 (кавычки, AND/OR/NOT/NEAR, звёздочка, спецсимволы) идут
+# БЕЗ изменений — поведение не ломается.
+MORPH_MIN_LEN = 6      # короче 6 символов окончание не отсекаем
+MORPH_STRIP = 3        # длина отсекаемого окончания
+FTS_KEYWORDS = ("AND", "OR", "NOT", "NEAR")
+_SIMPLE_QUERY_RE = re.compile(r'^[0-9A-Za-zА-Яа-яЁё_]+(?:\s+[0-9A-Za-zА-Яа-яЁё_]+)*$')
+
+def query_variants_ru(query):
+    """Варианты выражений MATCH: точный запрос + морфологические варианты.
+    Для сложного запроса возвращается единственный исходный вариант."""
+    q = (query or "").strip()
+    if not q or not _SIMPLE_QUERY_RE.match(q):
+        return [q] if q else []
+    tokens = q.split()
+    if any(t.upper() in FTS_KEYWORDS for t in tokens):
+        return [q]                      # FTS5-оператор в запросе — не трогаем
+    variants = [q]
+    if len(tokens) > 1:
+        variants.append(" AND ".join('"%s"' % t for t in tokens))
+    stems = []
+    for t in tokens:
+        if len(t) >= MORPH_MIN_LEN:
+            stem = t[:-MORPH_STRIP]
+            stems.append('"%s"*' % stem if len(stem) >= 3 else '"%s"' % t)
+        else:
+            stems.append('"%s"' % t)
+    stem_expr = " AND ".join(stems)
+    if stem_expr not in variants:
+        variants.append(stem_expr)
+    return variants
+
+def search_knowledge_rows(conn, query, limit):
+    """Поиск по knowledge: точный запрос -> варианты морфологии, дедупликация.
+    При синтаксической ошибке FTS5 — прежний LIKE-фолбэк."""
+    variants = query_variants_ru(query)
+    ids, seen, matched = [], set(), False
+    for match in variants:
+        try:
+            rows = conn.execute(
+                """SELECT k.id
+                   FROM knowledge k JOIN knowledge_fts fts ON k.id = fts.rowid
+                   WHERE knowledge_fts MATCH ?
+                   ORDER BY rank LIMIT ?""",
+                (match, limit)
+            ).fetchall()
+        except sqlite3.Error:
+            continue
+        matched = True
+        for r in rows:
+            rid = r["id"]
+            if rid not in seen:
+                seen.add(rid)
+                ids.append(rid)
+    if not matched:
+        return conn.execute(
+            """SELECT id, text, tags, created_at FROM knowledge
+               WHERE text LIKE ? OR tags LIKE ?
+               ORDER BY created_at DESC LIMIT ?""",
+            (f"%{query}%", f"%{query}%", limit)
+        ).fetchall()
+    if not ids:
+        return []
+    ids = ids[:limit]
+    placeholders = ",".join("?" * len(ids))
+    rows = conn.execute(
+        f"SELECT id, text, tags, created_at FROM knowledge WHERE id IN ({placeholders})",
+        ids
+    ).fetchall()
+    by_id = {r["id"]: r for r in rows}
+    return [by_id[i] for i in ids if i in by_id]
 
 def init_db():
     conn = get_db()
@@ -423,12 +505,7 @@ async def handle_call_tool(name: str, arguments: dict):
                 obj = parse_obj_row(r)
                 catalog_results.append(obj)
             try:
-                krows = conn.execute(
-                    """SELECT k.id, k.text, k.tags, k.created_at
-                       FROM knowledge k JOIN knowledge_fts fts ON k.id = fts.rowid
-                       WHERE knowledge_fts MATCH ? LIMIT ?""",
-                    (query, 5)
-                ).fetchall()
+                krows = search_knowledge_rows(conn, query, 5)
                 knowledge_results = [dict(r) for r in krows]
             except:
                 knowledge_results = []
@@ -515,25 +592,11 @@ async def handle_call_tool(name: str, arguments: dict):
         elif name == "search_knowledge":
             query = arguments.get("query", "")
             limit = arguments.get("limit", 5)
-            try:
-                rows = conn.execute(
-                    """SELECT k.id, k.text, k.tags, k.created_at
-                       FROM knowledge k
-                       JOIN knowledge_fts fts ON k.id = fts.rowid
-                       WHERE knowledge_fts MATCH ?
-                       ORDER BY rank LIMIT ?""",
-                    (query, limit)
-                ).fetchall()
-            except:
-                rows = conn.execute(
-                    """SELECT id, text, tags, created_at FROM knowledge
-                       WHERE text LIKE ? OR tags LIKE ?
-                       ORDER BY created_at DESC LIMIT ?""",
-                    (f"%{query}%", f"%{query}%", limit)
-                ).fetchall()
+            variants = query_variants_ru(query)
+            rows = search_knowledge_rows(conn, query, limit)
             results = [dict(r) for r in rows]
             return [TextContent(type="text", text=json.dumps({
-                "query": query, "count": len(results), "results": results
+                "query": query, "variants": variants, "count": len(results), "results": results
             }, ensure_ascii=False))]
 
         elif name == "knowledge_stats":

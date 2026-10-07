@@ -36,15 +36,15 @@ th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</s
 <pre>
 &lt;TaskRoot&gt;/&lt;TaskName&gt;/
 
-├── Git_YYYY_MM_DD/          # Оригиналы объектов (для сравнения)
+├── Git_YYYY_MM_DD__hh_mm/    # Оригиналы объектов (для сравнения)
 
-├── Test_YYYY_MM_DD/         # Готовые объекты для тестирования
+├── Test_YYYY_MM_DD__hh_mm/   # Готовые объекты для тестирования
 
-├── DIAG_YYYY_MM_DD_hh_mm/   # Объекты для диагностики
+├── DIAG_YYYY_MM_DD__hh_mm/   # Объекты для диагностики
 
-├── Ready_YYYY_MM_DD/        # Готовые (после тестирования)
+├── Ready_YYYY_MM_DD__hh_mm/  # Готовые (после тестирования)
 
-├── Read_YYYY_MM_DD/         # Готовые к выводу в продакшн
+├── Read_YYYY_MM_DD__hh_mm/   # Готовые к выводу в продакшн
 
 └── Describe/                # Анализы, план, описания изменений
 
@@ -57,8 +57,8 @@ th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</s
 </pre>
 <br>
 <h3>Правила именования</h3>
-<p>- <code>Test_YYYY_MM_DD__hh_mm</code> — если папка за дату уже существует, добавить суффикс времени.</p>
-<p>- <code>DIAG_YYYY_MM_DD_hh_mm</code> — всегда с датой и временем (итерации диагностики).</p>
+<p>- <code>Test_YYYY_MM_DD__hh_mm</code> — каждая сборка с ТЕКУЩИМИ датой и временем (имя из gen_pkg_dir.py).</p>
+<p>- <code>DIAG_YYYY_MM_DD__hh_mm</code> — всегда с датой и временем (итерации диагностики).</p>
 <p>- Суффикс <code>_&lt;число&gt;</code> = ключ родительской задачи (если ТЗ в родительской задаче).</p>
 <br>
 <p>---</p>

@@ -16,7 +16,7 @@
 |----------|----------|
 | Типы задач | `TASK`, `SYBASE-*`, `SUPRT-*`, любые проектные задачи |
 | Категория | Сборка (Build) |
-| Выходной каталог | `Exe_yyyy_mm_dd__hh_mm` |
+| Выходной каталог | `Exe_YYYY_MM_DD__hh_mm` |
 | Инструмент | PowerBuilder 12.5 (командная строка) |
 
 ## 3. Входные данные
@@ -25,7 +25,7 @@
 2. **Наиболее свежие объекты PB** из папок `Test_yyyy_mm_dd` (готовые, доработанные объекты, подменяющие исходные).
 3. **Вспомогательные файлы** из `C:\Work\gold\golden_start\EXE` — `*.dll`, `*.ini`, `*.ocx`.
 
-## 4. Выходной каталог `Exe_yyyy_mm_dd__hh_mm`
+## 4. Выходной каталог `Exe_YYYY_MM_DD__hh_mm`
 
 Формат имени — по тем же правилам, что и папки `Test_`:
 
@@ -78,7 +78,7 @@ pbx125.exe <workspace> /build /target <target> /lib <lib> /project <project>
 ### 5.3. Копирование вспомогательных файлов
 
 - Из `C:\Work\gold\golden_start\EXE` копируются: `*.dll`, `*.ini`, `*.ocx` (все вспомогательные файлы).
-- Копируются в `Exe_yyyy_mm_dd__hh_mm`.
+- Копируются в `Exe_YYYY_MM_DD__hh_mm`.
 
 ## 6. Режим «СБОРКА GALAXY»
 
@@ -135,7 +135,7 @@ pbx125.exe <workspace> /build /target <target> /lib <lib> /project <project>
 
 ## 9. Хранение и документирование
 
-- Папки `Exe_yyyy_mm_dd__hh_mm` создаются в корне задачи (та же папка, где `Test_`).
+- Папки `Exe_YYYY_MM_DD__hh_mm` создаются в корне задачи (та же папка, где `Test_`).
 - `RELEASE_NOTES.txt` — обязательный файл: версия, состав, дата, режим (обычная / GALAXY).
 - В `Describe\` — запись «СБОРКА YYYY-MM-DD HH:MM: версия X.Y.Z, состав, результат».
 
@@ -143,7 +143,7 @@ pbx125.exe <workspace> /build /target <target> /lib <lib> /project <project>
 
 | Инструмент | Путь | Назначение |
 |-----------|------|------------|
-| `Sborka-Golden.ps1` | `C:\AIS\AI\Prod\scripts\Sborka-Golden.ps1` | Консольный скрипт сборки: генерация `.PBS`, запуск `orcascr125.exe`, повышение версии, копирование в `Exe_yyyy_mm_dd__hh_mm`, `RELEASE_NOTES.txt`, обновление `golden.srj` |
+| `Sborka-Golden.ps1` | `C:\AIS\AI\Prod\scripts\Sborka-Golden.ps1` | Консольный скрипт сборки: генерация `.PBS`, запуск `orcascr125.exe`, повышение версии, копирование в `Exe_YYYY_MM_DD__hh_mm`, `RELEASE_NOTES.txt`, обновление `golden.srj` |
 | `Show-Sborka-GUI.ps1` | `C:\AIS\AI\Prod\scripts\Show-Sborka-GUI.ps1` | ДО (диалоговое окно) сервиса: параметры (имя задачи, папка выгрузки, вариант 1/2), запуск сборки в фоне, лог и прогресс |
 | OrcaScript | `C:\Program Files (x86)\Sybase\Shared\PowerBuilder\orcascr125.exe` | Командная строка PB 12.5 для сборки exe + pbd |
 
@@ -170,7 +170,7 @@ pbx125.exe <workspace> /build /target <target> /lib <lib> /project <project>
 
 Параметры формы:
 - **Имя задачи** — для папки выгрузки по умолчанию (по правилу TASK: `C:\AIS\1 Release\<имя>` / `C:\AIS\AI\Prod\tasks\<имя>`).
-- **Папка выгрузки** — куда класть `Exe_yyyy_mm_dd__hh_mm`; если пусто — автоопределение.
+- **Папка выгрузки** — куда класть `Exe_YYYY_MM_DD__hh_mm`; если пусто — автоопределение.
 - **Вариант 1** — сухой прогон (dry-run): подготовить `.PBS`, сборку не выполнять.
 - **Вариант 2** — сразу собрать exe + pbd (`-RunBuild`).
 - Кнопка «Открыть результат» — открыть последнюю собранную папку `Exe_*`.

@@ -1,0 +1,132 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>katalog-av-resume-2026-09-23</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>KATALOG AV — точка возобновления (сессия «KATALOG AV- 2026-09-23»)</h1>
+<br>
+<p><strong>Дата фиксации:</strong> 23.09.2026, ~23:10</p>
+<p><strong>Актор:</strong> <code>katalog-av</code> (проект <code>prod</code>, сервис КОНФЛИКТ, юнит <code>katalog_app_ui</code>)</p>
+<p><strong>Heartbeat:</strong> продлевать <code>kf_heartbeat(actor=&quot;katalog-av&quot;)</code> каждые 10–15 минут (TTL 60 мин).</p>
+<br>
+<p>---</p>
+<br>
+<h2>1. Статус: что сделано и проверено</h2>
+<br>
+<h3>⚠️ КЛЮЧЕВАЯ НАХОДКА (24.09.2026): почему были кракозябры</h3>
+<p>В .NET 6 кодировка <strong>Windows-1251 не зарегистрирована</strong>: <code>Encoding.GetEncoding(1251)</code></p>
+<p>бросает <code>NotSupportedException</code>. Из-за этого <code>ReadTextSmart</code> уходил в <code>catch</code> и</p>
+<p>возвращал пустую строку — ВСЕ русские тексты в CP1251 (md/html/txt/внутри CHM)</p>
+<p>читались как пустые, часть давала U+FFFD.</p>
+<br>
+<p>Исправлено в <code>Katalog.Core\Katalog.Core.csproj</code> + <code>DescriptionCache</code>:</p>
+<p>- пакет <code>System.Text.Encoding.CodePages</code> 6.0.0;</p>
+<p>- <code>Encoding.RegisterProvider(CodePagesEncodingProvider.Instance)</code> в статическом конструкторе.</p>
+<br>
+<p>После этого: <code>ai-agents.chm</code> → &#171;Обзор технологий и агентов ИИ-разработки ПО (2026)&#187;,</p>
+<p>документов с U+FFFD: <strong>0</strong> (было 40 008).</p>
+<br>
+<h3>Итог финальной проверки (24.09.2026, скан 00:06)</h3>
+<p>- <code>katalog update</code>: 229 775 файлов, 360 сек, ошибок нет.</p>
+<p>- Документов с U+FFFD (кракозябры): <strong>0</strong>.</p>
+<p>- CHM с настоящим заголовком: <strong>80 из 104</strong> (остальные — крупные PB-справочники &gt;150 МБ, там fallback на имя файла).</p>
+<p>- <code>ai-agents.chm</code> → &#171;Обзор технологий и агентов ИИ-разработки ПО (2026)&#187; (Тема и Описание).</p>
+<p>- <code>taskplan-guide.html/.md</code> → &#171;Руководство по TaskPlan — управление объёмными задачами&#187;.</p>
+<p>- Документов всего: 59 451.</p>
+<br>
+<h3>⚠️ Сервисы MCP отключены после перезапуска OpenCode</h3>
+<p><code>konflikt</code> и <code>ais-catalog</code> в этой сессии <strong>не подключены</strong> (инструменты <code>kf_*</code>,</p>
+<p><code>save_knowledge</code> недоступны). Работа ведётся в режиме деградации по</p>
+<p><code>C:\AIS\AI\Konflikt\protocol.md</code>:</p>
+<p>- heartbeat/claim — через CLI: <code>python C:\AIS\AI\Konflikt\konflikt.py heartbeat katalog-av</code></p>
+<p>  и <code>... claim prod katalog_app_ui katalog-av</code> (продлено до 01:00);</p>
+<p>- знание сохраняется в этот md-файл вместо <code>ais-catalog</code>.</p>
+<p>Требуется переподключение MCP в OpenCode.</p>
+<br>
+<h3>Прочие находки 24.09.2026</h3>
+<p>- <strong>Ресайз мышью не работал</strong> из-за <code>Background=&quot;Transparent&quot;</code> у полос: в окне с</p>
+<p>  <code>AllowsTransparency</code> прозрачный фон <strong>не проходит hit-test</strong>. Исправлено: фон полос</p>
+<p>  <code>#E8ECF0</code> (совпадает с фоном окна, невидим). Проверено: 1500&#215;720 → 1679&#215;839.</p>
+<p>  Реализация — 8 полос <code>Border</code> + CaptureMouse.</p>
+<p>- <strong>Падение <code>katalog update</code> без сообщения</strong>: в CLI не было try/catch. Добавлена</p>
+<p>  обработка исключений (<code>[ОШИБКА] тип: сообщение</code> + стек, код возврата 2).</p>
+<p>- Добавлена команда <code>katalog docheading &lt;путь&gt;</code> — Тема/Описание документа без кэша.</p>
+<p>- <code>ReadTextSmart</code>: <code>FileShare.Delete</code> + 3 попытки чтения (файлы из распаковки CHM</p>
+<p>  короткое время заняты <code>hh.exe</code>, иначе получали пустую строку).</p>
+<p>- Версия кэша описаний поднята до <code>v5:</code> (старые записи пересоздаются сами).</p>
+<br>
+<h3>Окно WPF (`Katalog.App`)</h3>
+<table><tr><th>Задача</th><th>Статус</th><th>Как проверено</th></tr><tr><td>Кнопка &#171;Обновить&#187; не вешает UI</td><td>✅</td><td>Скан в <code>Task.Run</code>, окно <code>Responding=True</code></td></tr><tr><td>Реальный прогресс-бар</td><td>✅</td><td>&#171;53% &#183; Сканирование: PB (файлов: 2574)&#187;</td></tr><tr><td>6 вкладок со счётчиками</td><td>✅</td><td>Проекты 11 &#183; Документация 59443 &#183; Сервисы 293 &#183; MCP 4 &#183; На разбор 25 &#183; Рекомендации 25</td></tr><tr><td>Подсказка полного текста по checkbox</td><td>✅</td><td>Есть для заполненного поля, НЕТ для пустого</td></tr><tr><td>Кнопки окна</td><td>✅</td><td>Программный Invoke, процесс закрылся штатно</td></tr><tr><td>Ресайз мышью (8 направлений)</td><td>✅</td><td>1500&#215;720 → 1679&#215;839</td></tr><tr><td>Контекстное меню в &#171;Рекомендациях&#187;</td><td>✅</td><td><code>RowMenu</code> на <code>GridRec</code></td></tr><tr><td>Разделение Проекты/Сервисы</td><td>✅</td><td>Сервисы-папки перенесены в &#171;Сервисы&#187;</td></tr><tr><td><code>.chm</code> в документации</td><td>✅</td><td>104 записи, заголовок извлекается</td></tr><tr><td>Описание из заголовка документа</td><td>✅</td><td>taskplan-guide.html/.md, ai-agents.chm</td></tr><tr><td>Узкие Тема/Тип, широкая Описание</td><td>✅</td><td>Тип 50, Тема 140, Описание <code>3*</code></td></tr><tr><td>Пустая колонка &#171;Тема&#187; в Документации убрана</td><td>✅</td><td>В таблице БД нет поля <code>topic</code></td></tr><tr><td>Кракозябры</td><td>✅</td><td>U+FFFD: 0 (было 40 008)</td></tr></table>
+<br>
+<h3>Ключевые находки по кодировке</h3>
+<p>- HTML внутри CHM сохранён в <strong>windows-1251</strong> (<code>&lt;meta charset=&quot;windows-1251&quot;&gt;</code>), а код читал строго UTF-8 → кракозябры.</p>
+<p>- Реализован <code>DescriptionCache.ReadTextSmart(path)</code>: BOM → валидный UTF-8 (<code>UTF8Encoding(false, true)</code>) → Windows-1251.</p>
+<p>- Переведены на него: <code>ExtractDocHeading</code>, <code>ExtractParagraph</code>, <code>ExtractHeading</code>, <code>Scanner.DetectDocTitle</code>, <code>Scanner.FirstHeading</code>, <code>Scanner.FirstParagraph</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>2. Изменённые файлы (все — моя зона `Prod\services\Katalog\**`)</h2>
+<br>
+<p>- <code>Katalog.Core\DescriptionCache.cs</code> — <code>ReadTextSmart</code>, извлечение заголовка (md/html/txt/chm), <code>ExtractChmHeading</code> (hh.exe -decompile), кэш помечается <code>Source=v4:</code></p>
+<p>- <code>Katalog.Core\Scanner.cs</code> — реальный прогресс <code>Scan(IProgress&lt;ScanProgress&gt;?)</code>, <code>.chm</code> в <code>DocExt</code>, <code>chm_cache</code> в <code>ExcludedDirs</code>, умный декодер</p>
+<p>- <code>Katalog.Core\CatalogService.cs</code> — <code>Update(bool, IProgress&lt;ScanProgress&gt;?)</code>, этапы 92/95/98/100 %</p>
+<p>- <code>Katalog.Core\Db.cs</code> — подпись описаний (<code>DescriptionSignature</code>) в отпечатке сущности: изменение логики описаний обновляет БД <strong>без <code>--full</code></strong></p>
+<p>- <code>Katalog.Core\Model.cs</code> — класс <code>ScanProgress</code></p>
+<p>- <code>Katalog.App\MainWindow.xaml</code> — 6 вкладок, чекбокс подсказок, полосы ресайза (<code>Thumb</code>), контекст-меню для &#171;Рекомендаций&#187;</p>
+<p>- <code>Katalog.App\MainWindow.xaml.cs</code> — коллекции по вкладкам, <code>RunUpdateAsync</code> с прогрессом, <code>ApplyFullTextTooltips</code>, <code>ResizeEdge_DragDelta</code></p>
+<br>
+<p>---</p>
+<br>
+<h2>3. Открытые вопросы / что проверить после перезапуска</h2>
+<br>
+<p>1. <strong>Дождаться фонового <code>katalog update</code></strong> (запущен в фоне, shell <code>sh_0cff0a734001mxmVNCIlJnGxjD</code>; вывод: <code>C:\Users\vchaga\.local\share\opencode\shell\41cc9609...\sh_0cff0a734001mxmVNCIlJnGxjD.out</code>).</p>
+<p>   После завершения проверить:</p>
+<p>   - <code>ai-agents.chm</code> → Описание = &#171;Обзор технологий и агентов ИИ-разработки ПО (2026)&#187;;</p>
+<p>   - пропали ли кракозябры в заголовках (в БД их было ~40 008 — в основном из распакованных <code>00-index.html</code> и т.п., попавших в скан до добавления <code>chm_cache</code> в исключения; записи должны исчезнуть при следующем <code>update</code>, т.к. файлов больше нет);</p>
+<p>   - сколько <code>.chm</code> получили заголовок, отличный от имени файла.</p>
+<p>2. <strong>Проверить ресайз вручную</strong> мышью за все 8 краёв (программная проверка <code>temp\check_resize.py</code> подтверждает изменение размера, но нужно убедиться визуально).</p>
+<p>3. <strong>Предложение <code>p1</code> в КОНФЛИКТе</strong> — ожидает ack от <code>ai-agents</code> (зона <code>data\descriptions</code> спорная). Проверить <code>kf_status</code>; при необходимости повторить <code>kf_ack</code>.</p>
+<p>4. Приоритеты 1–3 из <code>C:\AIS\AI\Prod\docs\katalog-av-attack.md</code> (SafeName вместо хеш-имён, очистка команд в <code>ExtractMcp</code>) — <strong>не начаты</strong>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>4. Временные файлы (можно удалить)</h2>
+<br>
+<p><code>C:\AIS\AI\Prod\temp\</code>: <code>check_docs.py</code>, <code>check_docs2.py</code>, <code>check_html.py</code>, <code>check_chm.py</code>, <code>check_chm_title.py</code>, <code>check_chm_enc.py</code>, <code>check_result.py</code>, <code>check_resize.py</code>, <code>chm_title.txt</code>, <code>chm_enc.txt</code>, <code>result_check.txt</code>, скриншоты <code>katalog_*.png</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>5. Команда продолжения</h2>
+<br>
+<p>Пользователю: <strong>&#171;продолжить KATALOG AV&#187;</strong> →</p>
+<p>1. <code>kf_heartbeat(actor=&quot;katalog-av&quot;)</code>, <code>kf_claim(prod, katalog_app_ui, katalog-av)</code>;</p>
+<p>2. проверить результат фонового <code>update</code> (п.3.1);</p>
+<p>3. <code>dotnet build C:\AIS\AI\Prod\services\Katalog\Katalog.sln -c Release</code>, запустить <code>Katalog.exe</code>, снять скриншот.</p>
+<br>
+<p>---</p>
+<br>
+<h2>6. Завершение `katalog-mcp` (24.09.2026)</h2>
+<br>
+<p>- Создан read-only MCP-сервис <code>C:\AIS\AI\Prod\scripts\katalog-mcp\</code> на C#/.NET 6.</p>
+<p>- Инструменты: <code>search_services</code>, <code>get_service</code>, <code>search_docs</code>, <code>get_context</code>,</p>
+<p>  <code>project_overview</code>, <code>new_service_guide</code>.</p>
+<p>- Сборка Release: 0 ошибок, 0 предупреждений.</p>
+<p>- Отчёт самопроверки: <code>C:\AIS\AI\Prod\temp\katalog-mcp-selftest.json</code>; все шесть</p>
+<p>  инструментов уложились в 134,0249 мс.</p>
+<p>- Проверены реальный JSON-RPC stdio-протокол и деградация при отсутствующей</p>
+<p>  <code>catalog.db</code> (код возврата 0).</p>
+<p>- Сервис зарегистрирован в <code>C:\AIS\AI\Prod\opencode.jsonc</code>; после перезапуска</p>
+<p>  OpenCode: <code>katalog-mcp connected</code>.</p>
+<p>- Резервная копия конфигурации: <code>C:\AIS\AI\Prod\archives\JSON-GUARD\json_guard_20260924_162731.enc</code>.</p>
+<p>- Снимок проекта по команде СОХР: <code>C:\AIS\AI\Prod\archives\SNAPSHOT\2026_09_24_163501</code>.</p>
+<p>- Спека <code>C:\AIS\AI\Prod\openspec\changes\katalog-mcp\spec.md</code> имеет статус</p>
+<p>  <strong>&#171;Принято (24.09.2026)&#187;</strong>; <code>spec_check.bat</code> завершился кодом 0.</p>
+<p>- Документация сервиса: <code>README.md</code>, <code>README.html</code>, <code>README.pdf</code> в папке сервиса.</p>
+<p>- Новые <code>.ps1</code> не создавались; секреты не добавлялись.</p>
+<br>
+<p><strong>Следующий шаг по Katalog GUI:</strong> выполнить только ручную визуальную проверку ресайза</p>
+<p>мышью и снять скриншот при необходимости.</p>
+<br>
+</body></html>

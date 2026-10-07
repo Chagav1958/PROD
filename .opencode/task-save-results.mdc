@@ -12,10 +12,11 @@ alwaysApply: true
 
 ### 1. Объекты PB/SQL
 Сохранять как определено в правиле TASK:
-- Оригиналы → `Git_YYYY_MM_DD\`
-- Изменённые → `Test_YYYY_MM_DD\`
-- Готовые → `Ready_YYYY_MM_DD\` (только по команде)
+- Оригиналы → `Git_YYYY_MM_DD__hh_mm\`
+- Изменённые → `Test_YYYY_MM_DD__hh_mm\`
+- Готовые → `Ready_YYYY_MM_DD__hh_mm\` (только по команде)
 - Описания → `Describe\<объект>.txt`
+- Имя папки формировать ТОЛЬКО через `python C:\AIS\AI\Prod\scripts\gen_pkg_dir.py <Префикс>` (текущие дата+время; формат `<Префикс>_YYYY_MM_DD__hh_mm`). Вручную дату не писать.
 
 ### 2. Результаты анализа
 Сохранять в папку `C:\AIS\1 Release\<TaskName>\Describe\`:

@@ -1,14 +1,14 @@
 <Window x:Class="Show_LLMs.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="LLM Провайдеры" Height="640" Width="960"
+        Title="DLLM — модели LLM" Height="680" Width="1400"
         WindowStartupLocation="CenterScreen" Topmost="True"
-        ResizeMode="CanResizeWithGrip" Background="#E8ECF0"
-        AllowsTransparency="True" WindowStyle="None"
-        Loaded="Window_Loaded" SizeChanged="Window_SizeChanged">
+        ResizeMode="CanResizeWithGrip" AllowsTransparency="True" WindowStyle="None"
+        Background="Transparent" FontFamily="Segoe UI"
+        Loaded="Window_Loaded" SizeChanged="Window_SizeChanged" KeyDown="Window_KeyDown">
     <Window.Resources>
-        <Style TargetType="Button" x:Key="Glossy3DButton">
-            <Setter Property="Width" Value="140"/><Setter Property="Height" Value="38"/>
+        <Style TargetType="Button" x:Key="GlossyButton">
+            <Setter Property="Height" Value="36"/>
             <Setter Property="FontWeight" Value="Bold"/><Setter Property="FontSize" Value="11"/>
             <Setter Property="Margin" Value="4,0"/><Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Foreground" Value="White"/>
@@ -16,9 +16,9 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Grid>
-                            <Border CornerRadius="10" Background="#CC0F3050">
+                            <Border CornerRadius="8" Background="#CC0F3050">
                                 <Grid>
-                                    <Border CornerRadius="9" Margin="1.5">
+                                    <Border CornerRadius="7" Margin="1.5">
                                         <Border.Background>
                                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                                                 <GradientStop Color="#CC9DC8F0" Offset="0"/>
@@ -27,15 +27,7 @@
                                             </LinearGradientBrush>
                                         </Border.Background>
                                     </Border>
-                                    <Border CornerRadius="9" Margin="2,2,2,20" Height="7" VerticalAlignment="Top">
-                                        <Border.Background>
-                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                <GradientStop Color="#E0FFFFFF" Offset="0"/>
-                                                <GradientStop Color="#00FFFFFF" Offset="1"/>
-                                            </LinearGradientBrush>
-                                        </Border.Background>
-                                    </Border>
-                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,2,0,0" TextBlock.FontWeight="Bold" TextBlock.FontSize="11"/>
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Grid>
                             </Border>
                         </Grid>
@@ -43,14 +35,14 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style TargetType="Button" x:Key="Glossy3DButtonCancel" BasedOn="{StaticResource Glossy3DButton}">
+        <Style TargetType="Button" x:Key="GlossyButtonGray" BasedOn="{StaticResource GlossyButton}">
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Grid>
-                            <Border CornerRadius="10" Background="#CC404040">
+                            <Border CornerRadius="8" Background="#CC404040">
                                 <Grid>
-                                    <Border CornerRadius="9" Margin="1.5">
+                                    <Border CornerRadius="7" Margin="1.5">
                                         <Border.Background>
                                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                                                 <GradientStop Color="#CCD0D0D0" Offset="0"/>
@@ -59,15 +51,7 @@
                                             </LinearGradientBrush>
                                         </Border.Background>
                                     </Border>
-                                    <Border CornerRadius="9" Margin="2,2,2,20" Height="7" VerticalAlignment="Top">
-                                        <Border.Background>
-                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                <GradientStop Color="#E0FFFFFF" Offset="0"/>
-                                                <GradientStop Color="#00FFFFFF" Offset="1"/>
-                                            </LinearGradientBrush>
-                                        </Border.Background>
-                                    </Border>
-                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,2,0,0" TextBlock.FontWeight="Bold" TextBlock.FontSize="11"/>
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Grid>
                             </Border>
                         </Grid>
@@ -75,54 +59,286 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style TargetType="Button" x:Key="TitleBtn">
+            <Setter Property="Width" Value="42"/><Setter Property="Height" Value="34"/>
+            <Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#1A3A60"/><Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="Bold"/><Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#401A3A60"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CellCenter" TargetType="TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="CellCopy" TargetType="TextBox">
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="1,0,1,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Cursor" Value="IBeam"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=DataGridRow}}"/>
+        </Style>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+        <DataTemplate x:Key="ImageCellTemplate">
+            <Viewbox Width="17" Height="17" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasImage, Converter={StaticResource BoolToVis}}">
+                <Canvas Width="24" Height="24">
+                    <Border Canvas.Left="0" Canvas.Top="0" Width="24" Height="24" CornerRadius="4" Background="#E1F5FE" BorderBrush="#0288D1" BorderThickness="2"/>
+                    <Ellipse Canvas.Left="5" Canvas.Top="5" Width="6" Height="6" Fill="#FFCA28"/>
+                    <Polygon Points="3,20 9,12 15,20" Fill="#81C784"/>
+                    <Polygon Points="10,20 16,13 21,20" Fill="#388E3C"/>
+                </Canvas>
+            </Viewbox>
+        </DataTemplate>
+
+        <DataTemplate x:Key="CodeCellTemplate">
+            <Viewbox Width="17" Height="17" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasCode, Converter={StaticResource BoolToVis}}">
+                <Canvas Width="24" Height="24">
+                    <Border Canvas.Left="0" Canvas.Top="0" Width="24" Height="24" CornerRadius="4" Background="#E1F5FE" BorderBrush="#0288D1" BorderThickness="2"/>
+                    <TextBlock Canvas.Left="3" Canvas.Top="4.5" Text="&lt;/&gt;" FontFamily="Consolas" FontWeight="Bold" FontSize="11" Foreground="#0277BD"/>
+                </Canvas>
+            </Viewbox>
+        </DataTemplate>
+
+        <!-- Прогресс-бар остатка лимита: розовый = израсходовано, синий = осталось; ->
+             полупрозрачные градиенты (объём). Нет данных — серый пустой. -->
+        <DataTemplate x:Key="QuotaBarTemplate">
+            <Border CornerRadius="6" Width="132" Height="14" VerticalAlignment="Center"
+                    BorderBrush="#401A3A60" BorderThickness="1" Background="#33B0B0B0"
+                    ToolTip="{Binding Quota}">
+                <Grid ClipToBounds="True">
+                    <!-- израсходовано — светло-розовый градиент -->
+                    <Rectangle HorizontalAlignment="Left" Width="{Binding QuotaUsedWidth, Mode=OneWay}">
+                        <Rectangle.Fill>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#96F8B8B8" Offset="0"/>
+                                <GradientStop Color="#96E88888" Offset="0.55"/>
+                                <GradientStop Color="#96D97A7A" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
+                    <!-- осталось — светло-синий градиент -->
+                    <Rectangle HorizontalAlignment="Right" Width="{Binding QuotaRestWidth, Mode=OneWay}">
+                        <Rectangle.Fill>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#96A8C8F5" Offset="0"/>
+                                <GradientStop Color="#967EA8E8" Offset="0.55"/>
+                                <GradientStop Color="#964C7AC8" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
+                    <!-- глянцевый блик сверху (объём) -->
+                    <Rectangle Height="4" VerticalAlignment="Top" Margin="2,1,2,0" RadiusX="2" RadiusY="2" Fill="#3FFFFFFF"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
     </Window.Resources>
-    <Border CornerRadius="18" Background="#E8ECF0" BorderBrush="#1A3A60" BorderThickness="1">
-        <Border.Effect><DropShadowEffect Color="#404040" Direction="270" ShadowDepth="4" BlurRadius="10" Opacity="0.5"/></Border.Effect>
+    <Border CornerRadius="18" Background="#E8ECF0" BorderBrush="#1A3A60" BorderThickness="1" Margin="6">
+        <Border.Effect><DropShadowEffect Color="#404040" Direction="270" ShadowDepth="4" BlurRadius="12" Opacity="0.5"/></Border.Effect>
         <Grid>
-            <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="42"/><RowDefinition Height="*"/></Grid.RowDefinitions>
             <Border Grid.Row="0" Background="#807080B0" CornerRadius="17,17,0,0" BorderBrush="#1A3A60" BorderThickness="0,0,0,1" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                    <Grid Grid.Column="0" Margin="14,0,0,0" VerticalAlignment="Center" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
-                        <TextBlock Text="LLM Провайдеры" Foreground="White" FontWeight="Bold" FontSize="14" FontFamily="Segoe UI" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="3,2,0,0" Opacity="0.9"/>
-                        <TextBlock Text="LLM Провайдеры" Foreground="#1A3A60" FontWeight="Bold" FontSize="14" FontFamily="Segoe UI" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                    <Grid Grid.Column="0" Margin="16,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="DLLM — модели LLM" Foreground="White" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" Margin="2,2,0,0" Opacity="0.75"/>
+                        <TextBlock Text="DLLM — модели LLM" Foreground="#1A3A60" FontWeight="Bold" FontSize="15" VerticalAlignment="Center"/>
                     </Grid>
-                    <Button Grid.Column="1" Content="━" Click="BtnMinimize_Click" Width="40" Height="36" Background="Transparent" Foreground="#1A3A60" BorderThickness="0" FontSize="14" FontWeight="Bold" Cursor="Hand"/>
-                    <Button Grid.Column="2" Content="☐" Click="BtnMaximize_Click" Width="40" Height="36" Background="Transparent" Foreground="#1A3A60" BorderThickness="0" FontSize="14" FontWeight="Bold" Cursor="Hand"/>
-                    <Button Grid.Column="3" Content="✕" Click="BtnClose_Click" Width="40" Height="36" Background="Transparent" Foreground="#1A3A60" BorderThickness="0" FontSize="14" FontWeight="Bold" Cursor="Hand"/>
+                    <Button Grid.Column="1" Content="━" Style="{StaticResource TitleBtn}" Click="BtnMinimize_Click"/>
+                    <Button Grid.Column="2" Content="☐" Style="{StaticResource TitleBtn}" Click="BtnMaximize_Click"/>
+                    <Button Grid.Column="3" Content="✕" Style="{StaticResource TitleBtn}" Click="BtnClose_Click"/>
                 </Grid>
             </Border>
-            <Grid Grid.Row="1" Margin="10,6,10,10">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-                <Grid Grid.Row="0" Margin="0,0,0,4">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="LLM Провайдеры и модели" FontSize="10" FontWeight="Bold" Foreground="#4A5568" VerticalAlignment="Center" Margin="4,0,10,0"/>
-                    <TextBlock Grid.Column="1" x:Name="lblStatus" Text="Загрузка..." FontSize="9" Foreground="#718096" VerticalAlignment="Center"/>
+            <Border Grid.Row="1" Background="White" CornerRadius="10" Margin="8,4,8,8" Padding="16,12,16,14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0">
+                        <TextBlock x:Name="lblInfo" Text="Загрузка..." FontSize="11" Foreground="#4A5568"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <TextBlock Text="Сорт:" FontWeight="Bold" FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <ComboBox x:Name="cmbSort1" Width="130" FontSize="11" Margin="1,0"/>
+                            <ComboBox x:Name="cmbDir1" Width="40" FontSize="11" SelectedIndex="0" Margin="1,0,6,0"/>
+                            <ComboBox x:Name="cmbSort2" Width="130" FontSize="11" Margin="1,0"/>
+                            <ComboBox x:Name="cmbDir2" Width="40" FontSize="11" SelectedIndex="0" Margin="1,0,6,0"/>
+                            <ComboBox x:Name="cmbSort3" Width="130" FontSize="11" Margin="1,0"/>
+                            <ComboBox x:Name="cmbDir3" Width="40" FontSize="11" SelectedIndex="0" Margin="1,0,6,0"/>
+                            <Button Content="Сортировать" Width="90" Height="24" FontSize="11" Click="BtnSort_Click" Margin="4,0"/>
+                            <TextBlock x:Name="lblSortHint" FontSize="10" Foreground="#718096" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <ProgressBar x:Name="pbTest" Grid.Row="1" Height="6" Margin="0,6,0,6" Visibility="Collapsed" Foreground="#2B6CB0"/>
+                    <TabControl x:Name="tabControl" Grid.Row="2" FontSize="11" SelectionChanged="TabControl_SelectionChanged">
+                        <TabItem x:Name="tabAvailable" Header="Доступные (0)" FontSize="12" FontWeight="Bold">
+                            <DataGrid x:Name="dgAvailable" AutoGenerateColumns="False" IsReadOnly="True"
+                                      HeadersVisibility="All" RowHeaderWidth="0"
+                                      AlternatingRowBackground="Transparent" FontSize="11"
+                                      VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Visible"
+                                      Background="Transparent" RowBackground="White"
+                                      BorderBrush="#CBD5E0" BorderThickness="1"
+                                      CanUserResizeRows="True" CanUserSortColumns="True" GridLinesVisibility="None"
+                                      SelectionMode="Single" SelectionUnit="FullRow"
+                                      LoadingRow="Dg_LoadingRow" Sorting="Dg_Sorting" SelectionChanged="Dg_SelectionChanged">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="Название LLM" Width="180" SortMemberPath="Name">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate><TextBox Style="{StaticResource CellCopy}" Text="{Binding Name, Mode=OneWay}" ToolTip="{Binding Name}"/></DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Провайдер" Width="120" SortMemberPath="ProviderName">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate><TextBox Style="{StaticResource CellCopy}" Text="{Binding ProviderName, Mode=OneWay}"/></DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Гр." Binding="{Binding Group}" Width="34" ElementStyle="{StaticResource CellCenter}"/>
+                                    <DataGridTemplateColumn Width="34" SortMemberPath="HasImage" CellTemplate="{StaticResource ImageCellTemplate}">
+                                        <DataGridTemplateColumn.Header>
+                                            <Viewbox Width="15" Height="15" ToolTip="Поддерживает изображения">
+                                                <Canvas Width="24" Height="24">
+                                                    <Border Canvas.Left="0" Canvas.Top="0" Width="24" Height="24" CornerRadius="4" Background="#E1F5FE" BorderBrush="#0288D1" BorderThickness="2"/>
+                                                    <Ellipse Canvas.Left="5" Canvas.Top="5" Width="6" Height="6" Fill="#FFCA28"/>
+                                                    <Polygon Points="3,20 9,12 15,20" Fill="#81C784"/>
+                                                    <Polygon Points="10,20 16,13 21,20" Fill="#388E3C"/>
+                                                </Canvas>
+                                            </Viewbox>
+                                        </DataGridTemplateColumn.Header>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Width="34" SortMemberPath="HasCode" CellTemplate="{StaticResource CodeCellTemplate}">
+                                        <DataGridTemplateColumn.Header>
+                                            <Viewbox Width="15" Height="15" ToolTip="Поддерживает код">
+                                                <Canvas Width="24" Height="24">
+                                                    <Border Canvas.Left="0" Canvas.Top="0" Width="24" Height="24" CornerRadius="4" Background="#E1F5FE" BorderBrush="#0288D1" BorderThickness="2"/>
+                                                    <TextBlock Canvas.Left="3" Canvas.Top="4.5" Text="&lt;/&gt;" FontFamily="Consolas" FontWeight="Bold" FontSize="11" Foreground="#0277BD"/>
+                                                </Canvas>
+                                            </Viewbox>
+                                        </DataGridTemplateColumn.Header>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="PB" Binding="{Binding PbRating}" Width="34" ElementStyle="{StaticResource CellCenter}"/>
+                                    <DataGridTextColumn Header="SQL" Binding="{Binding SqlRating}" Width="34" ElementStyle="{StaticResource CellCenter}"/>
+                                    <DataGridTextColumn Header="PROD" Binding="{Binding ProdUsage}" Width="42" ElementStyle="{StaticResource CellCenter}"/>
+                                    <DataGridTextColumn Header="Цена" Binding="{Binding Price}" Width="100"/>
+                                    <DataGridTextColumn Header="Лимиты" Binding="{Binding Limit}" Width="110"/>
+                                    <DataGridTextColumn Header="Мощность" Binding="{Binding Intelligence}" Width="220"/>
+                                    <DataGridTextColumn Header="Рассуждение" Binding="{Binding Reasoning}" Width="110"/>
+                                    <DataGridTextColumn Header="Разрешено" Binding="{Binding Modalities}" Width="130"/>
+                                    <DataGridTemplateColumn Header="ID модели" Width="220" SortMemberPath="Id">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate><TextBox Style="{StaticResource CellCopy}" Text="{Binding Id, Mode=OneWay}"/></DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Статус" Binding="{Binding Available}" Width="105"/>
+                                    <DataGridTextColumn Header="Проверено" Binding="{Binding LastTested}" Width="95"/>
+                                    <DataGridTextColumn Header="Причина" Binding="{Binding Reason}" Width="320"/>
+                                    <DataGridTemplateColumn x:Name="colQuotaAv" Header="Остаток" Width="150" SortMemberPath="QuotaUsedPercent" CellTemplate="{StaticResource QuotaBarTemplate}"/>
+                                    <DataGridTemplateColumn x:Name="colAccountAv" Header="Аккаунт" Width="170" SortMemberPath="Account">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate><TextBox Style="{StaticResource CellCopy}" Text="{Binding Account, Mode=OneWay}" ToolTip="{Binding Account}"/></DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </TabItem>
+                        <TabItem x:Name="tabAll" Header="Все модели (0)" FontSize="12" FontWeight="Bold">
+                            <DataGrid x:Name="dgAll" AutoGenerateColumns="False" IsReadOnly="True"
+                                      HeadersVisibility="All" RowHeaderWidth="0"
+                                      AlternatingRowBackground="Transparent" FontSize="11"
+                                      VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Visible"
+                                      Background="Transparent" RowBackground="White"
+                                      BorderBrush="#CBD5E0" BorderThickness="1"
+                                      CanUserResizeRows="True" CanUserSortColumns="True" GridLinesVisibility="None"
+                                      SelectionMode="Single" SelectionUnit="FullRow"
+                                      LoadingRow="Dg_LoadingRow" Sorting="Dg_Sorting" SelectionChanged="Dg_SelectionChanged">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="Название LLM" Width="180" SortMemberPath="Name">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate><TextBox Style="{StaticResource CellCopy}" Text="{Binding Name, Mode=OneWay}" ToolTip="{Binding Name}"/></DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Провайдер" Width="120" SortMemberPath="ProviderName">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate><TextBox Style="{StaticResource CellCopy}" Text="{Binding ProviderName, Mode=OneWay}"/></DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Гр." Binding="{Binding Group}" Width="34" ElementStyle="{StaticResource CellCenter}"/>
+                                    <DataGridTemplateColumn Width="34" SortMemberPath="HasImage" CellTemplate="{StaticResource ImageCellTemplate}">
+                                        <DataGridTemplateColumn.Header>
+                                            <Viewbox Width="15" Height="15" ToolTip="Поддерживает изображения">
+                                                <Canvas Width="24" Height="24">
+                                                    <Border Canvas.Left="0" Canvas.Top="0" Width="24" Height="24" CornerRadius="4" Background="#E1F5FE" BorderBrush="#0288D1" BorderThickness="2"/>
+                                                    <Ellipse Canvas.Left="5" Canvas.Top="5" Width="6" Height="6" Fill="#FFCA28"/>
+                                                    <Polygon Points="3,20 9,12 15,20" Fill="#81C784"/>
+                                                    <Polygon Points="10,20 16,13 21,20" Fill="#388E3C"/>
+                                                </Canvas>
+                                            </Viewbox>
+                                        </DataGridTemplateColumn.Header>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Width="34" SortMemberPath="HasCode" CellTemplate="{StaticResource CodeCellTemplate}">
+                                        <DataGridTemplateColumn.Header>
+                                            <Viewbox Width="15" Height="15" ToolTip="Поддерживает код">
+                                                <Canvas Width="24" Height="24">
+                                                    <Border Canvas.Left="0" Canvas.Top="0" Width="24" Height="24" CornerRadius="4" Background="#E1F5FE" BorderBrush="#0288D1" BorderThickness="2"/>
+                                                    <TextBlock Canvas.Left="3" Canvas.Top="4.5" Text="&lt;/&gt;" FontFamily="Consolas" FontWeight="Bold" FontSize="11" Foreground="#0277BD"/>
+                                                </Canvas>
+                                            </Viewbox>
+                                        </DataGridTemplateColumn.Header>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="PB" Binding="{Binding PbRating}" Width="34" ElementStyle="{StaticResource CellCenter}"/>
+                                    <DataGridTextColumn Header="SQL" Binding="{Binding SqlRating}" Width="34" ElementStyle="{StaticResource CellCenter}"/>
+                                    <DataGridTextColumn Header="PROD" Binding="{Binding ProdUsage}" Width="42" ElementStyle="{StaticResource CellCenter}"/>
+                                    <DataGridTextColumn Header="Цена" Binding="{Binding Price}" Width="100"/>
+                                    <DataGridTextColumn Header="Лимиты" Binding="{Binding Limit}" Width="110"/>
+                                    <DataGridTextColumn Header="Мощность" Binding="{Binding Intelligence}" Width="220"/>
+                                    <DataGridTextColumn Header="Рассуждение" Binding="{Binding Reasoning}" Width="110"/>
+                                    <DataGridTextColumn Header="Разрешено" Binding="{Binding Modalities}" Width="130"/>
+                                    <DataGridTemplateColumn Header="ID модели" Width="220" SortMemberPath="Id">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate><TextBox Style="{StaticResource CellCopy}" Text="{Binding Id, Mode=OneWay}"/></DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Статус" Binding="{Binding Available}" Width="105"/>
+                                    <DataGridTextColumn Header="Проверено" Binding="{Binding LastTested}" Width="95"/>
+                                    <DataGridTextColumn Header="Причина" Binding="{Binding Reason}" Width="320"/>
+                                    <DataGridTemplateColumn x:Name="colQuotaAll" Header="Остаток" Width="150" SortMemberPath="QuotaUsedPercent" CellTemplate="{StaticResource QuotaBarTemplate}"/>
+                                    <DataGridTemplateColumn x:Name="colAccountAll" Header="Аккаунт" Width="170" SortMemberPath="Account">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate><TextBox Style="{StaticResource CellCopy}" Text="{Binding Account, Mode=OneWay}" ToolTip="{Binding Account}"/></DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </TabItem>
+                    </TabControl>
+                    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+                        <Button x:Name="btnSwitch" Content="Переключиться на выбранную LLM" Width="300" Style="{StaticResource GlossyButton}" Click="BtnSwitch_Click" IsDefault="True"/>
+                        <Button x:Name="btnTest" Content="Проверить все" Width="150" Style="{StaticResource GlossyButton}" Click="BtnTest_Click"/>
+                        <Button x:Name="btnCopyKey" Content="Копировать ключ" Width="140" Style="{StaticResource GlossyButton}" Click="BtnCopyKey_Click" ToolTip="Скопировать полный API-ключ выбранного провайдера"/>
+                        <Button x:Name="btnClose" Content="Закрыть" Width="120" Style="{StaticResource GlossyButtonGray}" Click="BtnClose_Click"/>
+                    </StackPanel>
+                    <TextBlock x:Name="lblAccounts" Grid.Row="4" Text="Аккаунты: ..." FontSize="10.5" Foreground="#4A5568"
+                               Margin="0,6,0,0" TextWrapping="Wrap"/>
                 </Grid>
-                <DataGrid Grid.Row="1" x:Name="dgModels" AutoGenerateColumns="False" IsReadOnly="True"
-                          HeadersVisibility="Column" RowHeaderWidth="0"
-                          AlternatingRowBackground="#F5F7FA" FontSize="10"
-                          VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Visible"
-                          Background="Transparent" RowBackground="White"
-                          BorderBrush="#CBD5E0" BorderThickness="1"
-                          CanUserResizeRows="False" GridLinesVisibility="None"
-                          SelectionMode="Single" SelectionUnit="FullRow">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="Провайдер" Binding="{Binding Provider}" Width="120"/>
-                        <DataGridTextColumn Header="Модель" Binding="{Binding Model}" Width="200"/>
-                        <DataGridTextColumn Header="API" Binding="{Binding Api}" Width="100"/>
-                        <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width="80"/>
-                    </DataGrid.Columns>
-                </DataGrid>
-                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0">
-                    <Button x:Name="btnTest" Content="Тестировать всё" Click="BtnTest_Click" Style="{StaticResource Glossy3DButton}" IsDefault="True"/>
-                    <Button x:Name="btnClose" Content="Закрыть" Click="BtnClose_Click" Style="{StaticResource Glossy3DButtonCancel}"/>
-                </StackPanel>
-            </Grid>
+            </Border>
         </Grid>
     </Border>
 </Window>

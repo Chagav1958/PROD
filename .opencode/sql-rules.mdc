@@ -8,6 +8,18 @@ alwaysApply: false
 
 Сервер базы данных: **Sybase Adaptive Server Enterprise (ASE) 15.5** (СУБД проекта AIS). Язык SQL этого сервера имеет ряд отличий от других СУБД (MS SQL, PostgreSQL, Oracle). Ниже приведены ключевые особенности, актуальные для данного репозитория.
 
+## ПРАВИЛО A (КРИТИЧНО, ПОСТОЯННО, AS-1892-N4-8): Доступ к ASA SQL — ТОЛЬКО SELECT
+
+**Доступ к `galaxy.golden` (и любой другой ASA SQL) разрешён ИСКЛЮЧИТЕЛЬНО командами `SELECT`** (спека `C:\AIS\AI\Prod\openspec\changes\AS-1892-N4-8\spec.md`, группа A, R1–R5; правило действует постоянно, не как однодневный «ЭКСТРА»).
+
+**Запрещены на ASA SQL:** `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`, `TRUNCATE`, `GRANT`, `REVOKE`, `EXEC/EXECUTE` (включая `sp_helpobjectdef`, `sp_who`, `sp_helpobject`), `BEGIN TRAN`/`COMMIT`/`ROLLBACK`.
+
+**Механизм:**
+- Режим: `C:\AIS\AI\Prod\config\db_access.json` → `"mode": "select_only"` (значения: `select_only` | `off` — только для аварийного разблокирования по явному решению пользователя; факт разблокирования пишется в `C:\AIS\AI\Prod\temp\db_access_log.jsonl`).
+- Гвард: `C:\AIS\AI\Prod\NEXT\NEXT4\Script\ais_select_only.py --check <файл.sql>` — обязателен перед выполнением любого скрипта/утилиты, работающих с ASE (R4). При отсутствии отметки проверки — отказ.
+- Первичный перенос galaxy → локальная БД — однократно по команде пользователя, только чтение из galaxy, протокол всех `SELECT` в отчёт переноса (R5).
+- Все дальнейшие изменения данных — в **локальной БД** пакетами `.sql` (сервис обновления, Э5).
+
 ## ПРАВИЛО 0 (КРИТИЧНО): Читай MCP ПЕРЕД написанием SQL
 
 **ОБЯЗАТЕЛЬНО** перед написанием ЛЮБОГО SQL-кода (даже простого SELECT):

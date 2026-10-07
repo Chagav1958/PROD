@@ -19,7 +19,7 @@ th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</s
 <br>
 <h2>2. Область применения</h2>
 <br>
-<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td>Типы задач</td><td><code>TASK</code>, <code>SYBASE-*</code>, <code>SUPRT-*</code>, любые проектные задачи</td></tr><tr><td>Категория</td><td>Сборка (Build)</td></tr><tr><td>Выходной каталог</td><td><code>Exe_yyyy_mm_dd__hh_mm</code></td></tr><tr><td>Инструмент</td><td>PowerBuilder 12.5 (командная строка)</td></tr></table>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td>Типы задач</td><td><code>TASK</code>, <code>SYBASE-*</code>, <code>SUPRT-*</code>, любые проектные задачи</td></tr><tr><td>Категория</td><td>Сборка (Build)</td></tr><tr><td>Выходной каталог</td><td><code>Exe_YYYY_MM_DD__hh_mm</code></td></tr><tr><td>Инструмент</td><td>PowerBuilder 12.5 (командная строка)</td></tr></table>
 <br>
 <h2>3. Входные данные</h2>
 <br>
@@ -27,7 +27,7 @@ th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</s
 <p>2. <strong>Наиболее свежие объекты PB</strong> из папок <code>Test_yyyy_mm_dd</code> (готовые, доработанные объекты, подменяющие исходные).</p>
 <p>3. <strong>Вспомогательные файлы</strong> из <code>C:\Work\gold\golden_start\EXE</code> — <code><em>.dll</code>, <code></em>.ini</code>, <code>*.ocx</code>.</p>
 <br>
-<h2>4. Выходной каталог `Exe_yyyy_mm_dd__hh_mm`</h2>
+<h2>4. Выходной каталог `Exe_YYYY_MM_DD__hh_mm`</h2>
 <br>
 <p>Формат имени — по тем же правилам, что и папки <code>Test_</code>:</p>
 <br>
@@ -84,7 +84,7 @@ pbx125.exe &lt;workspace&gt; /build /target &lt;target&gt; /lib &lt;lib&gt; /pro
 <h3>5.3. Копирование вспомогательных файлов</h3>
 <br>
 <p>- Из <code>C:\Work\gold\golden_start\EXE</code> копируются: <code><em>.dll</code>, <code></em>.ini</code>, <code>*.ocx</code> (все вспомогательные файлы).</p>
-<p>- Копируются в <code>Exe_yyyy_mm_dd__hh_mm</code>.</p>
+<p>- Копируются в <code>Exe_YYYY_MM_DD__hh_mm</code>.</p>
 <br>
 <h2>6. Режим «СБОРКА GALAXY»</h2>
 <br>
@@ -135,13 +135,13 @@ pbx125.exe &lt;workspace&gt; /build /target &lt;target&gt; /lib &lt;lib&gt; /pro
 <br>
 <h2>9. Хранение и документирование</h2>
 <br>
-<p>- Папки <code>Exe_yyyy_mm_dd__hh_mm</code> создаются в корне задачи (та же папка, где <code>Test_</code>).</p>
+<p>- Папки <code>Exe_YYYY_MM_DD__hh_mm</code> создаются в корне задачи (та же папка, где <code>Test_</code>).</p>
 <p>- <code>RELEASE_NOTES.txt</code> — обязательный файл: версия, состав, дата, режим (обычная / GALAXY).</p>
 <p>- В <code>Describe\</code> — запись &#171;СБОРКА YYYY-MM-DD HH:MM: версия X.Y.Z, состав, результат&#187;.</p>
 <br>
 <h2>10. Инструменты (реализовано)</h2>
 <br>
-<table><tr><th>Инструмент</th><th>Путь</th><th>Назначение</th></tr><tr><td><code>Sborka-Golden.ps1</code></td><td><code>C:\AIS\AI\Prod\scripts\Sborka-Golden.ps1</code></td><td>Консольный скрипт сборки: генерация <code>.PBS</code>, запуск <code>orcascr125.exe</code>, повышение версии, копирование в <code>Exe_yyyy_mm_dd__hh_mm</code>, <code>RELEASE_NOTES.txt</code>, обновление <code>golden.srj</code></td></tr><tr><td><code>Show-Sborka-GUI.ps1</code></td><td><code>C:\AIS\AI\Prod\scripts\Show-Sborka-GUI.ps1</code></td><td>ДО (диалоговое окно) сервиса: параметры (имя задачи, папка выгрузки, вариант 1/2), запуск сборки в фоне, лог и прогресс</td></tr><tr><td>OrcaScript</td><td><code>C:\Program Files (x86)\Sybase\Shared\PowerBuilder\orcascr125.exe</code></td><td>Командная строка PB 12.5 для сборки exe + pbd</td></tr></table>
+<table><tr><th>Инструмент</th><th>Путь</th><th>Назначение</th></tr><tr><td><code>Sborka-Golden.ps1</code></td><td><code>C:\AIS\AI\Prod\scripts\Sborka-Golden.ps1</code></td><td>Консольный скрипт сборки: генерация <code>.PBS</code>, запуск <code>orcascr125.exe</code>, повышение версии, копирование в <code>Exe_YYYY_MM_DD__hh_mm</code>, <code>RELEASE_NOTES.txt</code>, обновление <code>golden.srj</code></td></tr><tr><td><code>Show-Sborka-GUI.ps1</code></td><td><code>C:\AIS\AI\Prod\scripts\Show-Sborka-GUI.ps1</code></td><td>ДО (диалоговое окно) сервиса: параметры (имя задачи, папка выгрузки, вариант 1/2), запуск сборки в фоне, лог и прогресс</td></tr><tr><td>OrcaScript</td><td><code>C:\Program Files (x86)\Sybase\Shared\PowerBuilder\orcascr125.exe</code></td><td>Командная строка PB 12.5 для сборки exe + pbd</td></tr></table>
 <br>
 <h3>10.1. Принцип работы (OrcaScript)</h3>
 <br>
@@ -166,7 +166,7 @@ pbx125.exe &lt;workspace&gt; /build /target &lt;target&gt; /lib &lt;lib&gt; /pro
 <br>
 <p>Параметры формы:</p>
 <p>- <strong>Имя задачи</strong> — для папки выгрузки по умолчанию (по правилу TASK: <code>C:\AIS\1 Release\&lt;имя&gt;</code> / <code>C:\AIS\AI\Prod\tasks\&lt;имя&gt;</code>).</p>
-<p>- <strong>Папка выгрузки</strong> — куда класть <code>Exe_yyyy_mm_dd__hh_mm</code>; если пусто — автоопределение.</p>
+<p>- <strong>Папка выгрузки</strong> — куда класть <code>Exe_YYYY_MM_DD__hh_mm</code>; если пусто — автоопределение.</p>
 <p>- <strong>Вариант 1</strong> — сухой прогон (dry-run): подготовить <code>.PBS</code>, сборку не выполнять.</p>
 <p>- <strong>Вариант 2</strong> — сразу собрать exe + pbd (<code>-RunBuild</code>).</p>
 <p>- Кнопка &#171;Открыть результат&#187; — открыть последнюю собранную папку <code>Exe_*</code>.</p>

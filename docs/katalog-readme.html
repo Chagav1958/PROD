@@ -1,0 +1,136 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>katalog-readme</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>KATALOG — единый каталог разработок C:\AIS\AI</h1>
+<br>
+<p>Автоматический каталог всех проектов, документации и сервисов в <code>C:\AIS\AI</code> с оценкой состояния и рекомендациями по наведению порядка.</p>
+<br>
+<p><strong>Технология:</strong> C# / .NET 6.0 (WPF). Спецификация: <a href="../katalog.md"><code>C:\AIS\AI\Prod\docs\services\katalog.md</code></a>.</p>
+<br>
+<h2>Структура решения</h2>
+<br>
+<pre>
+C:\AIS\AI\Prod\services\Katalog\
+
+├── Katalog.sln
+
+├── Katalog.Core\       — библиотека (Scanner, Db, Assessor, Exporter, CatalogService)
+
+├── Katalog.Cli\        — консольный CLI (katalog.exe)
+
+└── Katalog.App\        — WPF-приложение (Katalog.exe)
+
+</pre>
+<br>
+<h2>Сборка</h2>
+<br>
+<pre>
+cd C:\AIS\AI\Prod\services\Katalog
+
+dotnet build Katalog.sln -c Release
+
+</pre>
+<br>
+<p>Артефакты:</p>
+<p>- CLI: <code>Katalog.Cli\bin\Release\net6.0\katalog.exe</code></p>
+<p>- WPF: <code>Katalog.App\bin\Release\net6.0-windows\Katalog.exe</code></p>
+<br>
+<h2>Хранилище</h2>
+<br>
+<pre>
+C:\AIS\AI\Prod\services\Katalog\data\
+
+├── catalog.db          — SQLite (сущности, артефакты, документы, MCP, summary)
+
+└── overrides.json      — ручные overrides (цели, описания, классификация)
+
+</pre>
+<br>
+<p>Экспортируемые отчёты:</p>
+<p>- HTML: <code>C:\AIS\AI\Prod\docs\katalog.html</code></p>
+<p>- JSON: <code>C:\AIS\AI\Prod\docs\katalog.json</code></p>
+<p>- MD:   <code>C:\AIS\AI\Prod\docs\services_catalog.md</code></p>
+<br>
+<h2>Команды CLI</h2>
+<br>
+<table><tr><th>Команда</th><th>Описание</th></tr><tr><td><code>katalog update [--full]</code></td><td>Пересканировать <code>C:\AIS\AI</code> (инкрементально; <code>--full</code> — очистить БД и пересканировать)</td></tr><tr><td><code>katalog list [--kind &lt;тип&gt;]</code></td><td>Список сущностей (типы: Project, Service, McpServer, Docs, Raw, Archive, Temp)</td></tr><tr><td><code>katalog recommend</code></td><td>Рекомендации по наведению порядка</td></tr><tr><td>`katalog export [--html\</td><td>--json\</td><td>--md]`</td><td>Экспорт каталога (по умолчанию — все три формата)</td></tr></table>
+<br>
+<h3>Переменные окружения</h3>
+<br>
+<table><tr><th>Переменная</th><th>По умолчанию</th><th>Описание</th></tr><tr><td><code>KATALOG_ROOT</code></td><td><code>C:\AIS\AI</code></td><td>Сканируемая папка</td></tr><tr><td><code>KATALOG_DATA</code></td><td><code>C:\AIS\AI\Prod\services\Katalog\data</code></td><td>Папка БД и overrides</td></tr><tr><td><code>KATALOG_OUTPUT</code></td><td><code>C:\AIS\AI\Prod\docs</code></td><td>Папка экспорта</td></tr></table>
+<br>
+<h2>WPF-приложение</h2>
+<br>
+<p>Запуск: <code>Katalog.exe</code>. Вкладки:</p>
+<br>
+<p>1. <strong>Проекты</strong> — проекты и сервисы (наименование, тип, состояние, рекомендация, цель, путь).</p>
+<p>2. <strong>Документация</strong> — все документы проектов (.md/.html/.pdf/.txt/.docx/.xlsx).</p>
+<p>3. <strong>Сервисы</strong> — исполняемые файлы (<code>.exe</code>/<code>.bat</code>/<code>.cmd</code>, Python entry).</p>
+<p>4. <strong>MCP / Интеграции</strong> — MCP-серверы (<code>.mcp.json</code>, <code>server.py</code> + <code>pyproject.toml</code>).</p>
+<p>5. <strong>На разбор</strong> — неклассифицированные папки/файлы (для ручной пометки).</p>
+<p>6. <strong>Рекомендации</strong> — список рекомендаций по наведению порядка.</p>
+<br>
+<p>Кнопки:</p>
+<p>- <strong>Обновить</strong> — <code>katalog update</code>.</p>
+<p>- <strong>Экспорт</strong> — экспорт HTML/JSON/MD + открыть папку в Explorer.</p>
+<p>- <strong>Открыть</strong> — открыть путь строки в проводнике/приложении.</p>
+<p>- Двойной клик по строке — открыть путь.</p>
+<br>
+<h2>Классификация сущностей</h2>
+<br>
+<table><tr><th>Kind</th><th>Условие</th></tr><tr><td><strong>Проект</strong></td><td>Папка с <code>.sln</code>/<code>.csproj</code> ИЛИ <code>pyproject.toml</code> + ≥2 исходника</td></tr><tr><td><strong>Сервис</strong></td><td>Папка с <code>.sln</code>/<code>.csproj</code>/<code>pyproject.toml</code> + исполняемые файлы (без <code>bin</code>/<code>obj</code>/venv)</td></tr><tr><td><strong>MCP-сервер</strong></td><td>Папка с <code>.mcp.json</code> ИЛИ <code>server.py</code>/<code>run_server.py</code> + <code>pyproject.toml</code>/<code>run.py</code>/<code>manifest.json</code></td></tr><tr><td><strong>Документация</strong></td><td>Папка с ≥3 документов ИЛИ один файл <code>.md</code>/<code>.html</code>/<code>.pdf</code>/<code>.txt</code>/<code>.docx</code>/<code>.xlsx</code></td></tr><tr><td><strong>Архив</strong></td><td>Имя входит в: OLD, _old, Merge, Prod_clean, AIS_old, Backup, Download, AIS-Restructured</td></tr><tr><td><strong>Временное</strong></td><td>Имя входит в: Logs, Temp, .pytest_cache, __pycache__, Export</td></tr><tr><td><strong>На разбор</strong></td><td>Не классифицировано</td></tr></table>
+<br>
+<h2>Состояния и рекомендации</h2>
+<br>
+<table><tr><th>Состояние</th><th>Условие</th></tr><tr><td><strong>Рабочий</strong></td><td>Есть README/AGENTS И исполняемые файлы</td></tr><tr><td><strong>Частично рабочий</strong></td><td>Есть README/AGENTS, нет исполняемых (или наоборот)</td></tr><tr><td><strong>Не проверен</strong></td><td>Нет README/AGENTS</td></tr><tr><td><strong>Заброшен</strong></td><td>Archive (архивная папка)</td></tr><tr><td><strong>Дубликат</strong></td><td>Имя совпадает с уже существующей сущностью (нормализация)</td></tr></table>
+<br>
+<table><tr><th>Рекомендация</th><th>Условие</th></tr><tr><td><strong>Сохранить</strong></td><td>Рабочий / Частично рабочий</td></tr><tr><td><strong>Развивать</strong></td><td>Частично рабочий</td></tr><tr><td><strong>Дописать цель</strong></td><td>Нет README/AGENTS (для Проекта/Сервиса)</td></tr><tr><td><strong>Удалить</strong></td><td>Временная/служебная папка</td></tr><tr><td><strong>Заархивировать</strong></td><td>Архивная папка (OLD/Merge/...)</td></tr><tr><td><strong>Разобрать</strong></td><td>На разбор (не классифицировано)</td></tr></table>
+<br>
+<h2>Рекомендации по наведению порядка</h2>
+<br>
+<p>1. <strong>УДАЛИТЬ</strong> временные папки (<code>Logs</code>, <code>Temp</code>, <code>.pytest_cache</code>, <code>Export</code>).</p>
+<p>2. <strong>ЗААРХИВИРОВАТЬ</strong> архивные папки (<code>OLD</code>, <code>_old</code>, <code>Merge</code>, <code>Prod_clean</code>, <code>AIS_old</code>, <code>Backup</code>, <code>Download</code>, <code>AIS-Restructured</code>).</p>
+<p>3. <strong>ДОПИСАТЬ ЦЕЛЬ</strong> — для каждого Проекта/Сервиса без README/AGENTS создать README с целью.</p>
+<p>4. <strong>РАЗОБРАТЬ</strong> неклассифицированные папки (<code>raw</code>) — добавить в <code>overrides.json</code> или переименовать/удалить.</p>
+<br>
+<h2>Overrides</h2>
+<br>
+<p>Файл <code>data\overrides.json</code> (UTF-8 без BOM) — ручные пометки:</p>
+<br>
+<pre>
+{
+
+  &quot;C:\\AIS\\AI\\NewFolder&quot;: {
+
+    &quot;kind&quot;: &quot;Project&quot;,
+
+    &quot;name&quot;: &quot;NewFolder&quot;,
+
+    &quot;goal&quot;: &quot;Описание проекта&quot;,
+
+    &quot;description&quot;: &quot;Подробности&quot;,
+
+    &quot;state&quot;: &quot;Working&quot;,
+
+    &quot;mcp&quot;: { &quot;entryPoint&quot;: &quot;server.py&quot;, &quot;configFile&quot;: &quot;.mcp.json&quot;, &quot;transport&quot;: &quot;stdio&quot; }
+
+  }
+
+}
+
+</pre>
+<br>
+<p>При первом запуске <code>katalog update</code> файл автоматически заполняется из <code>C:\AIS\AI\Prod\docs\services_catalog.md</code> и <code>docs\services\*.md</code> (если <code>overrides.json</code> отсутствует). Дальнейшие правки — вручную.</p>
+<br>
+<h2>Известные ограничения v1</h2>
+<br>
+<p>- Документы всех проектов сканируются без per-entity лимита (7978+ документов в выгрузке).</p>
+<p>- HTML без фильтра/поиска (только секции + якоря).</p>
+<p>- Конфигурация через env-переменные, не через UI.</p>
+<p>- Мониторинг изменений в реальном времени отсутствует (только ручное обновление/CLI).</p>
+<br>
+</body></html>

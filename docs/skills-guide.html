@@ -373,7 +373,7 @@ description: Используй при ТЕКСТОВОМ упоминании �
 <p>- Скрипт <code>Sborka-Golden.ps1</code></p>
 <p>- Режимы: GALAXY (тестирование), DEBUG</p>
 <p>- Версия из <code>golden.srj</code></p>
-<p>- Папки выхода: <code>Exe_yyyy_mm_dd__hh_mm\</code></p>
+<p>- Папки выхода: <code>Exe_YYYY_MM_DD__hh_mm\</code></p>
 <p>- Процесс: компиляция → PBD → EXE</p>
 <p>- Ссылки на <code>C:\AIS\AI\Prod\docs\services\sborka.md</code></p>
 <br>
@@ -442,7 +442,7 @@ description: Используй при ТЕКСТОВОМ упоминании �
 <p>- DIAG-N messagebox в PB</p>
 <p>- Только SELECT (ЭКСТРА-режим)</p>
 <p>- Безопасность: только ID, не имена/номера/суммы</p>
-<p>- Формат DIAG_YYYY_MM_DD_hh_mm</p>
+<p>- Формат DIAG_YYYY_MM_DD__hh_mm (имя из scripts\gen_pkg_dir.py)</p>
 <br>
 <p>---</p>
 <br>
@@ -503,7 +503,7 @@ description: Используй при ТЕКСТОВОМ упоминании �
 <br>
 <h3>5.2. Создание скиллов (по приоритету)</h3>
 <br>
-<table><tr><th>Шаг</th><th>Скилл</th><th>Файл</th><th>Статус</th></tr><tr><td>1</td><td><code>pb-object-skill</code></td><td><code>.opencode/skills/pb-object-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>2</td><td><code>sql-skill</code></td><td><code>.opencode/skills/sql-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>3</td><td><code>jira-task-skill</code></td><td><code>.opencode/skills/jira-task-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>4</td><td><code>vss-skill</code></td><td><code>.opencode/skills/vss-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>5</td><td><code>sborka-skill</code></td><td><code>.opencode/skills/sborka-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>6</td><td><code>gui-wpf-skill</code></td><td><code>.opencode/skills/gui-wpf-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>7</td><td><code>taskplan-skill</code></td><td><code>.opencode/skills/taskplan-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>8</td><td><code>out-obr-skill</code></td><td><code>.opencode/skills/out-obr-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>9</td><td><code>security-skill</code></td><td><code>.opencode/skills/security-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>10</td><td><code>sql-diagnostics-skill</code></td><td><code>.opencode/skills/sql-diagnostics-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>11</td><td><code>mcp-skill</code></td><td><code>.opencode/skills/mcp-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>12</td><td><code>plugin-skill</code></td><td><code>.opencode/skills/plugin-skill/SKILL.md</code></td><td>✅ Создан</td></tr></table>
+<table><tr><th>Шаг</th><th>Скилл</th><th>Файл</th><th>Статус</th></tr><tr><td>1</td><td><code>pb-object-skill</code></td><td><code>.opencode/skills/pb-object-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>2</td><td><code>sql-skill</code></td><td><code>.opencode/skills/sql-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>3</td><td><code>jira-task-skill</code></td><td><code>.opencode/skills/jira-task-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>4</td><td><code>vss-skill</code></td><td><code>.opencode/skills/vss-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>5</td><td><code>sborka-skill</code></td><td><code>.opencode/skills/sborka-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>6</td><td><code>gui-wpf-skill</code></td><td><code>.opencode/skills/gui-wpf-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>7</td><td><code>taskplan-skill</code></td><td><code>.opencode/skills/taskplan-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>8</td><td><code>out-obr-skill</code></td><td><code>.opencode/skills/out-obr-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>9</td><td><code>security-skill</code></td><td><code>.opencode/skills/security-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>10</td><td><code>sql-diagnostics-skill</code></td><td><code>.opencode/skills/sql-diagnostics-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>11</td><td><code>mcp-skill</code></td><td><code>.opencode/skills/mcp-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>12</td><td><code>plugin-skill</code></td><td><code>.opencode/skills/plugin-skill/SKILL.md</code></td><td>✅ Создан</td></tr><tr><td>13</td><td><code>mcp-first-skill</code></td><td><code>.opencode/skills/mcp-first-skill/SKILL.md</code></td><td>✅ Создан (читать MCP перед написанием кода)</td></tr></table>
 <br>
 <h3>5.3. Миграция</h3>
 <br>

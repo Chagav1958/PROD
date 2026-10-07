@@ -1,0 +1,74 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>db-access-select-only</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>Сервис «db-access-select-only» — строгий запрет доступа к ASA SQL кроме SELECT</h1>
+<br>
+<p>&gt; <strong>Спека сервиса:</strong> <code>C:\AIS\AI\Prod\docs\services\db-access-select-only.md</code></p>
+<p>&gt; <strong>Дата:</strong> 01.10.2026 &#183; <strong>Статус:</strong> внедрено (часть AS-1892-N4-8, группа A, R1–R5)</p>
+<p>&gt; <strong>Связь:</strong> спека задачи <code>C:\AIS\AI\Prod\openspec\changes\AS-1892-N4-8\spec.md</code></p>
+<br>
+<p>---</p>
+<br>
+<h2>1. Назначение</h2>
+<br>
+<p>Вернуть и закрепить <strong>постоянный</strong> (не однодневный, как &#171;ЭКСТРА&#187;) запрет на любые</p>
+<p>обращения к ASA SQL (<code>galaxy.golden</code> и любые другие БД ASE), кроме команды <code>SELECT</code>.</p>
+<p>Рабочий контур ДО_NEXT (<code>N4.Rudiment.Team</code>) работает через локальную БД</p>
+<p>(<code>C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db</code>); изменения данных — пакетами <code>.sql</code></p>
+<p>через сервис обновления (Э5).</p>
+<br>
+<h2>2. Запрещённые команды (R1)</h2>
+<br>
+<p>На ASA SQL запрещены: <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>, <code>CREATE</code>, <code>ALTER</code>, <code>DROP</code>,</p>
+<p><code>TRUNCATE</code>, <code>GRANT</code>, <code>REVOKE</code>, <code>EXEC/EXECUTE</code> (включая <code>sp_helpobjectdef</code>,</p>
+<p><code>sp_who</code>, <code>sp_helpobject</code>), <code>BEGIN TRAN</code>/<code>COMMIT</code>/<code>ROLLBACK</code>.</p>
+<p>Разрешён только <code>SELECT</code>.</p>
+<br>
+<h2>3. Составные части</h2>
+<br>
+<table><tr><th>Часть</th><th>Путь</th><th>Назначение</th></tr><tr><td>Файл режима</td><td><code>C:\AIS\AI\Prod\config\db_access.json</code></td><td><code>&quot;mode&quot;: &quot;select_only&quot;</code> (или <code>off</code> только для аварийного разблокирования по явному решению пользователя)</td></tr><tr><td>Журнал разблокирования</td><td><code>C:\AIS\AI\Prod\temp\db_access_log.jsonl</code></td><td>Факт перевода режима в <code>off</code> (кто/когда/почему)</td></tr><tr><td>Гвард</td><td><code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\ais_select_only.py</code></td><td><code>--check &lt;файл.sql&gt;</code> — проверка команд; код 0 = только SELECT, 1 = найдена запрещённая команда, 2 = файл не найден</td></tr><tr><td>Правило в AGENTS.md</td><td><code>C:\AIS\AI\Prod\AGENTS.md</code></td><td>Раздел &#171;Команды&#187; → группа A (R1–R5)</td></tr><tr><td>Правило в sql-rules.mdc</td><td><code>C:\AIS\AI\Prod\.opencode\sql-rules.mdc</code></td><td>Раздел &#171;ПРАВИЛО A&#187; (постоянный запрет)</td></tr><tr><td>Спека задачи</td><td><code>C:\AIS\AI\Prod\openspec\changes\AS-1892-N4-8\spec.md</code></td><td>Группа A, R1–R5, сценарии S1–S8</td></tr></table>
+<br>
+<h2>4. Порядок работы для скриптов и утилит (R4)</h2>
+<br>
+<p>1. Перед выполнением любого скрипта/утилиты, которые обращаются к ASE, — прогнать гвард:</p>
+<p>   <code>python C:\AIS\AI\Prod\NEXT\NEXT4\Script\ais_select_only.py --check &lt;файл.sql&gt;</code></p>
+<p>2. Если файл содержит не-<code>SELECT</code> команды — гвард вернёт код 1, выполнение отменить.</p>
+<p>3. При отсутствии отметки проверки в протоколе (журнале операции) — отказ.</p>
+<br>
+<h2>5. Режимы (R2)</h2>
+<br>
+<p>- <code>select_only</code> — рабочий режим (единственный по умолчанию).</p>
+<p>- <code>off</code> — аварийное разблокирование <strong>только по явному решению пользователя</strong>;</p>
+<p>  каждый факт перевода пишется в <code>temp\db_access_log.jsonl</code> (строка JSONL:</p>
+<p>  timestamp, user, reason, mode_prev → mode_new).</p>
+<br>
+<h2>6. Верификация</h2>
+<br>
+<p>- Гвард на файле только с <code>SELECT</code> → код 0.</p>
+<p>- Гвард на файле с <code>INSERT</code>/<code>UPDATE</code>/<code>DELETE</code>/<code>EXEC</code> и т.п. → код 1 с номером строки.</p>
+<p>- Проверено 01.10.2026: эталон пройден (см. протокол в <code>Describe\</code> задачи).</p>
+<br>
+<h2>7. История</h2>
+<br>
+<table><tr><th>Дата</th><th>Изменение</th></tr><tr><td>01.10.2026</td><td>Внедрение по спеке AS-1892-N4-8 (группа A): файл режима, гвард, правила в AGENTS.md и sql-rules.mdc, этот документ; перевод <code>extra.md</code> из &#171;однодневного&#187; в постоянный запрет</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<p><strong>ФАЙЛЫ</strong></p>
+<pre>
+C:\AIS\AI\Prod\docs\services\db-access-select-only.md
+
+C:\AIS\AI\Prod\config\db_access.json
+
+C:\AIS\AI\Prod\NEXT\NEXT4\Script\ais_select_only.py
+
+C:\AIS\AI\Prod\AGENTS.md
+
+C:\AIS\AI\Prod\.opencode\sql-rules.mdc
+
+</pre>
+</body></html>

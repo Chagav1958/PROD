@@ -1,0 +1,27 @@
+# Триггер-токены KES (HEUR:Trojan.PowerShell.Obfus.b)
+# Источник: C:\AIS\AI\Problem\SPEC_KES_JSON_DELETIONS.md, приложение А (R1/R2).
+# Единый список для: Katalog.Core\DescriptionCache.Sanitize (C#) и
+# Prod\scripts\trigger-audit.py (Python) — менять ТОЛЬКО здесь, синхронно.
+#
+# Правило разбора (одинаково в C# и Python):
+#   - токен состоит только из латинских букв => ищется как целое слово (\b...\b);
+#   - иначе (есть дефис/точка/пробел) => литеральный поиск подстроки;
+#   - регистр не важен.
+# При находке текст заменяется на плейсхолдер «см. исходник» + источник (R2).
+# Пустые строки и строки с # игнорируются.
+
+Start-Process
+-WindowStyle
+hidden
+IEX
+FromBase64String
+-EncodedCommand
+-ExecutionPolicy
+Bypass
+WScript.Shell
+New-Object Net.WebClient
+DownloadString
+-nop
+-w hidden
+Invoke-Expression
+amsi

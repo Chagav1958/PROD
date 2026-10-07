@@ -7,11 +7,28 @@ table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #c
 th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
 <h1>Техническая спецификация: Сервис «ЭКСТРА»</h1>
 <br>
+<h2>0. Важно (01.10.2026): постоянный запрет вместо однодневного</h2>
+<br>
+<p>Начиная с 01.10.2026 по спеке <code>C:\AIS\AI\Prod\openspec\changes\AS-1892-N4-8\spec.md</code></p>
+<p>(группа A, R1–R5) действует <strong>постоянный</strong> запрет: доступ к ASA SQL (<code>galaxy.golden</code></p>
+<p>и любым другим БД ASE) — <strong>только <code>SELECT</code></strong>, включён <strong>навсегда</strong>, не как</p>
+<p>однодневный &#171;ЭКСТРА&#187;. Отдельный сервис:</p>
+<br>
+<p>- <code>C:\AIS\AI\Prod\docs\services\db-access-select-only.md</code> — спека постоянного запрета;</p>
+<p>- <code>C:\AIS\AI\Prod\config\db_access.json</code> — файл режима (<code>&quot;mode&quot;: &quot;select_only&quot;</code>);</p>
+<p>- <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\ais_select_only.py</code> — гвард <code>--check</code>.</p>
+<br>
+<p>ВНИМАНИЕ: этот файл (<code>extra.md</code>) теперь описывает <strong>исторический</strong> однодневный</p>
+<p>сценарий (оставлен для справки и обратной совместимости текстов задач).</p>
+<p>В текущей работе постоянный запрет описывается в <code>db-access-select-only.md</code>,</p>
+<p>а &#171;ЭКСТРА&#187; как отдельный режим более не вводится (постоянный режим покрывает</p>
+<p>все разрешённые SELECT-сценарии).</p>
+<br>
 <h2>1. Назначение</h2>
 <br>
 <p>&gt; <strong>Гибрид (важно):</strong> Если в этой или предыдущей сессии была запущена команда <code>TASK</code> и идёт выполнение требований ТЗ — &#171;ЭКСТРА&#187; может быть запущена <strong>как подрежим TASK-сессии</strong> (срочный SELECT-анализ БД для поиска решения по ТЗ, когда критически не хватает времени). Это не обязательно отдельный сервис; см. также <code>rules/extra-rules.md</code> → &#171;Гибрид TASK&#187; и <code>rules/sborka-rules.md</code> (СБОРКА — аналогично).</p>
 <br>
-<p>Сервис <strong>&#171;ЭКСТРА&#187;</strong> — срочный однодневный режим работы для задач типа <code>SYBASE-<em></code>, <code>SUPRT-</em></code>, произвольных задач TASK.</p>
+<p>Сервис <strong>&#171;ЭКСТРА&#187;</strong> — срочный однодневный режим работы для задач типа <code>SYBASE-<em></code>, <code>SUPRT-</em></code>, произвольных задач TASK. (Исторический профиль; с 01.10.2026 — поглощён постоянным режимом <code>db-access-select-only</code>.)</p>
 <br>
 <p>Режим действует <strong>только один день</strong> — дату, объявленную как &#171;ЭКСТРА&#187;. Это исключение из стандартных ограничений, позволяющее LLM выполнять команды SQL на сервере для анализа в критической ситуации.</p>
 <br>

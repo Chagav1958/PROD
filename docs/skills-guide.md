@@ -1,4 +1,4 @@
-# Skills — Механизм скиллов OpenCode в проекте AIS
+﻿# Skills — Механизм скиллов OpenCode в проекте AIS
 
 > **Версия:** 1.0 от 15.09.2026
 > **Родительский том:** [Главный том документации](C:\AIS\AI\Prod\docs\master-index.md)
@@ -284,7 +284,7 @@ description: Используй при ТЕКСТОВОМ упоминании �
 - Скрипт `Sborka-Golden.ps1`
 - Режимы: GALAXY (тестирование), DEBUG
 - Версия из `golden.srj`
-- Папки выхода: `Exe_yyyy_mm_dd__hh_mm\`
+- Папки выхода: `Exe_YYYY_MM_DD__hh_mm\`
 - Процесс: компиляция → PBD → EXE
 - Ссылки на `C:\AIS\AI\Prod\docs\services\sborka.md`
 
@@ -353,7 +353,7 @@ description: Используй при ТЕКСТОВОМ упоминании �
 - DIAG-N messagebox в PB
 - Только SELECT (ЭКСТРА-режим)
 - Безопасность: только ID, не имена/номера/суммы
-- Формат DIAG_YYYY_MM_DD_hh_mm
+- Формат DIAG_YYYY_MM_DD__hh_mm (имя из scripts\gen_pkg_dir.py)
 
 ---
 
@@ -435,6 +435,7 @@ description: Используй при ТЕКСТОВОМ упоминании �
 | 10 | `sql-diagnostics-skill` | `.opencode/skills/sql-diagnostics-skill/SKILL.md` | ✅ Создан |
 | 11 | `mcp-skill` | `.opencode/skills/mcp-skill/SKILL.md` | ✅ Создан |
 | 12 | `plugin-skill` | `.opencode/skills/plugin-skill/SKILL.md` | ✅ Создан |
+| 13 | `mcp-first-skill` | `.opencode/skills/mcp-first-skill/SKILL.md` | ✅ Создан (читать MCP перед написанием кода) |
 
 ### 5.3. Миграция
 

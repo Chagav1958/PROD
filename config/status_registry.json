@@ -108,8 +108,8 @@
                                  "name":  "VSS: История объекта",
                                  "status":  "FIXED"
                              },
-                    "Show-LLMs.ps1":  {
-                                          "id":  "Show-LLMs.ps1",
+                    "Show-LLMs.exe":  {
+                                          "id":  "Show-LLMs.exe",
                                           "type":  "ДО",
                                           "name":  "DLLM",
                                           "status":  "EDIT"

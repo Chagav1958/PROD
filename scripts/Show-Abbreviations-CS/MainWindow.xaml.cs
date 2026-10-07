@@ -34,8 +34,20 @@ namespace Show_Abbreviations
         [DllImport("gdi32.dll")] private static extern IntPtr CreateRoundRectRgn(int nLeftRect, int nTopRect, int nRightRect, int nBottomRect, int nWidthEllipse, int nHeightEllipse);
         [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr hObject);
 
-        private const int WM_NCHITTEST = 0x0084, HTLEFT = 10, HTRIGHT = 11, HTTOP = 12, HTTOPLEFT = 13, HTTOPRIGHT = 14, HTBOTTOM = 15, HTBOTTOMLEFT = 16, HTBOTTOMRIGHT = 17, HTCAPTION = 2;
+        private const int WM_NCHITTEST = 0x0084, HTLEFT = 10, HTRIGHT = 11, HTTOP = 12, HTTOPLEFT = 13, HTTOPRIGHT = 14, HTBOTTOM = 15, HTBOTTOMLEFT = 16, HTBOTTOMRIGHT = 17, HTCAPTION = 2, HTCLIENT = 1;
         private const int RESIZE_MARGIN = 8;
+
+        private int HTCLIENT_OR_BUTTON(Point p)
+        {
+            var hit = System.Windows.Media.VisualTreeHelper.HitTest(this, p);
+            System.Windows.DependencyObject d = hit != null ? hit.VisualHit : null;
+            while (d != null)
+            {
+                if (d is Button) return HTCLIENT;
+                d = System.Windows.Media.VisualTreeHelper.GetParent(d);
+            }
+            return HTCAPTION;
+        }
 
         private List<TreeTabInfo> _trees = new();
         private List<TabData> _tabsData = new();
@@ -45,7 +57,7 @@ namespace Show_Abbreviations
         private List<(int ti, object item)> _searchResults = new();
         private int _searchIdx = -1;
 
-        private static string _logPath = Path.Combine(Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location) ?? ".", $"tech_journal_{DateTime.Now:yyyyMMdd_HHmmss}.log");
+        private static string _logPath = Path.Combine(AppContext.BaseDirectory, $"tech_journal_{DateTime.Now:yyyyMMdd_HHmmss}.log");
         private static readonly object _logLock = new();
         private static bool _exitAfterAutoTest = false;
         private static List<string> _autoTestCommands = new();
@@ -55,7 +67,7 @@ namespace Show_Abbreviations
         {
             InitializeComponent();
             Log("INFO", "Window constructed");
-            Log("INFO", $"EXE path: {System.Reflection.Assembly.GetExecutingAssembly().Location}");
+            Log("INFO", $"EXE path: {AppContext.BaseDirectory}");
             Log("INFO", $"Args: {string.Join(" | ", Environment.GetCommandLineArgs())}");
             _projectRoot = GetProjectRoot();
             LoadData();
@@ -71,7 +83,7 @@ namespace Show_Abbreviations
 
         private string GetProjectRoot()
         {
-            string exeDir = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location) ?? ".";
+            string exeDir = AppContext.BaseDirectory;
             if (File.Exists(Path.Combine(exeDir, "..\\..\\..\\opencode.jsonc"))) return Path.GetFullPath(Path.Combine(exeDir, "..\\..\\..\\"));
             if (File.Exists(Path.Combine(exeDir, "..\\opencode.jsonc"))) return Path.GetFullPath(Path.Combine(exeDir, "..\\"));
             return Path.GetFullPath(Path.Combine(exeDir, "..\\..\\"));
@@ -160,7 +172,7 @@ namespace Show_Abbreviations
                 Point p = PointFromScreen(new Point(x, y));
                 double w = ActualWidth, h = ActualHeight; int m = RESIZE_MARGIN;
                 bool onLeft = p.X < m, onRight = p.X > w - m, onTop = p.Y < m, onBottom = p.Y > h - m;
-                if (p.Y < 42 && !onTop && !onLeft && !onRight) { handled = true; return (IntPtr)HTCAPTION; }
+                if (p.Y < 42 && !onTop && !onLeft && !onRight) { handled = true; return (IntPtr)HTCLIENT_OR_BUTTON(p); }
                 if (onTop && onLeft) { handled = true; return (IntPtr)HTTOPLEFT; }
                 if (onTop && onRight) { handled = true; return (IntPtr)HTTOPRIGHT; }
                 if (onBottom && onLeft) { handled = true; return (IntPtr)HTBOTTOMLEFT; }
@@ -214,6 +226,7 @@ namespace Show_Abbreviations
                     SelectionMode = DataGridSelectionMode.Single,
                     SelectionUnit = DataGridSelectionUnit.FullRow
                 };
+                grid.SelectionChanged += Grid_SelectionChanged;
                 foreach (int ci in tab.Headers.Select((h, i) => i))
                 {
                     string h = tab.Headers[ci];
@@ -240,6 +253,126 @@ namespace Show_Abbreviations
         {
             grid.ItemsSource = null;
             grid.ItemsSource = items.Select(arr => arr.Select(s => s as object).ToArray()).ToList();
+        }
+
+        private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            var grid = sender as DataGrid;
+            if (grid == null) return;
+            var ti = _trees.FirstOrDefault(t => t.Grid == grid);
+            if (ti == null) { ShowDetails(null, null); return; }
+            var tab = _tabsData.FirstOrDefault(t => t.Header == ti.Name);
+            var arr = grid.SelectedItem as object[];
+            ShowDetails(tab != null ? tab.Headers : null,
+                arr != null ? arr.Select(o => o != null ? o.ToString() ?? "" : "").ToArray() : null);
+        }
+
+        private void TabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (tabControl.SelectedIndex < 0 || tabControl.SelectedIndex >= _trees.Count) return;
+            var ti = _trees[tabControl.SelectedIndex];
+            var tab = _tabsData.FirstOrDefault(t => t.Header == ti.Name);
+            var arr = ti.Grid.SelectedItem as object[];
+            ShowDetails(tab != null ? tab.Headers : null,
+                arr != null ? arr.Select(o => o != null ? o.ToString() ?? "" : "").ToArray() : null);
+        }
+
+        private void ShowDetails(List<string>? headers, string[]? values)
+        {
+            pnlDetails.Children.Clear();
+            if (headers == null || values == null) return;
+            for (int i = 0; i < headers.Count && i < values.Length; i++)
+            {
+                var lbl = new TextBlock
+                {
+                    Text = headers[i],
+                    FontWeight = FontWeights.Bold,
+                    Foreground = new System.Windows.Media.SolidColorBrush(
+                        (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#1A3A60")),
+                    FontSize = 11,
+                    Margin = new Thickness(0, 4, 0, 0)
+                };
+                var tb = new TextBox
+                {
+                    Text = values[i],
+                    IsReadOnly = true,
+                    TextWrapping = TextWrapping.Wrap,
+                    BorderThickness = new Thickness(0),
+                    Background = System.Windows.Media.Brushes.Transparent,
+                    FontSize = 11,
+                    IsReadOnlyCaretVisible = true
+                };
+                pnlDetails.Children.Add(lbl);
+                pnlDetails.Children.Add(tb);
+            }
+            string fullPath = ResolveFilePath(headers, values);
+            if (!string.IsNullOrEmpty(fullPath))
+            {
+                var plbl = new TextBlock
+                {
+                    Text = "Полный путь",
+                    FontWeight = FontWeights.Bold,
+                    Foreground = new System.Windows.Media.SolidColorBrush(
+                        (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#1A3A60")),
+                    FontSize = 11,
+                    Margin = new Thickness(0, 4, 0, 0)
+                };
+                var ptb = new TextBox
+                {
+                    Text = fullPath,
+                    IsReadOnly = true,
+                    TextWrapping = TextWrapping.Wrap,
+                    BorderThickness = new Thickness(0),
+                    Background = System.Windows.Media.Brushes.Transparent,
+                    FontSize = 11,
+                    IsReadOnlyCaretVisible = true
+                };
+                pnlDetails.Children.Add(plbl);
+                pnlDetails.Children.Add(ptb);
+            }
+        }
+
+        private string? ResolveFilePath(List<string> headers, string[] values)
+        {
+            var row = new Dictionary<string, string>();
+            for (int i = 0; i < headers.Count && i < values.Length; i++)
+                row[headers[i]] = values[i];
+            string f, loc;
+            if (row.TryGetValue("Файл", out f) && row.TryGetValue("Расположение", out loc)
+                && !string.IsNullOrWhiteSpace(f))
+            {
+                string full = System.IO.Path.Combine(_projectRoot,
+                    (loc ?? "").Replace('/', '\\').Trim('\\'), f.Trim());
+                if (System.IO.File.Exists(full)) return full;
+            }
+            var rx = new System.Text.RegularExpressions.Regex(
+                @"[\w\-\.]+\.(ps1|exe|bat|cmd|py|pyw|dll|md|json|jsonc|txt|log|spec|csproj)",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            string[] dirs = { "scripts", "bin", "config", "rules", "" };
+            foreach (var kv in row)
+            {
+                string v = kv.Value ?? "";
+                foreach (System.Text.RegularExpressions.Match m in rx.Matches(v))
+                {
+                    string name = m.Value;
+                    int at = v.IndexOf(name);
+                    string prefix = v.Substring(0, at).Replace('/', '\\');
+                    var pm = System.Text.RegularExpressions.Regex.Match(prefix,
+                        @"(scripts|bin|config|rules|temp|services|docs|tasks|archives|state|openspec)[\\\w\-\.]*$",
+                        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    if (pm.Success)
+                    {
+                        string full = System.IO.Path.Combine(_projectRoot, pm.Value.Trim('\\'), name);
+                        if (System.IO.File.Exists(full)) return full;
+                    }
+                    foreach (var d in dirs)
+                    {
+                        string full = System.IO.Path.Combine(_projectRoot, d, name);
+                        if (System.IO.File.Exists(full)) return full;
+                    }
+                }
+            }
+            return null;
         }
 
         private void TxtSearch_TextChanged(object sender, TextChangedEventArgs e)
@@ -320,5 +453,57 @@ namespace Show_Abbreviations
         private void BtnMinimize_Click(object sender, RoutedEventArgs e) { WindowState = WindowState.Minimized; Log("CLICK", "min"); }
         private void BtnMaximize_Click(object sender, RoutedEventArgs e) { ToggleMaximize(); Log("CLICK", "max"); }
         private void BtnClose_Click(object sender, RoutedEventArgs e) { Log("CLICK", "close"); Close(); }
+
+        private void BtnRefresh_Click(object sender, RoutedEventArgs e)
+        {
+            Log("CLICK", "refresh");
+            try
+            {
+                btnRefresh.IsEnabled = false;
+                string script = System.IO.Path.Combine(_projectRoot, "scripts", "update_abbreviations.py");
+                if (!System.IO.File.Exists(script))
+                {
+                    Log("ERROR", "refresh: updater not found: " + script);
+                    MessageBox.Show("Не найден updater:\n" + script, "Сокращения",
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                var psi = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = "python",
+                    Arguments = "\"" + script + "\" --no-pause",
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true,
+                    WorkingDirectory = _projectRoot
+                };
+                using (var p = System.Diagnostics.Process.Start(psi))
+                {
+                    if (p == null) { Log("ERROR", "refresh: cannot start python"); return; }
+                    string stdout = p.StandardOutput.ReadToEnd();
+                    string stderr = p.StandardError.ReadToEnd();
+                    if (!p.WaitForExit(60000))
+                    {
+                        try { p.Kill(); } catch { }
+                        Log("ERROR", "refresh: timeout");
+                        return;
+                    }
+                    Log("INFO", "refresh exit=" + p.ExitCode + " out=" + stdout.Trim() + " err=" + stderr.Trim());
+                    if (p.ExitCode != 0)
+                    {
+                        MessageBox.Show("Обновление не выполнено:\n" + stderr, "Сокращения",
+                            MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
+                    LoadData();
+                    BuildTabs();
+                    MessageBox.Show(stdout.Trim(), "Сокращения обновлены",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex) { Log("ERROR", "refresh: " + ex.Message); }
+            finally { btnRefresh.IsEnabled = true; }
+        }
     }
 }

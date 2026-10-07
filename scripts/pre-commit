@@ -1,0 +1,27 @@
+#!/bin/sh
+# pre-commit: блокирует коммиты с секретами (сканер PreCommitHook, C#).
+# Правило: логины/пароли/токены/API-ключи НИКОГДА не попадают в Git/GitHub.
+#
+# ВАЖНО про core.hooksPath: если в репозитории задан `core.hooksPath`, git берёт хуки
+# оттуда, а .git/hooks игнорирует. Проверьте действующий путь:
+#     git config --get core.hooksPath
+# и положите этот файл именно туда (например <репозиторий>/scripts/pre-commit).
+# Хук не версионируется git — после клонирования создаётся вручную.
+#
+# Путь к сканеру ищется относительно хука: перебираются уровни вверх, поэтому файл
+# работает и в .git/hooks, и в scripts/, и в другом каталоге хуков.
+HOOK_DIR=$(cd "$(dirname "$0")" && pwd)
+EXE=""
+for base in "$HOOK_DIR/../.." "$HOOK_DIR/.." "$HOOK_DIR"; do
+  cand="$base/scripts/PreCommitHook/bin/Release/net6.0/pre-commit.exe"
+  if [ -f "$cand" ]; then EXE="$cand"; break; fi
+done
+
+if [ -z "$EXE" ]; then
+  echo "pre-commit: не найден сканер PreCommitHook (искали в $HOOK_DIR/../.., ../.. и ..)" >&2
+  echo "  соберите: dotnet build scripts/PreCommitHook/PreCommitHook.csproj -c Release" >&2
+  echo "  либо отключите хук: переименуйте этот файл" >&2
+  exit 1
+fi
+
+exec "$EXE"

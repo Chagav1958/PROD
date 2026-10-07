@@ -4,4 +4,14 @@ description: Открывает DLLM — диалоговое окно со сп
 
 # DLLM
 
-Запусти скрытно (антивирус): `powershell -NoProfile -File scripts\Launch-Hidden.ps1 -Script "Show-LLMs.ps1"` и сообщи пользователю, что окно DLLM открыто. Если скрипта нет — сообщи, что файл не найден.
+Запусти C#-сервис DLLM (окно откроется сразу, консоли нет):
+
+```
+powershell -NoLogo -Command "Start-Process 'C:\AIS\AI\Prod\scripts\Show-LLMs.exe'"
+```
+
+Сообщи пользователю, что окно DLLM открыто.
+
+## Данные сервиса
+
+Список моделей и характеристики берутся из `C:\AIS\AI\Prod\config\llm_models.json` (каталог проверенных рабочих моделей с рейтингами PB/SQL). Исходник C#: `C:\AIS\AI\Prod\scripts\Show-LLMs-CS\`.

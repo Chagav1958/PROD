@@ -1,0 +1,811 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>control-sql-import</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>Сервис «CONTROL_SQL» — контроль целостности SQL-объектов при импорте</h1>
+<br>
+<p>&gt; <strong>Статус:</strong> предложение (черновик)</p>
+<p>&gt; <strong>Дата:</strong> 29.09.2026</p>
+<p>&gt; <strong>Автор:</strong> AI-сессия (по инциденту: затирание чужих изменений при импорте)</p>
+<br>
+<h2>1. Назначение</h2>
+<br>
+<p>Сервис <strong>&#171;CONTROL_SQL&#187;</strong> (команда <code>CONTROL_SQL</code>) предотвращает <strong>затирание чужих изменений</strong></p>
+<p>при импорте доработанных SQL-объектов в БД <code>dev_golden</code>.</p>
+<br>
+<p><strong>Проблема:</strong> разработчик A доработал процедуру, протестировал, импортировал в БД — но при</p>
+<p>этом случайно затёр изменения разработчика B, которые появились позже.</p>
+<br>
+<p><strong>Решение:</strong> при импорте — <strong>сравнить текущее состояние объекта в БД</strong> с состоянием **на</p>
+<p>момент начала работы** (сохранённый &#171;слепок&#187;). Если БД изменилась — предупредить и дать</p>
+<p>выбор.</p>
+<br>
+<p><strong>Ключевое ограничение:</strong> в БД тысячи объектов. Слепки создаются **ТОЛЬКО для объектов</p>
+<p>текущей задачи** (из перечня в ПЛАН_РЕАЛИЗАЦИИ.txt). При изменении ТЗ — перечень</p>
+<p>корректируется.</p>
+<br>
+<p>---</p>
+<br>
+<h2>2. Область применения</h2>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td>Объекты</td><td>Хранимые процедуры (<code>CREATE PROCEDURE</code>), функции (<code>CREATE FUNCTION</code>), представления (<code>CREATE VIEW</code>), триггеры</td></tr><tr><td>БД</td><td><code>dev_golden</code> (и другие, настраивается)</td></tr><tr><td>Что контролируем</td><td><strong>Только объекты текущей задачи</strong> (по перечню)</td></tr><tr><td>Сколько слепков</td><td>Десетки-сотни (по числу объектов задачи), не тысячи</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>3. Ключевое ограничение: только объекты задачи</h2>
+<br>
+<p>В БД <strong>тысячи</strong> объектов — слепки всех невозможны и не нужны.</p>
+<br>
+<p><strong>Философия:</strong> мы контролируем ТОЛЬКО объекты, которые <strong>МЫ планируем изменять</strong> в текущей</p>
+<p>задаче. Если объект не в нашем перечне — мы его не трогаем, и его изменения нас не касаются</p>
+<p>(каждый разработчик отвечает за свой перечень).</p>
+<br>
+<h3>3.1. Перечень объектов задачи</h3>
+<br>
+<p>Перечень хранится в файле <strong><code>control_sql_objects.json</code></strong> в папке задачи:</p>
+<br>
+<pre>
+{
+
+  &quot;task&quot;: &quot;SYBASE-19922&quot;,
+
+  &quot;task_root&quot;: &quot;C:\\AIS\\1 Release\\SYBASE-19922_19365&quot;,
+
+  &quot;created&quot;: &quot;2026-09-29T10:00:00&quot;,
+
+  &quot;updated&quot;: &quot;2026-09-29T11:30:00&quot;,
+
+  &quot;db&quot;: &quot;dev_golden&quot;,
+
+  &quot;objects&quot;: [
+
+    {
+
+      &quot;name&quot;: &quot;usp_report_list_multi_m&quot;,
+
+      &quot;type&quot;: &quot;Procedure&quot;,
+
+      &quot;schema&quot;: &quot;dbo&quot;,
+
+      &quot;snapshot_file&quot;: &quot;Git_2026_09_29__10_00\\golden\\Procedure\\usp_report_list_multi_m.sql&quot;,
+
+      &quot;snapshot_hash&quot;: &quot;sha256:abc123...&quot;,
+
+      &quot;snapshot_time&quot;: &quot;2026-09-29T10:00:00&quot;,
+
+      &quot;status&quot;: &quot;pending&quot;,      // pending | checked | conflict | imported
+
+      &quot;note&quot;: &quot;доработка фильтра по датам&quot;
+
+    },
+
+    {
+
+      &quot;name&quot;: &quot;fn_calc_premium&quot;,
+
+      &quot;type&quot;: &quot;Function&quot;,
+
+      &quot;schema&quot;: &quot;dbo&quot;,
+
+      &quot;snapshot_file&quot;: &quot;Git_2026_09_29__10_05\\golden\\Function\\fn_calc_premium.sql&quot;,
+
+      &quot;snapshot_hash&quot;: &quot;sha256:789...&quot;,
+
+      &quot;snapshot_time&quot;: &quot;2026-09-29T10:05:00&quot;,
+
+      &quot;status&quot;: &quot;pending&quot;,
+
+      &quot;note&quot;: &quot;новый расчёт&quot;
+
+    }
+
+  ]
+
+}
+
+</pre>
+<br>
+<p><strong>Как формируется перечень:</strong></p>
+<p>1. <strong>Из ПЛАН_РЕАЛИЗАЦИИ.txt</strong> — AI-сессия анализирует ТЗ, выделяет имена объектов SQL</p>
+<p>2. <strong>Вручную</strong> — пользователь добавляет объекты командой <code>CONTROL_SQL -Add &lt;имя&gt;</code></p>
+<p>3. *<em>Из папки Test_</em>/DIAG_*** — все SQL-файлы там = объекты задачи (автосинхронизация)</p>
+<br>
+<p><strong>При изменении ТЗ:</strong></p>
+<p>- Перечень корректируется: добавляются новые объекты, удаляются лишние</p>
+<p>- Для новых объектов — создаются слепки</p>
+<p>- Для удалённых — слепки остаются (история), но статус → <code>removed</code></p>
+<br>
+<p>---</p>
+<br>
+<h2>4. Архитектура: три компонента</h2>
+<br>
+<pre>
+┌─────────────────────────────────────────────────────────────────────┐
+
+│                        CONTROL_SQL (сервис)                         │
+
+├─────────────────────────────────────────────────────────────────────┤
+
+│                                                                      │
+
+│  1. INIT — инициализация для задачи                                  │
+
+│     ├── Создаёт control_sql_objects.json                            │
+
+│     ├── Парсит ПЛАН_РЕАЛИЗАЦИИ.txt → список объектов SQL            │
+
+│     ├── Для каждого объекта: SNAPSHOT (создание слепка)            │
+
+│     └── Результат: перечень объектов + слепки в Git_                │
+
+│                                                                      │
+
+│  2. CHECK — проверка перед импортом                                  │
+
+│     ├── Читает текущее состояние объекта из БД (isql)              │
+
+│     ├── Сравнивает с файлом-слепком (hash или текст)                │
+
+│     ├── Результат: MATCH / CONFLICT / OBJECT_NOT_FOUND / NO_SNAPSHOT│
+
+│     └── При CONFLICT: показывает DIFF, предлагает стратегии A/B/C   │
+
+│                                                                      │
+
+│  3. IMPORT — импорт с контролем                                      │
+
+│     ├── Только для объектов из перечня (защита от ошибок)           │
+
+│     ├── Перед импортом: автоматический CHECK                         │
+
+│     ├── При CONFLICT: интерактивный выбор стратегии                  │
+
+│     └── После успешного импорта: обновление слепка (status=imported)│
+
+│                                                                      │
+
+└─────────────────────────────────────────────────────────────────────┘
+
+</pre>
+<br>
+<p><strong>Важно:</strong> сервис <strong>не блокирует</strong> импорт чужих объектов — он контролирует только объекты</p>
+<p>из <strong>нашего</strong> перечня. Если мы случайно добавили чужой объект в перечень — это наша</p>
+<p>ответственность (перечень = наш план работ).</p>
+<br>
+<p>---</p>
+<br>
+<h2>5. Сценарии использования</h2>
+<br>
+<h3>Сценарий S1: нормальный (без чужих изменений)</h3>
+<br>
+<pre>
+1. AI-сессия анализирует ТЗ SYBASE-19922
+
+   → определяет объекты: usp_report_list_multi_m, fn_calc_premium
+
+
+
+2. CONTROL_SQL -Init SYBASE-19922
+
+   → создаёт control_sql_objects.json
+
+   → создаёт Git_2026_09_29__10_00\ (слепки всех объектов задачи)
+
+
+
+3. AI дорабатывает объекты → кладёт в Test_2026_09_29__10_30\
+
+
+
+4. Перед импортом: CONTROL_SQL -Check SYBASE-19922
+
+   → Для usp_report_list_multi_m: БД не изменилась → &quot;✓ MATCH&quot;
+
+   → Для fn_calc_premium: БД не изменилась → &quot;✓ MATCH&quot;
+
+
+
+5. Импортирует → OK, статус объектов → &quot;imported&quot;
+
+</pre>
+<br>
+<h3>Сценарий S2: конфликт (чужие изменения)</h3>
+<br>
+<pre>
+1. То же: INIT → слепки → доработка
+
+
+
+2. Перед импортом: CONTROL_SQL -Check SYBASE-19922
+
+   → Для usp_report_list_multi_m: CONFLICT!
+
+
+
+   ┌──────────────────────────────────────────────────────────────┐
+
+   │  ⚠️  КОНФЛИКТ: usp_report_list_multi_m ИЗМЕНИЛСЯ в БД       │
+
+   │                                                              │
+
+   │  Другой разработчик внёс изменения (после нашего слепка).     │
+
+   │                                                              │
+
+   │  Наш слепок:    2026-09-29 10:00 (до нашей работы)           │
+
+   │  Текущая БД:    2026-09-29 14:30 (уже с чужими изменениями) │
+
+   │                                                              │
+
+   │  Что делать?                                                 │
+
+   │                                                              │
+
+   │  [A] Импортировать НАШУ версию (ЗАТРУ чужие изменения!)     │
+
+   │  [B] Взять ЧУЖУЮ версию из БД (наша доработка потеряется)  │
+
+   │  [C] Отмена — пойду разбираться                              │
+
+   └──────────────────────────────────────────────────────────────┘
+
+
+
+3. Если [A]:
+
+   → Импортируем нашу версию из Test_
+
+   → Слепок ПЕРЕЗАПИСЫВАЕТСЯ (теперь он = текущая БД)
+
+   → Статус: &quot;imported&quot;
+
+   → NOTE: &quot;конфликт разрешён в пользу нашей версии 2026-09-29 14:35&quot;
+
+
+
+4. Если [B]:
+
+   → Чужая версия из БД → сохраняется в файл *_conflict_backup_&lt;time&gt;.sql
+
+   → Наша версия из Test_ → в резерв *_my_version_&lt;time&gt;.sql
+
+   → Слепок = текущая БД (чужое изменение)
+
+   → NOTE: &quot;конфликт разрешён в пользу чужой версии 2026-09-29 14:35&quot;
+
+</pre>
+<br>
+<h3>Сценарий S3: изменение ТЗ (новые объекты)</h3>
+<br>
+<pre>
+1. Во время работы пришло дополнение к ТЗ: нужен ещё v_client_detail
+
+
+
+2. CONTROL_SQL -Add SYBASE-19922 v_client_detail -Type View
+
+   → Добавляет объект в control_sql_objects.json
+
+   → Создаёт слепок: Git_2026_09_29__10_00\...\v_client_detail.sql
+
+
+
+3. Продолжаем работу нормально
+
+</pre>
+<br>
+<p>---</p>
+<br>
+<h2>6. Команды сервиса</h2>
+<br>
+<h3>6.1. Инициализация для задачи</h3>
+<br>
+<pre>
+CONTROL_SQL -Init &lt;имя_задачи&gt; [-DbName &lt;имя_БД&gt;] [-Objects &lt;список_объектов&gt;]
+
+
+
+Пример:
+
+  CONTROL_SQL -Init SYBASE-19922
+
+  CONTROL_SQL -Init SYBASE-19922 -DbName dev_golden
+
+  CONTROL_SQL -Init SYBASE-19922 -Objects &quot;usp_report_list_multi_m,fn_calc_premium&quot;
+
+</pre>
+<br>
+<p><strong>Что делает:</strong></p>
+<p>1. Находит папку задачи (<code>C:\AIS\1 Release\SYBASE-19922*</code>)</p>
+<p>2. Парсит ПЛАН_РЕАЛИЗАЦИИ.txt → извлекает имена SQL-объектов</p>
+<p>3. Создаёт <code>Git_YYYY_MM_DD__hh_mm\</code> (если не существует)</p>
+<p>4. Для каждого объекта: делает SNAPSHOT (выгружает из БД → слепок)</p>
+<p>5. Создаёт <code>control_sql_objects.json</code></p>
+<p>6. Выводит таблицу созданных слепков</p>
+<br>
+<p><strong>Выходные коды:</strong></p>
+<table><tr><th>Код</th><th>Значение</th></tr><tr><td><code>0</code></td><td>Успешно: все слепки созданы</td></tr><tr><td><code>1</code></td><td>Частично: часть объектов не найдена в БД</td></tr><tr><td><code>2</code></td><td>Ошибка: задача не найдена</td></tr></table>
+<br>
+<h3>6.2. Проверка объектов задачи (перед импортом)</h3>
+<br>
+<pre>
+CONTROL_SQL -Check &lt;имя_задачи&gt; [-Object &lt;имя_объекта&gt;] [-Interactive]
+
+
+
+Пример:
+
+  CONTROL_SQL -Check SYBASE-19922                    # проверить все объекты задачи
+
+  CONTROL_SQL -Check SYBASE-19922 -Object usp_report_list_multi_m  # один объект
+
+</pre>
+<br>
+<p><strong>Вывод таблицы:</strong></p>
+<pre>
+Объект                    | Тип       | Слепок (время) | Статус БД
+
+--------------------------|-----------|-----------------|------------
+
+usp_report_list_multi_m   | Procedure | 10:00 ✓        | ✓ MATCH
+
+fn_calc_premium           | Function  | 10:05 ✓        | ✓ MATCH
+
+v_client_detail           | View      | 11:00 ✓        | ⚠ CONFLICT
+
+</pre>
+<br>
+<p><strong>Выходные коды:</strong></p>
+<table><tr><th>Код</th><th>Значение</th></tr><tr><td><code>0</code> (ALL_MATCH)</td><td>Все объекты MATCH — импорт разрешён</td></tr><tr><td><code>1</code> (HAS_CONFLICT)</td><td>Есть CONFLICT — предупреждение</td></tr><tr><td><code>2</code> (NO_SNAPSHOT)</td><td>Есть объекты без слепка</td></tr><tr><td><code>3</code> (OBJECT_NOT_FOUND)</td><td>Объект не найден в БД</td></tr></table>
+<br>
+<p><strong>При CONFLICT с <code>-Interactive</code>:</strong></p>
+<p>→ WPF-окно с DIFF + выбор стратегии A/B/C</p>
+<br>
+<h3>6.3. Добавление объекта в перечень</h3>
+<br>
+<pre>
+CONTROL_SQL -Add &lt;имя_задачи&gt; &lt;имя_объекта&gt; -Type &lt;Procedure|Function|View|Trigger&gt;
+
+
+
+Пример:
+
+  CONTROL_SQL -Add SYBASE-19922 v_client_detail -Type View
+
+</pre>
+<br>
+<p><strong>Что делает:</strong></p>
+<p>1. Добавляет объект в <code>control_sql_objects.json</code></p>
+<p>2. Создаёт слепок (SNAPSHOT) объекта из БД</p>
+<p>3. Если объект уже существует в перечне → спрашивает <code>-Force</code> (пересоздать слепок?)</p>
+<br>
+<h3>6.4. Удаление объекта из перечня</h3>
+<br>
+<pre>
+CONTROL_SQL -Remove &lt;имя_задачи&gt; &lt;имя_объекта&gt;
+
+</pre>
+<br>
+<p><strong>Не удаляет файл-слепок</strong> (остаётся в истории Git_).</p>
+<br>
+<h3>6.5. Импорт с контролем</h3>
+<br>
+<pre>
+CONTROL_SQL -Import &lt;путь_к_файлу.sql&gt; [-Task &lt;имя_задачи&gt;] [-Strategy A|B|C] [-Commit]
+
+
+
+Пример:
+
+  CONTROL_SQL -Import &quot;Test_2026_09_29__10_30\golden\Procedure\usp_report_list_multi_m.sql&quot; -Task SYBASE-19922
+
+  CONTROL_SQL -Import &quot;путь&quot; -Task SYBASE-19922 -Interactive   # при конфликте спросить
+
+  CONTROL_SQL -Import &quot;путь&quot; -Task SYBASE-19922 -Strategy A    # авто: заместить
+
+</pre>
+<br>
+<p><strong>Поведение:</strong></p>
+<p>- Проверяет: объект есть в <code>control_sql_objects.json</code>?</p>
+<p>  - <strong>Нет</strong> → отказ: &quot;Объект не в перечне задачи. Добавьте его через -Add.&quot;</p>
+<p>- Автоматический CHECK перед импортом</p>
+<p>- При CONFLICT + <code>-Interactive</code> → WPF-окно</p>
+<p>- При CONFLICT + <code>-Strategy</code> → без вопросов</p>
+<p>- После импорта → обновление слепка (если Strategy A) или оставление прежнего (если B)</p>
+<br>
+<p><strong>Стратегии при конфликте:</strong></p>
+<table><tr><th>Стратегия</th><th>Поведение</th></tr><tr><td><code>A</code></td><td>Импортировать свою версию, <strong>обновить слепок</strong> (= текущая БД после импорта)</td></tr><tr><td><code>B</code></td><td>Взять чужую версию из БД, <strong>сохранить нашу в резерв</strong> (<code>*_my_version_&lt;time&gt;.sql</code>)</td></tr><tr><td><code>C</code></td><td>Отмена (по умолчанию)</td></tr></table>
+<br>
+<h3>6.6. Статус по задаче</h3>
+<br>
+<pre>
+CONTROL_SQL -Status &lt;имя_задачи&gt;
+
+
+
+Выводит: полная таблица объектов задачи, их статусы, время слепков, заметки
+
+</pre>
+<br>
+<h3>6.7. Обновление слепка (принудительно)</h3>
+<br>
+<pre>
+CONTROL_SQL -Resnapshot &lt;имя_задачи&gt; [-Object &lt;имя_объекта&gt;] [-Force]
+
+
+
+Используется когда:
+
+  - Мы знаем что БД изменилась (другой разработчик уже исправил)
+
+  - После импорта Strategy=B (взяли чужую версию)
+
+</pre>
+<br>
+<h3>6.8. Справка</h3>
+<br>
+<pre>
+CONTROL_SQL -Help
+
+</pre>
+<br>
+<p>---</p>
+<br>
+<h2>6. Хранение слепков</h2>
+<br>
+<h3>6.1. Структура папок</h3>
+<br>
+<pre>
+&lt;папка_задачи&gt;\
+
+├── Git_2026_09_29__10_00\                    ← слепки (оригиналы)
+
+│   ├── golden\
+
+│   │   ├── Procedure\
+
+│   │   │   ├── usp_report_list_multi_m.sql   ← слепок
+
+│   │   │   └── usp_get_agent_orders.sql
+
+│   │   ├── Function\
+
+│   │   │   └── fn_calc_premium.sql
+
+│   │   └── View\
+
+│   │       └── v_client_detail.sql
+
+│   └── ... (другие библиотеки)
+
+│
+
+├── Test_2026_09_29__10_30\                   ← доработанные объекты
+
+│   ├── golden\
+
+│   │   └── Procedure\
+
+│   │       └── usp_report_list_multi_m.sql   ← наша доработка
+
+│   └── ...
+
+│
+
+├── Describe\                                  ← описания изменений
+
+│   ├── usp_report_list_multi_m.txt
+
+│   └── ...
+
+│
+
+└── control_sql_status.json                   ← сводка по задаче (опционально)
+
+</pre>
+<br>
+<h3>6.2. Формат слепка</h3>
+<br>
+<pre>
+-- ============================================================
+
+-- SNAPSHOT: dev_golden.dbo.usp_report_list_multi_m
+
+-- Дата создания: 2026-09-29 10:00:00
+
+-- Создано: CONTROL_SQL (AI-сессия)
+
+-- ============================================================
+
+-- ВЕРСИЯ_БАЗЫ: 2026-09-29 10:00 (до начала работ)
+
+-- ВЕРСИЯ_БД:   читается из syscomments / текста процедуры
+
+-- ============================================================
+
+
+
+CREATE PROCEDURE [dbo].[usp_report_list_multi_m]
+
+    @p_agent_id   INT = NULL,
+
+    @p_date_from  DATETIME = NULL,
+
+    @p_date_to    DATETIME = NULL
+
+AS
+
+BEGIN
+
+    ... original code ...
+
+END
+
+</pre>
+<br>
+<h3>6.3. Файл статуса `control_sql_status.json`</h3>
+<br>
+<pre>
+{
+
+  &quot;task&quot;: &quot;SYBASE-19922&quot;,
+
+  &quot;created&quot;: &quot;2026-09-29T10:00:00&quot;,
+
+  &quot;objects&quot;: [
+
+    {
+
+      &quot;name&quot;: &quot;usp_report_list_multi_m&quot;,
+
+      &quot;type&quot;: &quot;Procedure&quot;,
+
+      &quot;schema&quot;: &quot;dbo&quot;,
+
+      &quot;db&quot;: &quot;dev_golden&quot;,
+
+      &quot;snapshot_file&quot;: &quot;Git_2026_09_29__10_00\\golden\\Procedure\\usp_report_list_multi_m.sql&quot;,
+
+      &quot;snapshot_hash&quot;: &quot;sha256:abc123...&quot;,
+
+      &quot;snapshot_time&quot;: &quot;2026-09-29T10:00:00&quot;,
+
+      &quot;db_hash&quot;: &quot;sha256:def456...&quot;,
+
+      &quot;db_check_time&quot;: &quot;2026-09-29T14:30:00&quot;,
+
+      &quot;status&quot;: &quot;MATCH&quot;
+
+    },
+
+    {
+
+      &quot;name&quot;: &quot;fn_calc_premium&quot;,
+
+      &quot;type&quot;: &quot;Function&quot;,
+
+      &quot;schema&quot;: &quot;dbo&quot;,
+
+      &quot;db&quot;: &quot;dev_golden&quot;,
+
+      &quot;snapshot_file&quot;: &quot;Git_2026_09_29__10_00\\golden\\Function\\fn_calc_premium.sql&quot;,
+
+      &quot;snapshot_hash&quot;: &quot;sha256:789...&quot;,
+
+      &quot;snapshot_time&quot;: &quot;2026-09-29T10:05:00&quot;,
+
+      &quot;db_hash&quot;: &quot;sha256:xyz999...&quot;,
+
+      &quot;db_check_time&quot;: &quot;2026-09-29T14:30:00&quot;,
+
+      &quot;status&quot;: &quot;CONFLICT&quot;
+
+    }
+
+  ]
+
+}
+
+</pre>
+<br>
+<p>---</p>
+<br>
+<h2>7. Алгоритм проверки CHECK</h2>
+<br>
+<pre>
+1. Найти слепок объекта:
+
+   a. Искать в папках Git_* по шаблону &lt;имя_объекта&gt;.sql
+
+   b. Если не найден → NO_SNAPSHOT
+
+
+
+2. Прочитать тек.текст объекта из БД:
+
+   a. isql / SQL exp из dev_golden (syscomments, source)
+
+   b. Если не найден в БД → OBJECT_NOT_FOUND
+
+
+
+3. Сравнить (побайтово или по hash):
+
+   a. Совпадают → MATCH (импорт разрешён)
+
+   b. Различаются → CONFLICT (есть чужие изменения)
+
+
+
+4. При CONFLICT:
+
+   a. Показать DIFF (что изменилось)
+
+   b. Запомнить: &quot;старая_версия_БД&quot; vs &quot;наша_версия&quot;
+
+   c. Вернуть пользователю на выбор стратегию
+
+</pre>
+<br>
+<p>---</p>
+<br>
+<h2>8. Интеграция с существующим процессом</h2>
+<br>
+<h3>8.1. Выгрузка объектов (уже есть: `SQL_exp_single.bat`)</h3>
+<br>
+<p>При выгрузке объекта SQL автоматически создаётся <strong>слепок</strong> в <code>Git_YYYY_MM_DD__hh_mm\</code>:</p>
+<br>
+<pre>
+# ВЫГРУЗКА с контролем:
+
+SQL_exp_single.bat usp_report_list_multi_m Procedure dev_golden
+
+  → экспорт в Test_YYYY_MM_DD__hh_mm\golden\Procedure\usp_report_list_multi_m.sql
+
+  → ОДНОВРЕМЕННО создаётся слепок в Git_YYYY_MM_DD__hh_mm\golden\Procedure\usp_report_list_multi_m.sql
+
+</pre>
+<br>
+<h3>8.2. Перед импортом — обязательная проверка</h3>
+<br>
+<pre>
+CONTROL_SQL -Check usp_report_list_multi_m
+
+  → OK → импорт
+
+  → CONFLICT → ДО с выбором стратегии
+
+</pre>
+<br>
+<h3>8.3. После импорта — обновление слепка</h3>
+<br>
+<pre>
+CONTROL_SQL -Snapshot usp_report_list_multi_m -UpdateAfterImport
+
+  → слепок = текущее состояние БД
+
+</pre>
+<br>
+<p>---</p>
+<br>
+<h2>9. Реализация</h2>
+<br>
+<h3>9.1. Технология</h3>
+<br>
+<table><tr><th>Компонент</th><th>Технология</th><th>Примечание</th></tr><tr><td>CLI + логика</td><td><strong>C# (.NET 6)</strong></td><td><code>control_sql.exe</code> — консольное приложение</td></tr><tr><td>GUI (при конфликте)</td><td><strong>C# WPF</strong></td><td><code>ControlSql GUI</code> — выбор стратегии, diff</td></tr><tr><td>Сравнение текста</td><td>Встроенное (string.Compare / diff library)</td><td></td></tr><tr><td>Доступ к БД</td><td>Sybase ASE: <code>isql -w 65535</code> (как в существующих скриптах)</td><td></td></tr></table>
+<br>
+<h3>9.2. Структура проекта</h3>
+<br>
+<pre>
+scripts\ControlSql\                      ← корень проекта
+
+├── ControlSql.csproj
+
+├── Program.cs                           ← точка входа, парсинг команд
+
+├── Commands\
+
+│   ├── CheckCommand.cs                 ← -Check
+
+│   ├── SnapshotCommand.cs               ← -Snapshot
+
+│   ├── ImportCommand.cs                ← -Import
+
+│   └── StatusCommand.cs                ← -Status
+
+├── Core\
+
+│   ├── SnapshotManager.cs              ← управление слепками
+
+│   ├── DbReader.cs                     ← чтение объектов из БД (isql)
+
+│   ├── DiffEngine.cs                   ← сравнение текстов
+
+│   └── ConflictResolver.cs             ← стратегии при конфликте
+
+├── Models\
+
+│   ├── SqlObject.cs                    ← имя, тип, схема, текст
+
+│   ├── SnapshotInfo.cs                ← информация о слепке
+
+│   └── CheckResult.cs                 ← результат проверки
+
+├── Gui\
+
+│   ├── ConflictWindow.xaml             ← WPF-окно при конфликте
+
+│   └── ConflictViewModel.cs
+
+└── config.json                         ← параметры подключения к БД
+
+</pre>
+<br>
+<h3>9.3. Конфигурация</h3>
+<br>
+<p>Файл: <code>config\control_sql.json</code></p>
+<br>
+<pre>
+{
+
+  &quot;databases&quot;: {
+
+    &quot;dev_golden&quot;: {
+
+      &quot;server&quot;: &quot;{file:config.json:sybase.server}&quot;,
+
+      &quot;database&quot;: &quot;dev_golden&quot;,
+
+      &quot;user&quot;: &quot;{file:config.json:sybase.login}&quot;,
+
+      &quot;password&quot;: &quot;{file:.local_secrets.json:sybase.password}&quot;
+
+    }
+
+  },
+
+  &quot;default_db&quot;: &quot;dev_golden&quot;,
+
+  &quot;snapshot_root&quot;: &quot;{task_root}\\Git_{timestamp}&quot;,
+
+  &quot;diff_tool&quot;: &quot;C:\\Program Files\\Beyond Compare 4\\BCompare.exe&quot;,
+
+  &quot;backup_suffix&quot;: &quot;_my_backup&quot;
+
+}
+
+</pre>
+<br>
+<p>---</p>
+<br>
+<h2>10. Связь с существующими сервисами</h2>
+<br>
+<table><tr><th>Сервис</th><th>Связь</th></tr><tr><td><strong>PBSERV</strong></td><td>Защита PB-объектов; CONTROL_SQL — параллельная защита для SQL</td></tr><tr><td><strong>СБОРКА</strong></td><td>Перед сборкой GALAXY — проверка SQL-объектов через CONTROL_SQL</td></tr><tr><td><strong>TaskPlan</strong></td><td>Этап &#171;CONTROL_SQL -Check&#187; перед импортом в БД — в ПЛАН_РЕАЛИЗАЦИИ</td></tr><tr><td><strong>SQL_exp_single.bat</strong></td><td>Модификация: при экспорте создавать слепок автоматически</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>11. Следующие шаги (для реализации)</h2>
+<br>
+<table><tr><th>#</th><th>Шаг</th><th>Ответственный</th><th>Статус</th></tr><tr><td>1</td><td>Утвердить спецификацию</td><td>Аналитик / AI</td><td>⏳</td></tr><tr><td>2</td><td>Создать проект C# в <code>scripts\ControlSql\</code></td><td>AI</td><td>⏳</td></tr><tr><td>3</td><td>Реализовать SnapshotManager + DbReader</td><td>AI</td><td>⏳</td></tr><tr><td>4</td><td>Реализовать DiffEngine + ConflictResolver</td><td>AI</td><td>⏳</td></tr><tr><td>5</td><td>Реализовать CLI-команды (-Check, -Snapshot, -Import, -Status)</td><td>AI</td><td>⏳</td></tr><tr><td>6</td><td>Реализовать WPF-окноConflictWindow</td><td>AI</td><td>⏳</td></tr><tr><td>7</td><td>Интегрировать с SQL_exp_single.bat (авто-слепок при экспорте)</td><td>AI</td><td>⏳</td></tr><tr><td>8</td><td>Тестирование: S1 ( MATCH), S2 (CONFLICT)</td><td>AI</td><td>⏳</td></tr><tr><td>9</td><td>Документация: обновить AGENTS.md (команда CONTROL_SQL)</td><td>AI</td><td>⏳</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>12. Открытые вопросы</h2>
+<br>
+<p>1. <strong>Как хранить слепки, если задача не по TASK-шаблону?</strong> (папка не содержит <code>Git_</code>)</p>
+<p>   → Решение: всегда создавать <code>Git_</code> при первой выгрузке SQL-объекта</p>
+<br>
+<p>2. <strong>Как быть с объектами, которые не из нашей задачи?</strong> ( мы трогаем чужой объект)</p>
+<p>   → Решение: CONTROL_SQL запрашивает путь к слепку вручную, если объект не в <code>Git_</code> текущей задачи</p>
+<br>
+<p>3. <strong>Слияние (MERGE) — нужно ли?</strong></p>
+<p>   → Отложить на будущее; пока достаточно A/B/C стратегий</p>
+<br>
+<p>4. <strong>Как определять &quot;свой&quot; объект vs &quot;чужой&quot;?</strong></p>
+<p>   → По слепку: если слепок создал я — объект &quot;мой&quot;. Если слепок от другого разработчика — предупреждать не нужно (он сам отвечает за свой объект)</p>
+<br>
+</body></html>

@@ -1,0 +1,105 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>move-arch</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>Сервис MOVE_ARCH — перенос старых данных в архив</h1>
+<br>
+<h2>1. Назначение</h2>
+<br>
+<p>Сервис переносит накопившиеся в <code>C:\AIS\AI</code> старые данные в</p>
+<p><code>C:\AIS\AI_Archieve</code>, освобождая рабочую папку и сохраняя возможность</p>
+<p>восстановления. Работает по правилам каталога Katalog, поэтому перенос и</p>
+<p>каталог всегда считают файлы одинаково.</p>
+<br>
+<p><strong>Главное правило: сервис ничего не удаляет.</strong> Только перемещение с сохранением</p>
+<p>содержимого и права на запись. По умолчанию запускается в режиме расчёта —</p>
+<p>файлы не переносятся, печатается опись.</p>
+<br>
+<h2>2. Область применения</h2>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td>Задача</td><td>вынести старые журналы, тестовые файлы, снимки и устаревшие версии из <code>C:\AIS\AI</code></td></tr><tr><td>Входные данные</td><td>файловая система <code>C:\AIS\AI</code>, правила <code>C:\AIS\AI\Prod\config\katalog.rules.json</code></td></tr><tr><td>Выходные данные</td><td>перенесённые файлы в <code>C:\AIS\AI_Archieve</code>, журнал <code>.jsonl</code>, опись <code>.md</code>/<code>.csv</code>/<code>.json</code></td></tr><tr><td>Обратимость</td><td>полная — журнал позволяет вернуть каждый файл на место</td></tr><tr><td>Опасные операции</td><td>отсутствуют: удаление, перезапись, изменение содержимого не выполняются</td></tr></table>
+<br>
+<h2>3. Команды</h2>
+<br>
+<h3>3.1. Расчёт (по умолчанию)</h3>
+<br>
+<pre>
+MoveArch
+
+MoveArch --plan
+
+</pre>
+<br>
+<p>Печатает сводку по четырём корзинам и список защищённых файлов с причинами.</p>
+<p><strong>Ничего не переносит.</strong> Дополнительные ключи:</p>
+<br>
+<table><tr><th>Ключ</th><th>Назначение</th></tr><tr><td><code>--root &lt;путь&gt;</code></td><td>ограничить обход одной папкой (быстрая проверка)</td></tr><tr><td><code>--bucket A,B</code></td><td>считать только указанные корзины</td></tr><tr><td><code>--limit N</code></td><td>в расчёте показывать не больше N файлов на корзину</td></tr></table>
+<br>
+<p>Пример: <code>MoveArch --plan --root C:\AIS\AI\Prod\temp\chrome_profile2</code></p>
+<br>
+<h3>3.2. Перенос</h3>
+<br>
+<pre>
+MoveArch --apply
+
+MoveArch --apply --yes
+
+MoveArch --apply --bucket Delete --limit 200
+
+</pre>
+<br>
+<p>Без <code>--yes</code> сервис спрашивает: &#171;Перенос НАЧНЁТСЯ. Продолжить? (Y/N)&#187;.</p>
+<p>Ключи:</p>
+<br>
+<table><tr><th>Ключ</th><th>Назначение</th></tr><tr><td><code>--yes</code></td><td>без вопроса (для запуска из сценария)</td></tr><tr><td><code>--bucket A,B</code></td><td>переносить только указанные корзины</td></tr><tr><td><code>--limit N</code></td><td>перенести не больше N файлов — для проверки на выборке</td></tr><tr><td><code>--no-empty-dirs</code></td><td>не удалять опустевшие папки</td></tr></table>
+<br>
+<h3>3.3. Восстановление</h3>
+<br>
+<pre>
+MoveArch --restore C:\AIS\AI\Prod\logs\move-arch_run-20260929_153000.jsonl
+
+</pre>
+<br>
+<p>Возвращает перенесённые файлы на прежние места. Если по прежнему адресу уже</p>
+<p>есть файл, он <strong>не перезаписывается</strong> — конфликт попадает в отчёт.</p>
+<br>
+<h2>4. Корзины</h2>
+<br>
+<table><tr><th>Корзина</th><th>Что попадает</th><th>Пример</th></tr><tr><td><code>Delete</code></td><td>очевидный мусор: журналы, временные, тестовые распаковки, профили браузера</td><td><code>SyBooks\chm\decompile_test</code>, <code>Prod\temp\chrome_profile2</code></td></tr><tr><td><code>SNAPSHOT</code></td><td>снимки (копии) каталогов</td><td><code>Prod\archives\SNAPSHOT\2026_06_27_101701</code></td></tr><tr><td><code>Шум</code></td><td>сомнительной ценности, непонятные файлы, резервные копии БД</td><td><code>Vis\jira_tasks_cache.bak</code></td></tr><tr><td><code>Work</code></td><td>полезное, но устаревшее: старые версии, архивные выгрузки</td><td><code>Prod\archives\FIX</code>, <code>SyBooks\out</code></td></tr></table>
+<br>
+<h2>5. Защиты — почему ничего рабочего не пострадает</h2>
+<br>
+<table><tr><th>Защита</th><th>Что делает</th><th>Настройка</th></tr><tr><td>Стоп-лист расширений</td><td>не переносить исполняемые (<code>.exe</code>, <code>.dll</code>, <code>.bat</code>, <code>.cmd</code>, <code>.ps1</code>), исходники (<code>.cs</code>, <code>.py</code>, <code>.csproj</code>, <code>.sln</code>), объекты PB (<code>.pbl</code>, <code>.sru</code>, <code>.srw</code>, <code>.srd</code>), SQL (<code>.sql</code>), настройки (<code>.json</code>, <code>.ini</code>, <code>.yaml</code>), базы данных (<code>.db</code>, <code>.sqlite</code>)</td><td><code>stopListExtensions</code> в <code>katalog.rules.json</code></td></tr><tr><td>Актуальные объекты</td><td>файлы и справочники не переносятся никогда</td><td>классификация Katalog</td></tr><tr><td>Защищённые корни</td><td>рабочие проекты не трогаются</td><td><code>protectedRoots</code></td></tr><tr><td>Активные сессии</td><td>файл, изменённый за 14 дней, не переносится</td><td><code>recentProtectDays</code></td></tr><tr><td>Минимальный возраст</td><td>журналы ждут 30 дней, содержимое <code>temp</code> — 60, тестовая распаковка — 0</td><td><code>minAgeByReason</code></td></tr><tr><td>Снимки</td><td>локально остаются 2 самые свежие копии</td><td><code>snapshotKeep</code></td></tr><tr><td>Секреты</td><td><code>local_secrets.json</code> и каталог <code>Prod\config</code> не переносятся никогда</td><td>встроено в сервис</td></tr><tr><td>Конфликты</td><td>если файл уже есть по адресу назначения, он не перезаписывается</td><td>встроено в сервис</td></tr></table>
+<br>
+<p>Проверить решение по любому файлу, ничего не перенося:</p>
+<br>
+<pre>
+katalog explain C:\AIS\AI\SyBooks\chm\decompile_test\docs\index.html
+
+</pre>
+<br>
+<h2>6. Опись и журнал</h2>
+<br>
+<table><tr><th>Файл</th><th>Назначение</th></tr><tr><td><code>C:\AIS\AI\Prod\logs\move-arch_run-&lt;дата&gt;.jsonl</code></td><td>журнал: по строке на файл — откуда, куда, размер, результат</td></tr><tr><td><code>C:\AIS\AI\Prod\reports\run-&lt;дата&gt;\move-archive_&lt;дата&gt;.md</code></td><td>опись для человека</td></tr><tr><td><code>…\.csv</code></td><td>опись для Excel, разделитель <code>;</code></td></tr><tr><td><code>…\.json</code></td><td>опись для программ</td></tr></table>
+<br>
+<p>Колонки описи: **проект, сервис, файл, дата создания, размер, корзина, причина,</p>
+<p>адрес назначения**. Отдельным разделом — защищённые файлы с причинами отказа.</p>
+<br>
+<h2>7. Реализация</h2>
+<br>
+<table><tr><th>Компонент</th><th>Технология</th><th>Путь</th></tr><tr><td>CLI</td><td>C# .NET 6</td><td><code>C:\AIS\AI\Prod\scripts\MoveArch\</code></td></tr><tr><td>Правила</td><td>общие с Katalog</td><td><code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\CatalogRules.cs</code></td></tr><tr><td>Конфиг</td><td>JSON</td><td><code>C:\AIS\AI\Prod\config\move-arch.json</code></td></tr><tr><td>Правила классификации</td><td>JSON</td><td><code>C:\AIS\AI\Prod\config\katalog.rules.json</code></td></tr></table>
+<br>
+<h2>8. Коды возврата</h2>
+<br>
+<table><tr><th>Код</th><th>Значение</th></tr><tr><td><code>0</code></td><td>успех (в том числе расчёт без переноса и отмена пользователем)</td></tr><tr><td><code>1</code></td><td>были ошибки переноса либо журнал для <code>--restore</code> не найден</td></tr><tr><td><code>2</code></td><td>непредвиденная ошибка (текст в stderr)</td></tr></table>
+<br>
+<h2>9. Открытые вопросы</h2>
+<br>
+<p>1. Нужно ли сжимать содержимое <code>C:\AIS\AI_Archieve</code> (это отдельная задача:</p>
+<p>   сжатие даст ещё &#215;5–7 экономии)?</p>
+<p>2. Какие ещё рабочие каталоги активных сессий внести в <code>protectedRoots</code>?</p>
+<br>
+</body></html>

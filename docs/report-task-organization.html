@@ -21,14 +21,18 @@ th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</s
 <p>2. <strong>Создание рабочей папки</strong> — по имени задачи в корне задач:</p>
 <p>   - <code>C:\AIS\1 Release\&lt;задача&gt;</code> — для задач SYBASE-<em> / SUPRT-</em>;</p>
 <p>   - <code>C:\AIS\AI\Prod\tasks\&lt;задача&gt;</code> — для остальных задач.</p>
-<p>3. <strong>Выгрузка оригиналов</strong> в папку <code>Git_YYYY_MM_DD</code>:</p>
+<p>3. <strong>Выгрузка оригиналов</strong> в папку <code>Git_YYYY_MM_DD__hh_mm</code>:</p>
 <p>   - SQL-объекты выгружаются из <code>dev_golden</code> через <code>SQL_exp_single.bat</code>;</p>
 <p>   - PB-объекты копируются из <code>PB_Current\&lt;lib&gt;\</code> или <code>C:\SRC125\gold\&lt;lib&gt;\</code> (только чтение).</p>
-<p>4. <strong>Разработка и размещение</strong> изменённых объектов в <code>Test_YYYY_MM_DD</code> — сюда попадают только ГОТОВЫЕ объекты (без диагностических вставок).</p>
-<p>5. <strong>Диалоговое сравнение</strong> в <code>Dial_YYYY_MM_DD</code> — пары &#171;старый/новый&#187; код для проверки side-by-side.</p>
-<p>6. <strong>Диагностика</strong> (при необходимости) в <code>DIAG_YYYY_MM_DD_hh_mm</code> — отдельная папка с инструкцией по тестированию в формате <code>.md</code>.</p>
-<p>7. <strong>Готовые объекты</strong> в <code>Ready_YYYY_MM_DD</code> — только по команде после тестирования.</p>
-<p>8. <strong>Ввод в продакшн</strong> — папка <code>Read_YYYY_MM_DD</code>.</p>
+<p>4. <strong>Разработка и размещение</strong> изменённых объектов в <code>Test_YYYY_MM_DD__hh_mm</code> — сюда попадают только ГОТОВЫЕ объекты (без диагностических вставок).</p>
+<p>5. <strong>Диалоговое сравнение</strong> в <code>Dial_YYYY_MM_DD__hh_mm</code> — пары &#171;старый/новый&#187; код для проверки side-by-side.</p>
+<p>6. <strong>Диагностика</strong> (при необходимости) в <code>DIAG_YYYY_MM_DD__hh_mm</code> — отдельная папка с инструкцией по тестированию в формате <code>.md</code>.</p>
+<p>7. <strong>Готовые объекты</strong> в <code>Ready_YYYY_MM_DD__hh_mm</code> — только по команде после тестирования.</p>
+<p>8. <strong>Ввод в продакшн</strong> — папка <code>Read_YYYY_MM_DD__hh_mm</code>.</p>
+<br>
+<p>[!TIP] Имя папки комплекта формировать ТОЛЬКО через</p>
+<p><code>python C:\AIS\AI\Prod\scripts\gen_pkg_dir.py &lt;Префикс&gt;</code> — единый формат</p>
+<p><code>&lt;Префикс&gt;_YYYY_MM_DD__hh_mm</code> с ТЕКУЩИМИ датой и временем; вручную дату не писать.</p>
 <p>9. <strong>Фиксация изменений</strong> — <code>Describe\&lt;объект&gt;.txt</code> и <code>ПЛАН_РЕАЛИЗАЦИИ.txt</code>.</p>
 <br>
 <h3>Структура рабочей папки</h3>
@@ -36,19 +40,17 @@ th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</s
 <pre>
 &lt;задача&gt;\
 
-├── Git_YYYY_MM_DD\          — оригиналы (выгрузка из продакшна)
+├── Git_YYYY_MM_DD__hh_mm\    — оригиналы (выгрузка из продакшна)
 
-├── Test_YYYY_MM_DD\         — готовые изменённые объекты
+├── Test_YYYY_MM_DD__hh_mm\   — готовые изменённые объекты (каждая сборка — новое имя)
 
-├── Test_YYYY_MM_DD__hh_mm\  — повторные сборки за ту же дату
+├── Dial_YYYY_MM_DD__hh_mm\   — старый vs новый код
 
-├── Dial_YYYY_MM_DD\         — старый vs новый код
+├── DIAG_YYYY_MM_DD__hh_mm\   — диагностические объекты + ИНСТРУКЦИЯ.md
 
-├── DIAG_YYYY_MM_DD_hh_mm\   — диагностические объекты + ИНСТРУКЦИЯ.md
+├── Ready_YYYY_MM_DD__hh_mm\  — после тестирования (по команде)
 
-├── Ready_YYYY_MM_DD\        — после тестирования (по команде)
-
-├── Read_YYYY_MM_DD\         — готово к продакшну
+├── Read_YYYY_MM_DD__hh_mm\   — готово к продакшну
 
 ├── Describe\                — описания изменений + анализ
 

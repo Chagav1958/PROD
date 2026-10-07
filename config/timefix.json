@@ -1,0 +1,58 @@
+{
+  "JiraUrl": "https://mytask.renins.com",
+  "KanbanJql": "assignee = currentUser() AND (project = SYBASE OR project = SUPRT) AND statusCategory != Done ORDER BY priority DESC",
+  "DailySubject": "Дейли",
+  "DailyTaskKey": "SYBASE-18616",
+  "WorkDayStart": "09:30",
+  "WorkDayEnd": "18:30",
+  "AskUnconfirmedEvents": true,
+  "SuprtSoftLimitMinutes": 240,
+  "DefaultMeetingTask": "AS-428",
+  "TimeZoneOffset": "+0300",
+  "MorningThresholdHour": 12,
+  "EventTaskRules": [
+    {
+      "Pattern": "Дейли",
+      "TaskKey": "SYBASE-18616"
+    },
+    {
+      "Pattern": "Гильдия",
+      "TaskKey": "AS-428"
+    },
+    {
+      "Pattern": "Импортозамещение",
+      "TaskKey": "AS-428"
+    },
+    {
+      "Pattern": "Репликация Sybase",
+      "TaskKey": "SYBASE-19924"
+    },
+    {
+      "Pattern": "Планирование спринта",
+      "TaskKey": "SYBASE-18616"
+    }
+  ],
+  "FixedTaskKeys": [
+    "AS-428",
+    "AS-1892",
+    "SYBASE-18088"
+  ],
+  "RecentTaskKeys": [],
+  "NonWorkingDates": [
+    "2026-01-01",
+    "2026-01-02",
+    "2026-01-05",
+    "2026-01-06",
+    "2026-01-07",
+    "2026-01-08",
+    "2026-01-09",
+    "2026-02-23",
+    "2026-03-09",
+    "2026-05-01",
+    "2026-05-11",
+    "2026-06-12",
+    "2026-11-04",
+    "2026-12-31"
+  ],
+  "WorkingDates": []
+}

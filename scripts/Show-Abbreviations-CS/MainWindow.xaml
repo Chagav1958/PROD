@@ -65,6 +65,7 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
                 <Grid Grid.Row="0" Margin="0,0,0,4">
                     <Grid.ColumnDefinitions>
@@ -80,8 +81,16 @@
                     <Button Grid.Column="2" x:Name="btnSearchDown" Content="▼" Click="BtnSearchDown_Click" Style="{StaticResource Glossy3DButtonSmall}" Margin="4,0,2,0"/>
                     <Button Grid.Column="3" x:Name="btnSearchUp" Content="▲" Click="BtnSearchUp_Click" Style="{StaticResource Glossy3DButtonSmall}"/>
                 </Grid>
-                <TabControl Grid.Row="1" x:Name="tabControl" Margin="0,0,0,4"/>
-                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                <TabControl Grid.Row="1" x:Name="tabControl" Margin="0,0,0,4" SelectionChanged="TabControl_SelectionChanged"/>
+                <GroupBox Grid.Row="2" x:Name="grpDetails" Header="Детали строки" Margin="0,0,0,4"
+                          FontSize="10" FontWeight="Bold" Foreground="#1A3A60"
+                          BorderBrush="#CBD5E0" BorderThickness="1">
+                    <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="pnlDetails" Margin="4,0,4,4"/>
+                    </ScrollViewer>
+                </GroupBox>
+                <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="btnRefresh" Content="Обновить" Click="BtnRefresh_Click" Style="{StaticResource Glossy3DButtonSmall}" Width="100" Height="30" Margin="0,0,6,0"/>
                     <Button x:Name="btnClose" Content="Закрыть" Click="BtnClose_Click" Style="{StaticResource Glossy3DButtonSmall}" Width="100" Height="30"/>
                 </StackPanel>
             </Grid>

@@ -1,0 +1,6 @@
+{
+  "mode": "select_only",
+  "description": "Режим только чтение доступа к ASA SQL (galaxy). Команды INSERT/UPDATE/DELETE/CREATE/ALTER/DROP/EXEC запрещены. Разрешен только SELECT.",
+  "last_validated": "2026-10-01",
+  "validated_by": "OpenCode session"
+}

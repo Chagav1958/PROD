@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net6.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>MoveArch</AssemblyName>
+    <RootNamespace>MoveArch</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Правила классификации и стоп-лист берём из Katalog.Core, чтобы
+         перенос и каталог всегда считали файлы одинаково. -->
+    <ProjectReference Include="..\..\services\Katalog\Katalog.Core\Katalog.Core.csproj" />
+  </ItemGroup>
+
+</Project>
