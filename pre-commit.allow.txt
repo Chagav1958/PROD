@@ -17,3 +17,6 @@ NEXT/NEXT4/Script/N4.Rudiment.Team/MainWindow.xaml
 
 # Python UIA-тесты (могут содержать "password" в переменных окружения os.environ.get)
 **/NEXT/**/uia_*.py
+# Ложные срабатывания пре-коммит-хука 07.10.2026: сопоставления команд и база описаний каталога
+config/katalog.rules.json
+docs/katalog.json

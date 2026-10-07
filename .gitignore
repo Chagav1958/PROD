@@ -97,3 +97,6 @@ config/confluence_password.txt
 scripts/**/bin/
 scripts/**/obj/
 config/pb_service.json
+
+# секретный служебный конфиг opencode (пароль) - не в git
+.config/opencode/service.json
