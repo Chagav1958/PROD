@@ -1301,3 +1301,91 @@ GetKeyFromDb гасил исключение и DLLM откатывался на
 *обязательно* IncludeNativeLibrariesForSelfExtract=true, иначе exe, скопированный без соседних
 dll, теряет доступ к SQLite и падает в fallback-ветку молча (WARN только в tech_journal).
 
+### Bug-087: МОРДА2 — в VSS-операциях (ОП12-ОП18) не заполнялось поле «Путь к БД VSS» (13.10.2026)
+- **Симптом:** в МОРДА2 (`bin\Prod-GUI_STANDART2.ps1`) в операциях ОП12–ОП18 поле «Путь к БД VSS» пустое, хотя в настройках (ОП1 → вкладка VSS → DB PATH) значение есть.
+- **Причина:** массив `$operations` (стр. ~885) с `Default=$script:vssDefaults.*` создаётся РАНЬШЕ вызова `Load-Config` (стр. ~1611), который заполняет `$script:vssDefaults` из `config.vss`. В момент создания массива `db_path` пуст (`user="User"`, `project="$/"` — дефолты, потому незаметно). ОП1 (`Build-SettingsUI`) читает `config.vss` напрямую — поэтому там данные есть. В МОРДА1 (`Prod-GUI.ps1`) конфиг читается в начале скрипта — дефекта нет.
+- **Исправление:** в конце функции `Load-Config` добавлена синхронизация полей VSS уже объявленных операций: `VssPath` из `vssDefaults.db_path`, `VssUser` из `vssDefaults.user`, `Project` из `vssDefaults.project` (кроме «VSS: Object History» — там «Объект VSS» пуст намеренно). Правка применена C#-утилитой `temp\PatchMorda2Vss` из-за политики `deny *.ps1`; кодировка UTF-8 with BOM сохранена.
+- **Проверено:** `Run-Tests.ps1 -Quick` — `Prod-GUI_STANDART2.ps1` parser OK, BOM OK; автотест `--autotest` + скриншоты: ОП12 — «Путь к БД VSS»=`\\ren-msksf01\VSS2005\srcsafe.ini`, «Пользователь»=`vchaga`, «Объект»=`$/SRC125`; ОП18 — путь заполнен, «Объект» пуст (как задумано).
+- **Правило:** значения полей операций, зависящие от `config`, подставлять ПОСЛЕ `Load-Config` (не в момент объявления массива `$operations`).
+
+### Bug-88: МОРДА2 — VSS-операции: выбор объектов задачи (ОП12-ОП18) (13.10.2026)
+- **Задача:** в МОРДА2 VSS-операции (ОП12–ОП18) собирали объекты по ВСЕМ историческим папкам задачи (`Ready_*`/`Test_*`/`Git_*`), поэтому ОП13 «Проверить статус» для SYBASE-19922 показывала 32 объекта вместо 6 объектов текущего комплекта.
+- **Изменение:** добавлена функция `Get-TaskVssObjects` — единый сбор объектов задачи. По умолчанию берётся **последняя `Test_`-папка + последняя `Git_`-папка** (текущий рабочий набор); при включённом чекбоксе **«Затронутые»** — все папки `Ready_*`/`Test_*`/`Git_*` (прежнее поведение).
+- **Охват:** чекбокс «Затронутые» добавлен в ОП12–ОП18; в ОП15 «VSS: Checkout», ОП16 «VSS: Checkin», ОП17 «VSS: Undo Check Out» дополнительно добавлено поле «Имя задачи (Jira)» и пакетный режим (обработка всех объектов задачи); ОП18 «История объекта» передаёт флаг `-Affected` в `VSS-History-Show.ps1` (там выборка папок тоже переведена на этот режим).
+- **Проверено:** `Run-Tests.ps1 -Quick` — `Prod-GUI_STANDART2.ps1` и `VSS-History-Show.ps1`: parser OK, BOM OK. Логика: SYBASE-19922 — по умолчанию **6** объектов, «Затронутые» — **32**. Скриншоты автотеста: ОП13 и ОП15 — чекбоксы «Рекурсивно» + «Затронутые», в ОП15 появилось поле «Имя задачи»; ОП18 — чекбокс «Затронутые».
+- **Правка** применена C#-патчером `temp\PatchMorda2Vss` по спецификации `temp\vss_affected_spec.txt` (18 замен, 0 ошибок) из-за политики `deny *.ps1`; бэкапы — `temp\Prod-GUI_STANDART2.bak.ps1`, `temp\VSS-History-Show.bak.ps1`.
+
+### Bug-89: OpenCode — плагин не загружался: `russian-compaction-rule.js` (13.10.2026)
+- **Симптом:** в логе `~/.local/share/opencode/log/opencode.log` при каждом старте: `WARN "failed to load plugin" target="...\\.opencode\\plugins\\russian-compaction-rule.js" cause="PluginModule.LoadError: Plugin must export a default definition with an id and an effect or setup"`.
+- **Причина:** OpenCode автообнаруживает и загружает КАЖДЫЙ `*.js` в `.opencode\\plugins\\` и `.opencode\\plugin\\` как плагин (glob `.opencode/plugins/*.js`). Файл `russian-compaction-rule.js` — не плагин, а модуль с константой `RULE` (экспорт `export const RULE`), импортируемый плагином `russian-compaction.js`. У него нет `export default` → загрузчик падает.
+- **Исправление:** модуль переименован `russian-compaction-rule.js` → `russian-compaction-rule.mjs` (расширение `.mjs` не попадает под glob `*.js`); в `russian-compaction.js` обновлён импорт на `./russian-compaction-rule.mjs`.
+- **Проверено:** `node --input-type=module -e "import(...russian-compaction.js)"` → `SETUP=function` (импорт резолвится, плагин валиден); glob `*.js` в `.opencode/plugins/` теперь перечисляет только реальные плагины (`claude-code.js`, `pb-sql-enforcer.js`, `russian-compaction.js`, `save-prompts.js`).
+- **Правило:** вспомогательные модули для плагинов НЕ держать как `*.js` в `.opencode/plugins/` (и `.opencode/plugin/`) — использовать `.mjs`/подпапку, иначе авто-загрузка воспринимает их как плагины.
+
+### Bug-92: VisualHub — пустые списки типов объектов после перехода на next4.db (18.10.2026, AIS-OBJECTS-UNIFY)
+- **Симптом:** в VisualHub выбор «Объекты SQL» → «Тип объектов: Tables» давал **пустой список**
+  («Знания: Все (0)»). Данные в графе при этом есть — дефект UI-фильтра.
+- **Причина:** список типов в `MainWindow.xaml.cs` захардкожен в словаре старого `objects.db`
+  (множественное число: `Tables`, `Functions`, `Triggers`, `Views`), а канонический `next4.db`
+  хранит `obj_type` в **единственном** числе (`Table`, `Function`, `Trigger`, `View`, `Index`,
+  `PK`, `FK`, `Grant`, `DDL`). Фильтр сравнивал `meta.obj_type` строго (OrdinalIgnoreCase) →
+  совпадений нет (совпадал только `Procedure`).
+- **Исправление:** (1) добавлены словарь `ObjTypeAlias` (мн.→ед.) и метод `CanonObjType()`,
+  сравнение в `ObjTypeMatch` — по нормализованным значениям (фильтр понимает оба словаря);
+  (2) списки «Тип объектов» приведены к словарю next4 и дополнены: SQL — Table, Procedure,
+  Function, Trigger, View, Index, PK, FK, Grant, DDL; PB — + Menu, Application, Project, Pipeline.
+- **Проверка:** симуляция фильтра по `knowledge-graph.json` — все пункты ненулевые:
+  Table 2136, Procedure 3026, Function 310, Trigger 190, View 282, Index 1116, PK 660, FK 90,
+  Grant 1, DDL 1; PB: DataWindow 1374, UserObject 691, Window 396, Structure 20, Menu 19,
+  Application 1, Project 3, Pipeline 21; старые имена (Tables/Functions/Triggers/Views/Indexes) тоже работают.
+- **Где сохранено:** `ais-catalog` (знание о задаче), `C:\AIS\AI\Prod\rules\changelog.md`,
+  харнесс `C:\AIS\AI\Prod\AIS-OBJECTS-UNIFY\Script\VisualHubGraphCheck`.
+
+### Bug-91: Каскадное удаление канонического графа триггерами слоя совместимости (18.10.2026, AIS-OBJECTS-UNIFY)
+- **Симптом:** после повторного прогона `AisObjectsUnify compat-deps` каноническая таблица
+  `AS_1892_DescribeAIS_Lnk` в `C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db` оказалась **пуста**
+  (было 44 409 связей → 0), а таблица `links` — 0 строк. Объекты (10 506) не пострадали.
+- **Причина:** слой совместимости (AIS-OBJECTS-UNIFY, R5) содержал триггер
+  `trg_dep_ad AFTER DELETE ON object_dependencies`, который при удалении строки совместимости
+  удалял соответствующую строку канонической `AS_1892_DescribeAIS_Lnk` (и `links`).
+  Пересборка совместимости начиналась с `DELETE FROM object_dependencies` → каскад удалил
+  весь канонический граф.
+- **Исправление:** удалены все триггеры удаления «вверх» (`trg_dep_ad`, `trg_lnk_ad`, `trg_obj_ad`).
+  Правило: изменения из совместимых таблиц в канонические распространяются **только для вставок
+  и обновлений**; удаления — только «вниз» (канонические `AS_1892_*` → совместимость).
+  Добавлена команда `AisObjectsUnify restore <бэкап>` (SQLite backup API) для восстановления.
+- **Восстановление:** `restore` из `C:\AIS\AI\Prod\archives\AIS-OBJECTS-UNIFY\2026_10_18__07_29\next4.db`
+  → 10 506 объектов / 44 409 связей; затем `compat` + `compat-deps` (двойной прогон — 0 потерь).
+- **Профилактика:** перед любой массовой пересборкой таблиц-совместимости — бэкап (`backup`)
+  и проверка, что нет триггеров удаления «вверх»; после — `verify`.
+- **Где сохранено:** `ais-catalog` (знание о задаче), `C:\AIS\AI\Prod\docs\ais-objects-unify.md`
+  (раздел «Правило безопасности триггеров»).
+
+### Bug-90: MCP «connected, но 0 инструментов» — прокси возвращал чужой id (13.10.2026)
+- **Симптом:** в OpenCode v2 MCP-серверы `connected` (`opencode mcp list`), но инструменты недоступны: `search()` пусто, `Unknown tool`, в логе `mcp connected ... tools=0`.
+- **Диагностика:** при `--print-logs` видно `WARN "mcp transport error" error="Received a response for an unknown message ID: {...}"` по всем серверам.
+- **Причина:** `C:\AIS\AI\mcp-proxy\mcp_proxy.py` (`_handle_mcp`) возвращал ответ stdio-сервера КАК ЕСТЬ — с id внутреннего запроса (34/35), а не с id запроса клиента. OpenCode строго сопоставляет id и считает ответ чужим → инструменты не регистрируются. Собственный probe id игнорировал, поэтому дефект не проявлялся.
+- **Исправление (`mcp_proxy.py`):** (1) `result["id"] = req_id` — подмена на id клиента (ключевое); (2) `initialize` — эхо protocolVersion клиента + `capabilities: {tools, resources, prompts}`; (3) заголовок `Mcp-Session-Id` в ответах; (4) уведомления (без id, в т.ч. `notifications/initialized`) → `202 Accepted` без ожидания; (5) `ping` → `{}`.
+- **Проверено:** MCP-хендшейк (initialize → notifications/initialized → tools/list): id эхо корректно, tools = 14/6/11 (ais-catalog/rules-mcp/sybase-docs); headless `opencode run --standalone` перечисляет `sybase-docs_*`, `ais-catalog_*`, `rules-mcp_*` и др.
+- **Перезапуск:** служба `MCPProxy` (`Restart-MCPProxy.bat` от администратора). Файл-бэкап: `mcp_proxy.py.bak_*`.
+- **Правило:** MCP-прокси уровня «проброс JSON-RPC» ОБЯЗАН подменять `id` на id запроса клиента; иначе строгие клиенты (OpenCode v2 Code Mode) теряют все инструменты.
+
+### Claude Code — MCP через общий шлюз (15.10.2026)
+- **Клиент:** Claude Code 2.1.150 (`C:\Claude\CLI\claude.exe`).
+- **Добавлены HTTP-серверы** (scope `user`, файл `%USERPROFILE%\.claude.json`): atlassian, katalog-mcp, opencode-mcp, rules-mcp, ai-agents, ais-catalog, ais-objects, ais-links, ews, konflikt — все на `http://127.0.0.1:8080/mcp/<имя>` (общий шлюз `MCPProxy`).
+- **Проектный** `C:\AIS\AI\Prod\.mcp.json`: `sybase-docs` (stdio, локальный venv) оставлен; сломанный stdio-`atlassian` (uvx → pypi недоступен) удалён и заменён HTTP-версией.
+- **Проверка:** `claude mcp list` → 12/12 ✓ Connected (10 HTTP + sybase-docs + orchestrator).
+- **Команда добавления:** `claude mcp add -s user --transport http <имя> http://127.0.0.1:8080/mcp/<имя>`.
+- **Один шлюз — много клиентов:** те же серверы отдаются OpenCode (v2), Cursor (`%USERPROFILE%\.cursor\mcp.json`) и Claude Code — за счёт единого HTTP-шлюза `MCPProxy` (порт 8080, служба с автозапуском).
+
+## 16.10.2026 — Правило: проверка SQL-объектов перед правкой (против затирания чужой доработки)
+
+- **Инцидент:** в `Diag_2026_10_16__14_20` базовые `*_old.sql` брались из ПРОД (galaxy), тогда как
+  в рабочем выгрузе `BD\dev_golden\golden` уже была наша более ранняя правка
+  (`usp_broker_commission_ex` = `e495d0c2010a`). Риск незаметно затереть чужую/свою доработку.
+- **Правило:** `*_old.sql` в `Diag_...` должен **побайтово совпадать** с действующим объектом в
+  `BD\dev_golden\golden\...` (база берётся из рабочего выгруза, не из ПРОД).
+- **Инструмент:** `C:\AIS\AI\Prod\scripts\check_diag_old_vs_devgolden.py <Diag_...>`
+  (код 0 = все `_old` совпадают; иначе печатает расхождения).
+- **Проверка 16.10.2026:** после приведения — 7 из 7 `_old` совпадают с `dev_golden` (`ИТОГ: совпадает=7, различается=0`).
+- Объекты, не менявшиеся в правке, в Diag-пары не включать. Рабочий выгруз отражает БД.

@@ -13,7 +13,13 @@ from mcp.server import Server
 from mcp.server.stdio import stdio_server
 from mcp.types import Tool, TextContent
 
-DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "objects.db")
+# AIS-OBJECTS-UNIFY (R5): канонический источник объектов/связей АИС — next4.db.
+# Совместимость схемы (таблицы objects/links/queue, object_dependencies, *_analyses) обеспечена
+# инструментом C:\AIS\AI\Prod\AIS-OBJECTS-UNIFY\Script\AisObjectsUnify (команда compat).
+DB_PATH = os.environ.get(
+    "AIS_OBJECTS_DB",
+    r"C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db",
+)
 
 # Корни объектов
 PB_MAIN = r"C:\AIS\AI\Prod\PB_Main"
