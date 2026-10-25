@@ -100,3 +100,5 @@ config/pb_service.json
 
 # секретный служебный конфиг opencode (пароль) - не в git
 .config/opencode/service.json
+# Крупный артефакт сборки (145 МБ > лимита GitHub 100 МБ) — только на диске, не в git
+scripts/Show-Abbreviations.exe
