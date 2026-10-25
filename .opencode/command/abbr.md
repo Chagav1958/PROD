@@ -4,4 +4,4 @@ description: Запускает WPF-диалог со всеми сокраще�
 
 # СОКР
 
-Запусти скрытно (антивирус): `powershell -NoProfile -File scripts\Launch-Hidden.ps1 -Script "Show-Abbreviations.ps1"`. Если скрипта нет — сообщи что файл не найден.
+Запусти: `pythonw scripts\Show-Abbreviations.pyw`. Если скрипта нет — сообщи что файл не найден.

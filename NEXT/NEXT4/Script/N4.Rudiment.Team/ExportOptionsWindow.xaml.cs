@@ -24,6 +24,11 @@ namespace N4.Rudiment.Team
         {
             InitializeComponent();
 
+            // СТАНДАРТ2 §4.1: овальные края безрамочного НЕпрозрачного окна —
+            // CreateRoundRectRgn + SetWindowRgn (регион окна) и отключение рамки DWM
+            // (DWMWA_NCRENDERING_POLICY = DWMNCRP_DISABLED). Повторный вызов безопасен.
+            N4.Standard2.Std2Chrome.Apply(this);
+
             CbKind.ItemsSource = new[] { "Все", "PB", "SQL" };
             CbKind.SelectedItem = selectedMode ? "Все" : "SQL";
 

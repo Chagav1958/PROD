@@ -12,27 +12,48 @@ namespace Show_TimeFIX
 
         public bool IsInitialized => _initialized;
 
+        /// <summary>Текст последней ошибки EWS (пусто, если ошибок не было).
+        /// Нужен, чтобы ДО показывала причину «событий: 0», а не молчала.</summary>
+        public string LastError { get; private set; } = "";
+
+        /// <summary>Таймаут сетевой операции EWS (мс). Не даёт ДО «зависнуть» на недоступном сервере.</summary>
+        public int TimeoutMs { get; set; } = 30000;
+
         public bool Initialize()
         {
             try
             {
                 var creds = ReadCredentials();
-                if (creds == null) return false;
+                if (creds == null)
+                {
+                    LastError = "не найдены учётные данные (~/.config/ews-mcp/credentials.env)";
+                    MainWindow.Log("EWS", $"Init failed: {LastError}");
+                    return false;
+                }
                 _service = new ExchangeService
                 {
                     Credentials = new WebCredentials(creds.User, creds.Password, creds.Domain),
-                    Url = new Uri(creds.ServerUrl)
+                    Url = new Uri(creds.ServerUrl),
+                    Timeout = TimeoutMs
                 };
                 if (creds.SkipVerify)
                     System.Net.ServicePointManager.ServerCertificateValidationCallback =
                         (sender, certificate, chain, sslPolicyErrors) => true;
-                _service.FindItems(WellKnownFolderName.Calendar, new ItemView(1));
+                // ВАЖНО: методы EWS API этой библиотеки асинхронные (возвращают Task).
+                // Без ожидания (.GetAwaiter().GetResult()) сетевой вызов вообще не выполнялся,
+                // и подключение «успешно» проходило даже к несуществующему хосту.
+                _service.FindAppointments(WellKnownFolderName.Calendar,
+                    new CalendarView(DateTime.Today, DateTime.Today.AddDays(1), 1))
+                    .GetAwaiter().GetResult();
                 _initialized = true;
-                MainWindow.Log("EWS", $"Connected: {creds.User}");
+                LastError = "";
+                MainWindow.Log("EWS", $"Connected: {creds.User} ({creds.ServerUrl})");
                 return true;
             }
             catch (Exception ex)
             {
+                _initialized = false;
+                LastError = ex.Message;
                 MainWindow.Log("EWS", $"Init failed: {ex.Message}");
                 return false;
             }
@@ -49,7 +70,7 @@ namespace Show_TimeFIX
                 // Загружаем полный набор свойств сразу в запросе — иначе IsCancelled/MyResponseType
                 // могут быть недоступны (недетерминированно) и классификация Canceled «плывёт».
                 cView.PropertySet = new PropertySet(BasePropertySet.FirstClassProperties);
-                var items = _service.FindAppointments(WellKnownFolderName.Calendar, cView).Result;
+                var items = _service.FindAppointments(WellKnownFolderName.Calendar, cView).GetAwaiter().GetResult();
                 foreach (var a in items)
                 {
                     try
@@ -58,6 +79,7 @@ namespace Show_TimeFIX
                         string raw = a.Subject ?? "";
                         bool canceled = SubjectUtil.IsCanceledSubject(raw);
                         string subj = canceled ? SubjectUtil.StripCanceledPrefix(raw) : raw;
+                        subj = SubjectUtil.StripForwardPrefix(subj);
                         var dur = a.IsAllDayEvent ? "весь день" : 
                             (a.End - a.Start).TotalMinutes >= 1440 ? "весь день" :
                             $"{(a.End - a.Start).TotalMinutes:F0} мин";
@@ -78,8 +100,9 @@ namespace Show_TimeFIX
                     catch { /* skip individual item errors */ }
                 }
                 MainWindow.Log("EWS", $"Calendar: {result.Count} events");
+                LastError = "";
             }
-            catch (Exception ex) { MainWindow.Log("EWS", $"Calendar error: {ex.Message}"); }
+            catch (Exception ex) { LastError = ex.Message; MainWindow.Log("EWS", $"Calendar error: {ex.Message}"); }
             return result;
         }
 
@@ -94,7 +117,7 @@ namespace Show_TimeFIX
                     End = start.AddMinutes(durationMinutes),
                     ReminderMinutesBeforeStart = 5, IsReminderSet = true
                 };
-                appt.Save(SendInvitationsMode.SendToNone);
+                appt.Save(SendInvitationsMode.SendToNone).GetAwaiter().GetResult();
                 MainWindow.Log("EWS", $"Created: {subject} at {start:HH:mm}");
                 return true;
             }
@@ -236,5 +259,9 @@ namespace Show_TimeFIX
         public string Location { get; set; } = "";
         public MeetingResponseType ResponseType { get; set; }
         public bool IsCanceled { get; set; }
+        /// <summary>Задача Jira, в которую пойдёт списание этого мероприятия (заполняется при выводе панели).</summary>
+        public string TargetTask { get; set; } = "";
+        /// <summary>Строка «→ AS-428  Название задачи» для панели ресурсов вкладки «День».</summary>
+        public string TargetTaskLine { get; set; } = "";
     }
 }

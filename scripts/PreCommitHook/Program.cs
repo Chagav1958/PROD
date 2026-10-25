@@ -106,17 +106,45 @@ namespace PreCommitHook
                 {
                     var line = raw.Trim();
                     if (line.Length == 0 || line.StartsWith("#")) continue;
-                    list.Add(line.TrimEnd('*').Replace('/', Path.DirectorySeparatorChar));
+                    list.Add(line.Replace('/', Path.DirectorySeparatorChar));
                 }
             }
             catch { /* список исключений необязателен */ }
             return list;
         }
 
+        /// <summary>
+        /// Сопоставление пути со строкой allow-списка.
+        /// Без '*'/'?' — префикс пути (как раньше). С масками — glob:
+        /// '**' — любая последовательность, '*' — любые символы кроме '\', '?' — один символ.
+        /// </summary>
+        static bool MatchesAllow(string filepath, string pattern)
+        {
+            string f = filepath.Replace('/', Path.DirectorySeparatorChar);
+            string p = pattern;
+            if (p.IndexOf('*') < 0 && p.IndexOf('?') < 0)
+                return f.StartsWith(p, StringComparison.OrdinalIgnoreCase);
+
+            var rx = new System.Text.StringBuilder("^");
+            for (int i = 0; i < p.Length; i++)
+            {
+                char c = p[i];
+                if (c == '*')
+                {
+                    if (i + 1 < p.Length && p[i + 1] == '*') { rx.Append(".*"); i++; }
+                    else rx.Append(@"[^\\]*");
+                }
+                else if (c == '?') rx.Append(@"[^\\]");
+                else rx.Append(Regex.Escape(c.ToString()));
+            }
+            rx.Append('$');
+            return Regex.IsMatch(f, rx.ToString(), RegexOptions.IgnoreCase);
+        }
+
         static bool ShouldCheck(string filepath, List<string> allow)
         {
             foreach (var a in allow)
-                if (filepath.StartsWith(a, StringComparison.OrdinalIgnoreCase)) return false;
+                if (MatchesAllow(filepath, a)) return false;
             var ext = Path.GetExtension(filepath).ToLowerInvariant();
             if (SkipExt.Contains(ext)) return false;
             var parts = filepath.Split(Path.DirectorySeparatorChar, '/');

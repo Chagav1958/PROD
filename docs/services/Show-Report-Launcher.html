@@ -1,0 +1,167 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>Show-Report-Launcher</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>Show-Report-Launcher — запуск отчёта по задаче</h1>
+<br>
+<p><strong>Версия:</strong> 1.1.0 (2026-10-20, STANDART3)</p>
+<p><strong>Короткое имя:</strong> <code>RPTLNCH</code></p>
+<p><strong>Статус:</strong> Переведено на контракт СТАНДАРТ3 (GOVT-02)</p>
+<p><strong>Технология:</strong> C# .NET 6 WPF (WinExe)</p>
+<p><strong>Исходный код:</strong> <code>C:\AIS\AI\Prod\scripts\Show-Report-Launcher-CS\</code></p>
+<br>
+<p>---</p>
+<br>
+<h2>Назначение</h2>
+<br>
+<p>Диалоговое окно для выбора задачи и запуска формирования отчёта (<code>Show-Report.ps1</code>). Окно соответствует дизайну СТАНДАРТ2 (скруглённые углы, 3D-кнопки, затемнение фона) и реализует полный жизненный цикл по СТАНДАРТ3: контракт CLI, единый технический журнал, автотест с проверками.</p>
+<br>
+<p>---</p>
+<br>
+<h2>Контракт командной строки (СТАНДАРТ3 §3)</h2>
+<br>
+<table><tr><th>Флаг</th><th>Назначение</th><th>Обязателен</th></tr><tr><td><code>--version</code></td><td>Вывод версии и даты сборки</td><td>да</td></tr><tr><td><code>--help</code> / <code>-h</code></td><td>Справка по использованию</td><td>да</td></tr><tr><td><code>--selftest</code></td><td>Самопроверка (окно строится, элементы на месте) без интерактива</td><td>да</td></tr><tr><td><code>--autotest &lt;файл&gt;</code></td><td>Прогон сценария автотеста</td><td>да</td></tr><tr><td><code>--journal-dir &lt;каталог&gt;</code></td><td>Переопределить каталог журналов</td><td>нет</td></tr><tr><td><code>--json</code></td><td>Машиночитаемый вывод (JSON Lines) для ОБР</td><td>да</td></tr><tr><td><code>--quiet</code></td><td>Не показывать окно (только логи)</td><td>нет</td></tr><tr><td><code>--no-topmost</code></td><td>Не поднимать окно поверх других (для автотестов)</td><td>нет</td></tr></table>
+<br>
+<h3>Коды возврата</h3>
+<br>
+<table><tr><th>Код</th><th>Значение</th></tr><tr><td>0</td><td>Успех</td></tr><tr><td>1</td><td>Ошибка выполнения (в т.ч. провал проверок автотеста)</td></tr><tr><td>2</td><td>Ошибка аргументов</td></tr><tr><td>3</td><td>Отказ (сработал guard)</td></tr><tr><td>4</td><td>Не прошёл <code>--selftest</code></td></tr><tr><td>5</td><td>Таймаут</td></tr></table>
+<br>
+<h3>Примеры</h3>
+<br>
+<pre>
+Show-Report-Launcher.exe --version
+
+Show-Report-Launcher.exe --help
+
+Show-Report-Launcher.exe --selftest
+
+Show-Report-Launcher.exe --autotest &quot;C:\AIS\AI\Prod\scripts\autotest\Show-Report-Launcher.autotest&quot;
+
+Show-Report-Launcher.exe --autotest &quot;...&quot; --json --journal-dir &quot;C:\logs&quot;
+
+</pre>
+<br>
+<p>---</p>
+<br>
+<h2>Журналирование (СТАНДАРТ3 §5)</h2>
+<br>
+<p>- <strong>Каталог:</strong> <code>C:\AIS\AI\Prod\logs\do\Show-Report-Launcher\</code> (переопределяется <code>--journal-dir</code>)</p>
+<p>- <strong>Файл:</strong> <code>tech_journal_&lt;ГГГГММДД&gt;_&lt;ЧЧММСС&gt;.log</code></p>
+<p>- <strong>Формат строки:</strong> <code>[ЧЧ:ММ:СС.ммм] [УРОВЕНЬ] сообщение</code></p>
+<p>- <strong>Уровни:</strong> <code>DEBUG</code>, <code>INFO</code>, <code>CLICK</code>, <code>AUTOTEST</code>, <code>WARN</code>, <code>ERROR</code></p>
+<p>- <strong>Ротация:</strong> оставляются последние 5 файлов</p>
+<p>- <strong>Секреты:</strong> маскируются как <code>pwd=***</code></p>
+<p>- <strong>JSON Lines:</strong> при флаге <code>--json</code> создаётся параллельный файл <code>.jsonl</code></p>
+<br>
+<h3>Обязательные записи при запуске</h3>
+<br>
+<pre>
+[HH:mm:ss.fff] [INFO] Window constructed
+
+[HH:mm:ss.fff] [INFO] EXE path: C:\AIS\AI\Prod\scripts\Show-Report-Launcher-CS\bin\Release\net6.0-windows\win-x64\publish\
+
+[HH:mm:ss.fff] [INFO] Args: Show-Report-Launcher.exe --autotest ...
+
+[HH:mm:ss.fff] [INFO] Loaded N tasks
+
+[HH:mm:ss.fff] [INFO] Journal: C:\AIS\AI\Prod\logs\do\Show-Report-Launcher\tech_journal_20261020_123456.log
+
+</pre>
+<br>
+<p>---</p>
+<br>
+<h2>Автотест с проверками (СТАНДАРТ3 §4)</h2>
+<br>
+<p><strong>Сценарий:</strong> <code>C:\AIS\AI\Prod\scripts\autotest\Show-Report-Launcher.autotest</code></p>
+<br>
+<p>Три этапа:</p>
+<p>1. <strong>Открытие</strong> — проверка конструкции окна, наличия элементов, записей в журнале</p>
+<p>2. <strong>Функциональность</strong> — выбор задачи, запуск отчёта, проверка кликов</p>
+<p>3. <strong>Регрессия</strong> — базовые кнопки управления окном (min/max/cancel)</p>
+<br>
+<h3>Команды автотеста</h3>
+<br>
+<table><tr><th>Команда</th><th>Описание</th></tr><tr><td><code>log &lt;текст&gt;</code></td><td>Запись в журнал с уровнем AUTOTEST</td></tr><tr><td><code>wait &lt;мс&gt;</code></td><td>Пауза</td></tr><tr><td><code>click &lt;имя&gt;</code></td><td>Клик по кнопке: <code>open</code>, <code>cancel</code>, <code>min</code>, <code>max</code>, <code>close</code></td></tr><tr><td><code>select &lt;значение&gt;</code></td><td>Выбор в ComboBox</td></tr><tr><td><code>close</code></td><td>Закрытие окна</td></tr></table>
+<br>
+<h3>Проверки (ассерты)</h3>
+<br>
+<table><tr><th>Ассерт</th><th>Проверяет</th></tr><tr><td><code>assert_visible &lt;имя&gt;</code></td><td>Элемент виден</td></tr><tr><td><code>assert_text &lt;имя&gt;=&lt;значение&gt;</code></td><td>Текст элемента совпадает</td></tr><tr><td><code>assert_rows &lt;N&gt;</code></td><td>Число строк в ComboBox</td></tr><tr><td><code>assert_log &lt;УРОВЕНЬ&gt;=&lt;подстрока&gt;</code></td><td>Запись в журнале</td></tr><tr><td><code>assert_file &lt;путь&gt;</code></td><td>Файл существует</td></tr><tr><td><code>assert_exit &lt;код&gt;</code></td><td>Ожидаемый код возврата</td></tr></table>
+<br>
+<h3>Артефакт прогона</h3>
+<br>
+<p>По завершении создаётся <code>autotest_trace.json</code> в каталоге журнала:</p>
+<br>
+<pre>
+{
+
+  &quot;do_name&quot;: &quot;Show-Report-Launcher&quot;,
+
+  &quot;journal&quot;: &quot;C:\\AIS\\AI\\Prod\\logs\\do\\Show-Report-Launcher\\tech_journal_20261020_123456.log&quot;,
+
+  &quot;steps&quot;: 15,
+
+  &quot;failed&quot;: 0,
+
+  &quot;at&quot;: &quot;2026-10-20T12:35:00&quot;,
+
+  &quot;results&quot;: [
+
+    &quot;OK assert_log INFO=Window constructed :: журнал INFO=Window constructed&quot;,
+
+    &quot;OK assert_visible btnOpen :: видимость btnOpen&quot;,
+
+    ...
+
+  ]
+
+}
+
+</pre>
+<br>
+<p>---</p>
+<br>
+<h2>Дизайн (СТАНДАРТ2)</h2>
+<br>
+<p>- <strong>Размеры:</strong> 520 &#215; 240</p>
+<p>- <strong>Фон:</strong> <code>#E8ECF0</code> (светло-серый)</p>
+<p>- <strong>Закруглённые углы:</strong> 18 px (внешняя рамка), 17 px (заголовок)</p>
+<p>- <strong>Тень:</strong> <code>DropShadowEffect</code> (Color <code>#404040</code>, Depth 4, Blur 10, Opacity 0.5)</p>
+<p>- <strong>Заголовок:</strong> градиент <code>#807080B0</code>, текст &#171;ОТЧЁТ — ввод задачи&#187;, кнопки ━ ☐ ✕</p>
+<p>- <strong>Кнопки:</strong> 3D-стиль <code>Glossy3DButton</code> (синий градиент) и <code>Glossy3DButtonCancel</code> (серый градиент)</p>
+<p>- <strong>Элементы:</strong> ComboBox для выбора задачи, текстовые подсказки</p>
+<br>
+<p>---</p>
+<br>
+<h2>Сборка и развёртывание</h2>
+<br>
+<pre>
+cd C:\AIS\AI\Prod\scripts\Show-Report-Launcher-CS
+
+# Закрыть запущенный экземпляр перед сборкой
+
+dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true
+
+# exe копируется в C:\AIS\AI\Prod\scripts\Show-Report-Launcher.exe
+
+</pre>
+<br>
+<p>---</p>
+<br>
+<h2>Приёмка (DoKit)</h2>
+<br>
+<pre>
+python C:\AIS\AI\Service\services\DoKit\docheck.py --name Show-Report-Launcher --run
+
+</pre>
+<br>
+<p>Ожидаемый результат: <strong>12 из 12 проверок пройдены, ИТОГ ОК</strong>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>Связанные файлы</h2>
+<br>
+<table><tr><th>Файл</th><th>Назначение</th></tr><tr><td><code>C:\AIS\AI\Prod\scripts\Show-Report-Launcher-CS\App.xaml</code></td><td>Точка входа WPF (без StartupUri)</td></tr><tr><td><code>C:\AIS\AI\Prod\scripts\Show-Report-Launcher-CS\App.xaml.cs</code></td><td>Контракт CLI (--version/--help/--selftest)</td></tr><tr><td><code>C:\AIS\AI\Prod\scripts\Show-Report-Launcher-CS\MainWindow.xaml</code></td><td>Разметка окна (СТАНДАРТ2)</td></tr><tr><td><code>C:\AIS\AI\Prod\scripts\Show-Report-Launcher-CS\MainWindow.xaml.cs</code></td><td>Журнал, автотест с проверками</td></tr><tr><td><code>C:\AIS\AI\Prod\scripts\autotest\Show-Report-Launcher.autotest</code></td><td>Сценарий автотеста (3 этапа)</td></tr><tr><td><code>C:\AIS\AI\Prod\docs\services\Show-Report-Launcher.{md,html,pdf}</code></td><td>Документация тройного формата</td></tr><tr><td><code>C:\AIS\AI\Prod\logs\do\Show-Report-Launcher\</code></td><td>Технические журналы</td></tr></table>
+</body></html>

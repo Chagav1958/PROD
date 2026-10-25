@@ -1,7 +1,7 @@
 <Window x:Class="Show_TimeFIX.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="TIME FIX — КАЛЕНДАРЬ EWS" Height="760" Width="1200" MinWidth="960" MinHeight="640"
+        Title="TIME FIX — КАЛЕНДАРЬ EWS" Height="920" Width="1460" MinWidth="1120" MinHeight="760"
         WindowStartupLocation="CenterScreen" Topmost="True"
         ResizeMode="CanResizeWithGrip" Background="#E8ECF0"
         AllowsTransparency="True" WindowStyle="None"
@@ -142,12 +142,15 @@
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,6">
                             <TextBlock Text="Дата:" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <DatePicker x:Name="dpDay" Width="140" Margin="0,0,12,0"/>
-                            <Button x:Name="btnPropose" Content="Предложить" Click="BtnPropose_Click" Width="120" Height="28" FontWeight="Bold" Margin="0,0,6,0" Cursor="Hand"/>
-                            <Button x:Name="btnCheck" Content="Проверить" Click="BtnCheck_Click" Width="120" Height="28" FontWeight="Bold" Margin="0,0,6,0" Cursor="Hand"/>
-                            <Button x:Name="btnSaveDay" Content="Сохранить в Jira" Click="BtnSaveDay_Click" Width="160" Height="28" FontWeight="Bold" Margin="0,0,6,0" Cursor="Hand"/>
-                            <Button x:Name="btnLoadDay" Content="Обновить" Click="BtnLoadDay_Click" Width="110" Height="28" FontWeight="Bold" Margin="0,0,6,0" Cursor="Hand"/>
-                            <Button x:Name="btnRewriteDay" Content="Перезаписать день" Click="BtnRewriteDay_Click" Width="170" Height="28" FontWeight="Bold" Cursor="Hand"/>
+                            <DatePicker x:Name="dpDay" Width="140" Margin="0,0,12,0" SelectedDateChanged="DpDay_SelectedDateChanged"/>
+                            <Border Background="#E8F5E9" BorderBrush="#A5D6A7" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,0,12,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="lblDayMode" Text="Режим: —" FontSize="12" FontWeight="Bold" Foreground="#1B5E20"/>
+                            </Border>
+                            <Button x:Name="btnLoadDay" Content="Обновить" Click="BtnLoadDay_Click" Width="110" Height="28" FontWeight="Bold" Margin="0,0,6,0" ToolTip="Показать ТЕКУЩЕЕ списание из Jira" Cursor="Hand"/>
+                            <Button x:Name="btnPropose" Content="Предложить" Click="BtnPropose_Click" Width="120" Height="28" FontWeight="Bold" Margin="0,0,6,0" ToolTip="Показать ПРЕДЛАГАЕМОЕ списание" Cursor="Hand"/>
+                            <Button x:Name="btnCheck" Content="Проверить" Click="BtnCheck_Click" Width="110" Height="28" FontWeight="Bold" Margin="0,0,6,0" Cursor="Hand"/>
+                            <Button x:Name="btnSaveDay" Content="Добавить недостающее" Click="BtnSaveDay_Click" Width="185" Height="28" FontWeight="Bold" Margin="0,0,6,0" ToolTip="Создать строки, которых нет в Jira. Ничего не удаляет и не меняет (безопасный режим)" Cursor="Hand"/>
+                            <Button x:Name="btnRewriteDay" Content="Перезаписать день" Click="BtnRewriteDay_Click" Width="170" Height="28" FontWeight="Bold" ToolTip="Привести Jira к экрану: совпадающее оставить, лишнее удалить, недостающее создать (с предпросмотром)" Cursor="Hand"/>
                         </StackPanel>
                         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,4">
                             <TextBlock Text="Диапазон с:" VerticalAlignment="Center" Margin="0,0,4,0"/>
@@ -170,17 +173,47 @@
                                     <RowDefinition Height="Auto"/><RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
                                 <TextBlock Grid.Row="0" Text="Мероприятия (календарь)" FontWeight="Bold"/>
-                                <ListBox x:Name="lbEvents" Grid.Row="1" DisplayMemberPath="Subject" MouseMove="Resource_MouseMove" PreviewMouseLeftButtonDown="Resource_PreviewMouseLeftButtonDown"/>
+                                <ListBox x:Name="lbEvents" Grid.Row="1" MouseMove="Resource_MouseMove" PreviewMouseLeftButtonDown="Resource_PreviewMouseLeftButtonDown">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="1">
+                                                <TextBlock Text="{Binding Subject}" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding TargetTaskLine}" FontSize="10" Foreground="#1A3A60" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
                                 <TextBlock Grid.Row="2" Text="Задачи Kanban" FontWeight="Bold" Margin="0,4,0,0"/>
                                 <ListBox x:Name="lbKanban" Grid.Row="3" MouseMove="Resource_MouseMove" PreviewMouseLeftButtonDown="Resource_PreviewMouseLeftButtonDown">
                                     <ListBox.ItemTemplate><DataTemplate><StackPanel><TextBlock Text="{Binding Key}" FontWeight="Bold"/><TextBlock Text="{Binding Summary}" FontSize="10" TextWrapping="Wrap"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
                                 </ListBox>
                                 <TextBlock Grid.Row="4" Text="Мои задачи" FontWeight="Bold" Margin="0,4,0,0"/>
-                                <ListBox x:Name="lbFixed" Grid.Row="5" MouseMove="Resource_MouseMove" PreviewMouseLeftButtonDown="Resource_PreviewMouseLeftButtonDown"/>
+                                <ListBox x:Name="lbFixed" Grid.Row="5" MouseMove="Resource_MouseMove" PreviewMouseLeftButtonDown="Resource_PreviewMouseLeftButtonDown">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="1">
+                                                <TextBlock Text="{Binding Key}" FontWeight="Bold"/>
+                                                <TextBlock Text="{Binding Name}" FontSize="10" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
                             </Grid>
-                            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <Canvas x:Name="dayCanvas" Width="360" Background="White" AllowDrop="True" DragOver="DayCanvas_DragOver" Drop="DayCanvas_Drop"/>
-                            </ScrollViewer>
+                            <Grid Grid.Column="1">
+                                <ScrollViewer x:Name="dayScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <!-- Шкала времени живёт в ОТДЕЛЬНОМ жёлобе (левая колонка),
+                                         поэтому блоки мероприятий/задач её никогда не перекрывают. -->
+                                    <Grid x:Name="dayRoot">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="62"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Canvas x:Name="dayGutter" Grid.Column="0" Background="#F7F7F7"/>
+                                        <Canvas x:Name="dayCanvas" Grid.Column="1" Background="White" AllowDrop="True" DragOver="DayCanvas_DragOver" Drop="DayCanvas_Drop"/>
+                                    </Grid>
+                                </ScrollViewer>
+                                <Canvas x:Name="dayOverlay" IsHitTestVisible="False" ClipToBounds="False"/>
+                            </Grid>
                             <Grid Grid.Column="2" Margin="6,0,0,0">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                                 <TextBlock Grid.Row="0" x:Name="lblDayTotals" FontWeight="Bold" Foreground="#1A3A60" TextWrapping="Wrap"/>
@@ -218,19 +251,81 @@
                 </TabItem>
                 <TabItem Header="Дашборд">
                     <Grid Margin="6">
-                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
                         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,6">
-                            <TextBlock Text="Неделя с:" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <DatePicker x:Name="dpWeek" Width="140" Margin="0,0,10,0"/>
+                            <TextBlock Text="День:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <DatePicker x:Name="dpDash" Width="150" Margin="0,0,10,0"/>
                             <Button x:Name="btnLoadDash" Content="Обновить" Click="BtnLoadDash_Click" Width="120" Height="28" FontWeight="Bold" Cursor="Hand"/>
                             <TextBlock x:Name="lblDashSummary" VerticalAlignment="Center" Margin="12,0,0,0" FontWeight="Bold" Foreground="#1A3A60"/>
                         </StackPanel>
-                        <DataGrid x:Name="dgDashboard" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0">
+                        <DataGrid x:Name="dgDashSummary" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0" Margin="0,0,0,4">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Задача" Binding="{Binding TaskKey}" Width="150"/>
+                                <DataGridTextColumn Header="Название" Binding="{Binding Name}" Width="*"/>
+                                <DataGridTextColumn Header="Часы" Binding="{Binding HoursText}" Width="90"/>
+                                <DataGridTextColumn Header="Длительность" Binding="{Binding DurationText}" Width="120"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,4,0,6">
+                            <TextBlock x:Name="lblDashTotal" FontWeight="Bold" Foreground="#1A3A60" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                            <Button x:Name="btnFixDay" Content="Предложить исправление" Click="BtnFixDay_Click" Width="200" Height="28" FontWeight="Bold" Margin="0,0,8,0" Cursor="Hand"
+                                    ToolTip="Начало каждой записи — на сетку :00/:30, записи укладываются подряд без пересечений. Показывает план «было → стало», изменяет Jira только после подтверждения."/>
+                            <Button x:Name="btnRollbackSelected" Content="Откатить выбранное" Click="BtnRollbackSelected_Click" Width="180" Height="28" FontWeight="Bold" Margin="0,0,8,0" Cursor="Hand"/>
+                            <Button x:Name="btnRollbackDay" Content="Откатить весь день" Click="BtnRollbackDay_Click" Width="180" Height="28" FontWeight="Bold" Cursor="Hand"/>
+                        </StackPanel>
+                        <DataGrid x:Name="dgDashboard" Grid.Row="3" AutoGenerateColumns="False" RowHeaderWidth="0" MaxHeight="180" Margin="0,0,0,6">
+                            <DataGrid.RowStyle>
+                                <Style TargetType="DataGridRow">
+                                    <Setter Property="Background" Value="White"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasIssue}" Value="True">
+                                            <Setter Property="Background" Value="#FFCDD2"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.RowStyle>
+                            <DataGrid.Columns>
+                                <DataGridCheckBoxColumn Header="Откат" Binding="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
+                                <DataGridTextColumn Header="Задача" Binding="{Binding TaskKey}" Width="140" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Начало" Binding="{Binding StartedText}" Width="90" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Длительность" Binding="{Binding DurationText}" Width="120" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Кратность" Binding="{Binding Check}" Width="110" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Записей (склеено)" Binding="{Binding CountText}" Width="110" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Статус (сетка/пересечение)" Binding="{Binding Issue}" Width="260" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Комментарий" Binding="{Binding Comment}" Width="*" IsReadOnly="True"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,4,0,6">
+                            <TextBlock Text="Журнал за период:  с" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <DatePicker x:Name="dpJFrom" Width="130" Margin="0,0,8,0"/>
+                            <TextBlock Text="по" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <DatePicker x:Name="dpJTo" Width="130" Margin="0,0,8,0"/>
+                            <Button x:Name="btnLoadJournal" Content="Показать журнал" Click="BtnLoadJournal_Click" Width="160" Height="26" FontWeight="Bold" Cursor="Hand"/>
+                            <TextBlock x:Name="lblJournalSummary" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="#1A3A60"/>
+                        </StackPanel>
+                        <DataGrid x:Name="dgJournal" Grid.Row="5" AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0">
+                            <DataGrid.RowStyle>
+                                <Style TargetType="DataGridRow">
+                                    <Setter Property="Background" Value="White"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasIssue}" Value="True">
+                                            <Setter Property="Background" Value="#FFCDD2"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.RowStyle>
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Дата" Binding="{Binding DateText}" Width="110"/>
-                                <DataGridTextColumn Header="Задача" Binding="{Binding TaskKey}" Width="120"/>
-                                <DataGridTextColumn Header="Начало" Binding="{Binding StartedText}" Width="160"/>
-                                <DataGridTextColumn Header="Часы" Binding="{Binding Hours, StringFormat=F1}" Width="80"/>
+                                <DataGridTextColumn Header="Задача" Binding="{Binding TaskKey}" Width="140"/>
+                                <DataGridTextColumn Header="Начало" Binding="{Binding StartedText}" Width="90"/>
+                                <DataGridTextColumn Header="Длительность" Binding="{Binding DurationText}" Width="120"/>
+                                <DataGridTextColumn Header="Кратность" Binding="{Binding Check}" Width="110"/>
+                                <DataGridTextColumn Header="Записей (склеено)" Binding="{Binding CountText}" Width="110"/>
+                                <DataGridTextColumn Header="Статус (сетка/пересечение)" Binding="{Binding Issue}" Width="260"/>
                                 <DataGridTextColumn Header="Комментарий" Binding="{Binding Comment}" Width="*"/>
                             </DataGrid.Columns>
                         </DataGrid>
@@ -238,7 +333,13 @@
                 </TabItem>
                 <TabItem Header="Соответствия">
                     <Grid Margin="6">
-                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="2*"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
                         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,6">
                             <Button x:Name="btnAddRule" Content="Добавить правило" Click="BtnAddRule_Click" Width="150" Height="28" FontWeight="Bold" Margin="0,0,6,0" Cursor="Hand"/>
                             <Button x:Name="btnDelRule" Content="Удалить выбранное" Click="BtnDelRule_Click" Width="160" Height="28" FontWeight="Bold" Margin="0,0,6,0" Cursor="Hand"/>
@@ -248,20 +349,44 @@
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Тема мероприятия (подстрока)" Binding="{Binding Pattern}" Width="2*"/>
                                 <DataGridTextColumn Header="Задача Jira" Binding="{Binding TaskKey}" Width="*"/>
+                                <DataGridTextColumn Header="Название задачи (добавляется к мероприятию)" Binding="{Binding TaskName}" Width="2*"/>
+                                <DataGridTextColumn Header="Комментарий списания (если не мероприятие)" Binding="{Binding WorklogComment}" Width="2*"/>
                             </DataGrid.Columns>
                         </DataGrid>
-                        <TextBlock Grid.Row="2" x:Name="lblRulesStatus" Foreground="#1A3A60" Margin="0,4,0,0"/>
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,6">
+                            <TextBlock Text="Комментарии списания по задачам (пишутся в журнал работ, если строка — не время мероприятия):"
+                                       VerticalAlignment="Center" FontWeight="Bold" Foreground="#1A3A60" Margin="0,0,6,0"/>
+                            <Button x:Name="btnAddTaskComment" Content="Добавить" Click="BtnAddTaskComment_Click" Width="110" Height="26" FontWeight="Bold" Margin="0,0,6,0" Cursor="Hand"/>
+                            <Button x:Name="btnDelTaskComment" Content="Удалить" Click="BtnDelTaskComment_Click" Width="110" Height="26" FontWeight="Bold" Cursor="Hand"/>
+                        </StackPanel>
+                        <DataGrid x:Name="dgTaskComments" Grid.Row="3" AutoGenerateColumns="False" CanUserAddRows="True" RowHeaderWidth="0">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Задача Jira" Binding="{Binding TaskKey}" Width="*"/>
+                                <DataGridTextColumn Header="Комментарий списания" Binding="{Binding Comment}" Width="3*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Grid.Row="4" x:Name="lblRulesStatus" Foreground="#1A3A60" Margin="0,4,0,0"/>
                     </Grid>
                 </TabItem>
                 <TabItem Header="Тесты">
                     <Grid Margin="6">
-                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,6">
-                            <Button x:Name="btnRunTests" Content="Запустить тесты" Click="BtnRunTests_Click" Width="150" Height="30" FontWeight="Bold" Margin="0,0,6,0" Cursor="Hand"/>
+                            <Button x:Name="btnRunTests" Content="Запустить тесты" Click="BtnRunTests_Click" Width="150" Height="30" FontWeight="Bold" Margin="0,0,12,0" Cursor="Hand"/>
                             <Button x:Name="btnExportTests" Content="Экспорт отчёта" Click="BtnExportTests_Click" Width="150" Height="30" FontWeight="Bold" Margin="0,0,12,0" Cursor="Hand"/>
+                            <TextBlock Text="Дата проверки:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <DatePicker x:Name="dpTestDate" Width="130" Margin="0,0,6,0"/>
+                            <Button x:Name="btnCheckDate" Content="Проверить дату" Click="BtnCheckDate_Click" Width="150" Height="30" FontWeight="Bold" Margin="0,0,6,0" Cursor="Hand"
+                                    ToolTip="Тесты на указанную дату: рабочий день, предлагаемое заполнение 8 ч без пересечений, сетка :00/:30, исправление дня."/>
+                            <Button x:Name="btnCheckDateLive" Content="Сверить с Jira" Click="BtnCheckDateLive_Click" Width="150" Height="30" FontWeight="Bold" Margin="0,0,12,0" Cursor="Hand"
+                                    ToolTip="Живая сверка фактических списаний в Jira за указанную дату: итог, строки вне сетки :00/:30, наложения. Только чтение."/>
                             <TextBlock x:Name="lblTestsSummary" VerticalAlignment="Center" FontWeight="Bold" Foreground="#1A3A60"/>
                         </StackPanel>
-                        <DataGrid x:Name="dgTests" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
+                        <!-- Контекст: что, на какую дату и в каком временном диапазоне проверяют тесты -->
+                        <Border Grid.Row="1" Background="#F5F7FA" BorderBrush="#D8DEE6" BorderThickness="1" CornerRadius="3" Padding="8,5" Margin="0,0,0,6">
+                            <TextBlock x:Name="lblTestsContext" TextWrapping="Wrap" FontSize="11" Foreground="#2D3748" Text="Контекст подставится при запуске тестов."/>
+                        </Border>
+                        <DataGrid x:Name="dgTests" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
                                   HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeaderWidth="0">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Группа" Binding="{Binding Group}" Width="140"/>

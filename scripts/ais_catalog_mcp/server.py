@@ -189,7 +189,22 @@ def init_db():
             PRIMARY KEY (object_name, project_name, tag)
         )
     """)
-    
+
+    # --- task_wiki: централизованное хранилище наименований SYBASE-*/SUPRT-* задач ---
+    # Заполняется из Jira (через VisualHub/CLI), читается всеми через MCP.
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS task_wiki (
+            task_key TEXT PRIMARY KEY,
+            title TEXT,
+            description TEXT,
+            status TEXT,
+            jira_url TEXT,
+            fetched_at INTEGER,
+            source TEXT DEFAULT 'jira'
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_task_wiki_title ON task_wiki(title)")
+
     conn.commit()
     conn.close()
 
@@ -394,6 +409,57 @@ async def handle_list_tools():
             name="knowledge_stats",
             description="Статистика базы знаний.",
             inputSchema={"type": "object", "properties": {}, "required": []}
+        ),
+        # --- task_wiki tools: централизованное хранилище названий SYBASE-*/SUPRT-* задач ---
+        Tool(
+            name="task_get",
+            description="Получить наименование, описание и статус задачи Jira (SYBASE-19922, SUPRT-19132) из task_wiki.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "task_key": {"type": "string", "description": "Ключ задачи: 'SYBASE-19922', 'SUPRT-19132', или составной 'SYBASE-19203__19201'"}
+                },
+                "required": ["task_key"]
+            }
+        ),
+        Tool(
+            name="task_set",
+            description="Записать/обновить наименование задачи в task_wiki.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "task_key": {"type": "string", "description": "Ключ задачи"},
+                    "title": {"type": "string", "description": "Наименовка задачи (summary Jira)"},
+                    "description": {"type": "string", "description": "Описание (description Jira)"},
+                    "status": {"type": "string", "description": "Статус (status.name Jira)"},
+                    "jira_url": {"type": "string", "description": "Полный URL задачи"},
+                    "source": {"type": "string", "description": "Источник записи", "default": "jira"}
+                },
+                "required": ["task_key"]
+            }
+        ),
+        Tool(
+            name="task_search",
+            description="Поиск задач SYBASE/SUPRT по title и description.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "Поисковый запрос"},
+                    "limit": {"type": "integer", "description": "Максимум результатов", "default": 10}
+                },
+                "required": ["query"]
+            }
+        ),
+        Tool(
+            name="task_list",
+            description="Список всех задач в task_wiki (фильтр по префиксу SYBASE/SUPRT).",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "prefix": {"type": "string", "description": "Фильтр по префиксу", "default": ""},
+                    "limit": {"type": "integer", "description": "Максимт результатов", "default": 30}
+                }
+            }
         )
     ]
 
@@ -603,8 +669,77 @@ async def handle_call_tool(name: str, arguments: dict):
             total = conn.execute("SELECT COUNT(*) FROM object_metadata").fetchone()[0]
             br = conn.execute("SELECT COUNT(*) FROM business_rules").fetchone()[0]
             kg = conn.execute("SELECT COUNT(*) FROM knowledge").fetchone()[0]
+            tw = conn.execute("SELECT COUNT(*) FROM task_wiki").fetchone()[0]
             return [TextContent(type="text", text=json.dumps({
-                "objects": total, "business_rules": br, "knowledge": kg
+                "objects": total, "business_rules": br, "knowledge": kg, "task_wiki": tw
+            }, ensure_ascii=False))]
+
+        elif name == "task_get":
+            task_key = (arguments.get("task_key") or "").strip()
+            if not task_key:
+                return [TextContent(type="text", text=json.dumps({"error": "task_key required"}, ensure_ascii=False))]
+            row = conn.execute("SELECT task_key, title, description, status, jira_url, fetched_at, source FROM task_wiki WHERE task_key = ?", (task_key,)).fetchone()
+            if not row:
+                return [TextContent(type="text", text=json.dumps({
+                    "task_key": task_key, "title": None, "description": None, "status": None,
+                    "jira_url": None, "fetched_at": None, "source": None,
+                    "found": False
+                }, ensure_ascii=False))]
+            return [TextContent(type="text", text=json.dumps(dict(row) | {"found": True}, ensure_ascii=False))]
+
+        elif name == "task_set":
+            task_key = (arguments.get("task_key") or "").strip()
+            if not task_key:
+                return [TextContent(type="text", text=json.dumps({"error": "task_key required"}, ensure_ascii=False))]
+            title = arguments.get("title") or ""
+            description = arguments.get("description") or ""
+            status = arguments.get("status") or ""
+            jira_url = arguments.get("jira_url") or ""
+            source = arguments.get("source") or "jira"
+            fetched_at = int(datetime.now().timestamp())
+            conn.execute("""
+                INSERT INTO task_wiki (task_key, title, description, status, jira_url, fetched_at, source)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(task_key) DO UPDATE SET
+                    title=excluded.title, description=excluded.description,
+                    status=excluded.status, jira_url=excluded.jira_url,
+                    fetched_at=excluded.fetched_at, source=excluded.source
+            """, (task_key, title, description, status, jira_url, fetched_at, source))
+            conn.commit()
+            return [TextContent(type="text", text=json.dumps({
+                "status": "ok", "task_key": task_key, "fetched_at": fetched_at, "source": source
+            }, ensure_ascii=False))]
+
+        elif name == "task_search":
+            query = (arguments.get("query") or "").strip()
+            limit = int(arguments.get("limit", 10))
+            if not query:
+                return [TextContent(type="text", text=json.dumps({"error": "query required"}, ensure_ascii=False))]
+            rows = conn.execute(
+                """SELECT task_key, title, status, source, fetched_at FROM task_wiki
+                   WHERE title LIKE ? OR description LIKE ? OR task_key LIKE ?
+                   ORDER BY fetched_at DESC LIMIT ?""",
+                (f"%{query}%", f"%{query}%", f"%{query}%", limit)
+            ).fetchall()
+            return [TextContent(type="text", text=json.dumps({
+                "query": query, "count": len(rows), "results": [dict(r) for r in rows]
+            }, ensure_ascii=False))]
+
+        elif name == "task_list":
+            prefix = (arguments.get("prefix") or "").strip()
+            limit = int(arguments.get("limit", 30))
+            if prefix:
+                rows = conn.execute(
+                    "SELECT task_key, title, status, source, fetched_at FROM task_wiki WHERE task_key LIKE ? ORDER BY task_key LIMIT ?",
+                    (f"{prefix}%", limit)
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT task_key, title, status, source, fetched_at FROM task_wiki ORDER BY task_key LIMIT ?",
+                    (limit,)
+                ).fetchall()
+            return [TextContent(type="text", text=json.dumps({
+                "prefix": prefix, "count": len(rows), "results": [dict(r) for r in rows]
             }, ensure_ascii=False))]
 
         else:

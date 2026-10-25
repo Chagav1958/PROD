@@ -24,7 +24,22 @@ namespace N4BadoCheck
     class Program
     {
         static readonly string PwdFile = @"C:\AIS\AI\Prod\temp\.galaxy_pwd.txt";
-        static readonly string LocalDb = @"C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db";
+        // Целевая БД — доменная, как у N4.Next4Tools (замечание GOVT id=11): локальная next4.db
+        // больше не используется. Переопределение: --db, AIS_DOMAIN_DB, NEXT4_DB (от корня NEXT4).
+        static string _dbArg = "";
+        const string Next4Root = @"C:\AIS\AI\Prod\NEXT\NEXT4";
+        static string LocalDb
+        {
+            get
+            {
+                if (!string.IsNullOrWhiteSpace(_dbArg)) return _dbArg;
+                var envDom = Environment.GetEnvironmentVariable("AIS_DOMAIN_DB");
+                if (!string.IsNullOrWhiteSpace(envDom)) return envDom!;
+                var envRel = Environment.GetEnvironmentVariable("NEXT4_DB");
+                if (!string.IsNullOrWhiteSpace(envRel)) return Path.Combine(Next4Root, envRel!);
+                return Path.Combine(@"C:\AIS\data\domain", "ais-domain.db");
+            }
+        }
         static readonly string GalaxyCs = "Driver={Adaptive Server Enterprise};Server=galaxy;" +
             "NetworkAddress=ren-msksql02.mos.renins.com,4100;Database=golden;";
         static readonly string Login = "VChaga";
@@ -45,6 +60,7 @@ namespace N4BadoCheck
                     if (args[i] == "--analyze") analyze = true;
                     else if (args[i] == "--weeks" && i + 1 < args.Length) int.TryParse(args[++i], out weeks);
                     else if (args[i] == "--months" && i + 1 < args.Length) { int.TryParse(args[++i], out var m); weeks = m * 4; }
+                    else if (args[i] == "--db" && i + 1 < args.Length) _dbArg = args[++i].Trim();
                     else if (args[i] == "--timeout" && i + 1 < args.Length) int.TryParse(args[++i], out timeoutSec);
                 }
                 if (args.Length > 0 && args[0] == "--analyze") analyze = true;

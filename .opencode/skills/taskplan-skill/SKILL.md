@@ -9,7 +9,7 @@ description: Сервис TaskPlan — управление объёмными �
 
 ## Файлы
 
-- `C:\AIS\AI\Prod\scripts\Show-TaskPlanGUI.ps1` — WPF ДО (запуск: `TaskPl`)
+- `C:\AIS\AI\Prod\scripts\Show-TaskPlanGUI.pyw` — WPF ДО (запуск: `TaskPl`)
 - `C:\AIS\AI\Prod\scripts\TaskPlan-Tracker.ps1` — ядро логики этапов
 - `C:\AIS\AI\Prod\scripts\TaskPlan-Manager.ps1` — диспетчер множества задач
 - `C:\AIS\AI\Prod\scripts\TaskPlan-Tests.ps1` — 15 автотестов

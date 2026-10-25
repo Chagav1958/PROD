@@ -4,4 +4,4 @@ description: Открывает тестовое MSG-окно для прове�
 
 # ОТЕСТ
 
-Запусти скрытно (антивирус): `powershell -NoProfile -File scripts\Launch-Hidden.ps1 -Script "Show-TestMsg.ps1"`. Если скрипта нет — сообщи что файл не найден.
+Запусти: `pythonw scripts\Show-TestMsg.pyw`. Если скрипта нет — сообщи что файл не найден.

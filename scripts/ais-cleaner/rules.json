@@ -1,0 +1,212 @@
+{
+  "version": "2026-10-23-stage2",
+  "_comment": "AIS-Cleaner: тонкий слой тиров и TTL (GOVT-13 S5). Классификатор мусора — единый, из C:\\AIS\\AI\\Prod\\config\\katalog.rules.json (GOVT-03 §7). Здесь только тиры, TTL, лимиты и защиты (allowlist/deny).",
+  "root": "C:\\AIS\\AI",
+  "delete_root": "C:\\AIS\\AI\\Delete",
+  "index_path": "C:\\AIS\\data\\cleaner\\index.db",
+  "log_dir": "C:\\AIS\\AI\\Prod\\logs\\cleaner",
+  "staging_dir": "C:\\AIS\\data\\staging",
+  "classifier": "C:\\AIS\\AI\\Prod\\config\\katalog.rules.json",
+  "limits": {
+    "max_files": 200000,
+    "max_bytes": 5368709120,
+    "hash_max_bytes": 1048576
+  },
+  "tiers": {
+    "T0": {
+      "ttl_days": 7,
+      "min_age_days": 1,
+      "reason": "восстанавливается одной командой (кэш, отладочные каталоги)"
+    },
+    "T1": {
+      "ttl_days": 14,
+      "min_age_days": 7,
+      "reason": "восстанавливается сборкой/запуском (артефакты сборки, журналы)"
+    },
+    "T2": {
+      "ttl_days": 30,
+      "min_age_days": 30,
+      "reason": "восстанавливается из архива/репозитория (архивы, снапшоты, старые версии)"
+    },
+    "T3": {
+      "ttl_days": 90,
+      "min_age_days": 60,
+      "reason": "уникальные данные (рудименты, справочники) — только вручную"
+    }
+  },
+  "segment_tiers": {
+    "noise": "T0",
+    "archive": "T2",
+    "reference": "T3"
+  },
+  "rules": {
+    "R03": {
+      "name": "build-artifacts",
+      "title": "Артефакты сборки .NET (obj; bin/dist/dist_new при .csproj/.sln)",
+      "kind": "build-artifacts",
+      "tier": "T1",
+      "min_age_days": 7,
+      "always_dirs": ["obj"],
+      "project_dirs": ["bin", "dist", "dist_new"],
+      "project_markers": [".csproj", ".sln"],
+      "deny_exts": [".csproj", ".sln", ".config", ".jsonc", ".db", ".db-wal", ".db-shm", ".pglite", ".kuzu", ".sqlite", ".pbl", ".pbd", ".srw", ".sru", ".srd", ".onnx", ".gguf"],
+      "enabled": true
+    },
+    "R05": {
+      "name": "logs",
+      "title": "Журналы *.log: хранить 5 последних на каталог + все моложе 7 дней",
+      "kind": "logs",
+      "tier": "T1",
+      "min_age_days": 7,
+      "exts": [".log"],
+      "not_under": ["\\service", "\\prod\\logs", "\\delete"],
+      "keep_per_dir": 5,
+      "keep_newer_days": 7,
+      "enabled": true
+    },
+    "R11": {
+      "name": "temp-runs",
+      "title": "Временные прогоны в temp старше 30 дней",
+      "kind": "temp-runs",
+      "tier": "T2",
+      "min_age_days": 30,
+      "under": ["\\prod\\temp", "\\visualization\\temp", "\\visual\\temp"],
+      "deny_exts": [".db", ".db-wal", ".db-shm", ".pglite", ".kuzu", ".duckdb", ".sqlite", ".gguf", ".onnx", ".pyd", ".config", ".jsonc"],
+      "enabled": true
+    },
+    "R13": {
+      "name": "empty-dirs",
+      "title": "Пустые (мёртвые) каталоги",
+      "kind": "empty-dirs",
+      "tier": "T0",
+      "min_age_days": 7,
+      "skip_root_dirs": ["Logs", "Temp"],
+      "not_under": ["\\prod\\logs", "\\delete", "\\logs", "\\temp", "\\prod\\next\\next4\\data"],
+      "enabled": true
+    },
+    "R08": {
+      "name": "archives",
+      "title": "Архивы/бэкапы: хранить N последних версионных элементов на контейнер",
+      "kind": "archive-keep",
+      "tier": "T2",
+      "min_age_days": 7,
+      "keep": 3,
+      "containers": [
+        {"path": "\\Prod\\archives\\SNAPSHOT", "include_glob": "20*"},
+        {"path": "\\Prod\\archives\\SNAPSHOT", "include_glob": "snap_descriptions_*"},
+        {"path": "\\Prod\\archives\\AIS-OBJECTS-UNIFY"},
+        {"path": "\\Prod\\archives\\ABBR"},
+        {"path": "\\Prod\\archives\\KNOWLEDGE-BACKUP", "include_glob": "objects_*"},
+        {"path": "\\Prod\\archives\\KNOWLEDGE-BACKUP", "include_glob": "knowledge_*"},
+        {"path": "\\Prod\\archives\\KATALOG-BACKUP"},
+        {"path": "\\Prod\\archives\\KATALOG-OPTIMIZATION-BACKUP"},
+        {"path": "\\Prod\\archives\\opencode_backup"},
+        {"path": "\\Prod\\NEXT\\NEXT4\\data\\archives", "include_glob": "*.db"},
+        {"path": "\\Prod\\NEXT\\NEXT4\\data\\backups", "include_glob": "*.db"},
+        {"path": "\\Prod\\NEXT\\NEXT4\\data", "include_glob": "next4_backup_*.db"}
+      ],
+      "deny_exts": [".csproj", ".sln", ".config", ".jsonc", ".pglite", ".kuzu", ".sqlite", ".pbl", ".pbd", ".py", ".cs", ".ps1"],
+      "allow_exts": [".db"],
+      "wal_suffixes": ["-wal", "-shm"],
+      "enabled": true
+    },
+    "R14": {
+      "name": "old-copies",
+      "title": "Старые копии (*_old*, *_fix*, *.bak, *_backup*) старше 60 дней",
+      "kind": "old-copies",
+      "tier": "T2",
+      "min_age_days": 60,
+      "name_globs": ["*_old*", "*_fix*", "*.bak", "*_backup*", "*.old"],
+      "not_under": ["\\ais\\source docs", "\\sybooks", "\\pb\\docs", "\\prod\\doki", "\\prod\\archives", "\\service", "\\delete", "\\prod\\next\\next4\\data"],
+      "deny_exts": [".csproj", ".sln", ".config", ".jsonc", ".json", ".db", ".db-wal", ".db-shm", ".pglite", ".kuzu", ".sqlite", ".pbl", ".pbd", ".srw", ".sru", ".srd", ".sra", ".srs", ".srf", ".srm", ".py", ".pyw", ".cs", ".ps1", ".bat", ".cmd"],
+      "enabled": true
+    }
+  },
+  "keep_bin": [
+    "n4.rudiment",
+    "watchguard",
+    "show-abbreviations",
+    "show-appl2standard",
+    "show-restoredialog",
+    "katalog.cli",
+    "katalog-mcp",
+    "visualhub",
+    "aisobjectsunify",
+    "visualhubgraphcheck"
+  ],
+  "allowlist_exempt_components": [
+    "chm_cache"
+  ],
+  "allowlist_dirs": [
+    "\\delete",
+    "\\prod\\pb_current",
+    "\\prod\\pb_main",
+    "\\prod\\rules",
+    "\\prod\\.opencode",
+    "\\prod\\bd",
+    "\\prod\\restore",
+    "\\prod\\archives",
+    "\\prod\\logs",
+    "\\sybase-19298\\bd",
+    "\\opencode\\bd",
+    "\\deepseek\\bd",
+    "\\prod\\bd\\galaxy",
+    "\\prod\\bd\\dev_golden",
+    "\\prod\\next\\next4\\data\\wiki_pages",
+    "\\prod\\next\\next4\\script",
+    "\\prod\\services",
+    "\\prod\\scripts\\ais-cleaner",
+    "\\service\\services",
+    "\\service\\plugins",
+    "\\service\\rules",
+    "\\service\\docs",
+    "\\service\\lsp",
+    "\\service\\specs",
+    "\\mcp-proxy",
+    "\\rules-mcp",
+    "\\docs",
+    "\\prod\\.config\\opencode",
+    "\\prod\\.opencode\\plugins",
+    "\\prod\\.opencode\\skills",
+    "\\ais\\bd",
+    "\\ais\\.git",
+    "\\.git"
+  ],
+  "deny_exts": [
+    ".db",
+    ".db-wal",
+    ".db-shm",
+    ".pglite",
+    ".kuzu",
+    ".duckdb",
+    ".sqlite",
+    ".pbl",
+    ".pbd",
+    ".srw",
+    ".sru",
+    ".srd",
+    ".sra",
+    ".srs",
+    ".srf",
+    ".srm",
+    ".sln",
+    ".csproj",
+    ".jsonc",
+    ".config",
+    ".onnx",
+    ".gguf",
+    ".pyd",
+    ".dll",
+    ".exe"
+  ],
+  "deny_name_globs": [
+    "local_secrets*",
+    ".local_secrets*",
+    "*.mcp.json",
+    "opencode.jsonc*",
+    "next4.db*",
+    "catalog.db*",
+    "objects.db*",
+    "knowledge.db*"
+  ]
+}

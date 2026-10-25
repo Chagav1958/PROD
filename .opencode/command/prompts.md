@@ -22,7 +22,7 @@ description: Сохраняет в архив историю текущей се
    - Проверь снапшоты в `archives\*\*` на наличие файлов `user_prompts.log`
    - Скопируй найденные записи в `temp/user_prompts.log` (без дубликатов)
 
-3. Запусти скрытно (антивирус): `powershell -NoProfile -File scripts\Launch-Hidden.ps1 -Script "Show-Prompts.ps1"`
+3. Запусти: `pythonw scripts\Show-Prompts.pyw`
 
 4. Скажи пользователю что окно открыто.
 5. Если скрипта нет — сообщи что файл не найден.

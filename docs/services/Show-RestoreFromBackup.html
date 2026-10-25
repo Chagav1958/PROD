@@ -1,0 +1,168 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>show-restorefrombackup</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>Show-RestoreFromBackup — восстановление файлов из бэкапов</h1>
+<br>
+<p><strong>Версия:</strong> 1.0.0 (2026-10-20, STANDART3)</p>
+<p><strong>Короткое имя:</strong> <code>RSTBAK</code></p>
+<p><strong>Проект:</strong> AIS / GOVT-02 (СТАНДАРТ3)</p>
+<br>
+<p>---</p>
+<br>
+<h2>Назначение</h2>
+<br>
+<p>Диалоговое окно для восстановления критически важных файлов проекта AIS из резервных копий. Сканирует заданный список файлов, проверяет их наличие, ищет отсутствующие в известных папках бэкапов и восстанавливает по требованию пользователя.</p>
+<br>
+<p>---</p>
+<br>
+<h2>Контракт командной строки (СТАНДАРТ3 §3)</h2>
+<br>
+<table><tr><th>Флаг</th><th>Назначение</th></tr><tr><td><code>--version</code></td><td>Показать версию и дату сборки</td></tr><tr><td><code>--help</code></td><td>Показать справку</td></tr><tr><td><code>--selftest</code></td><td>Самотест: окно строится, элементы на месте (код 0 или 4)</td></tr><tr><td><code>--autotest &lt;файл&gt;</code></td><td>Прогон сценария автотеста</td></tr><tr><td><code>--journal-dir &lt;каталог&gt;</code></td><td>Переопределить каталог журналов</td></tr><tr><td><code>--json</code></td><td>Машиночитаемый вывод (JSON Lines)</td></tr><tr><td><code>--quiet</code></td><td>Не показывать окно (только логи)</td></tr><tr><td><code>--no-topmost</code></td><td>Не поднимать окно поверх (для автотестов)</td></tr></table>
+<br>
+<p><strong>Коды возврата:</strong></p>
+<p>- <code>0</code> — успех</p>
+<p>- <code>1</code> — ошибка выполнения</p>
+<p>- <code>2</code> — ошибка аргументов</p>
+<p>- <code>3</code> — отказ (guard)</p>
+<p>- <code>4</code> — не прошёл <code>--selftest</code></p>
+<p>- <code>5</code> — таймаут</p>
+<br>
+<p>---</p>
+<br>
+<h2>Примеры запуска</h2>
+<br>
+<pre>
+Show-RestoreFromBackup.exe --version
+
+Show-RestoreFromBackup.exe --help
+
+Show-RestoreFromBackup.exe --selftest
+
+Show-RestoreFromBackup.exe --autotest C:\AIS\AI\Prod\scripts\autotest\Show-RestoreFromBackup.autotest --journal-dir C:\Temp\logs
+
+Show-RestoreFromBackup.exe --json --quiet
+
+</pre>
+<br>
+<p>---</p>
+<br>
+<h2>Интерфейс</h2>
+<br>
+<h3>Основные элементы</h3>
+<br>
+<table><tr><th>Элемент</th><th>Имя (x:Name)</th><th>Назначение</th></tr><tr><td>Таблица файлов</td><td><code>dgFiles</code></td><td>Список файлов со статусами (OK / MISS / RESTORED)</td></tr><tr><td>Поле поиска</td><td><code>txtSearch</code></td><td>Фильтр по имени файла или статусу</td></tr><tr><td>Сводка</td><td><code>lblSummary</code></td><td>&#171;Всего: N</td><td>Отсутствует: M</td><td>Восстановлено: K&#187;</td></tr><tr><td>Прогресс-бар</td><td><code>pbRestore</code></td><td>Прогресс восстановления</td></tr><tr><td>Кнопка &#171;Восстановить отсутствующие&#187;</td><td><code>btnRestoreMissing</code></td><td>Восстановить только файлы со статусом MISS</td></tr><tr><td>Кнопка &#171;Восстановить все&#187;</td><td><code>btnRestoreAll</code></td><td>Восстановить все файлы из списка</td></tr><tr><td>Кнопка &#171;Закрыть&#187;</td><td><code>btnCancel</code></td><td>Закрыть окно</td></tr></table>
+<br>
+<h3>Горячие клавиши / действия заголовка</h3>
+<br>
+<p>- Перетаскивание за заголовок — перемещение окна</p>
+<p>- Двойной клик по заголовку — развёрнуть/свернуть</p>
+<p>- Кнопки заголовка: <code>━</code> (свернуть), <code>☐</code> (развернуть), <code>✕</code> (закрыть)</p>
+<br>
+<p>---</p>
+<br>
+<h2>Логика работы</h2>
+<br>
+<p>1. <strong>При запуске</strong> — определяется корень проекта (по наличию <code>opencode.jsonc</code>), сканируется список из 43 критически важных файлов.</p>
+<p>2. <strong>Статусы:</strong></p>
+<p>   - <code>OK</code> — файл на месте</p>
+<p>   - <code>MISS</code> — файл отсутствует, ищется в бэкапах</p>
+<p>   - <code>RESTORED</code> — файл успешно восстановлен</p>
+<p>3. <strong>Папки бэкапов (поиск):</strong></p>
+<p>   - <code>archives\SNAPSHOT</code></p>
+<p>   - <code>Restore</code></p>
+<p>   - <code>Restore\OLD</code></p>
+<p>   - <code>archives\FIX</code></p>
+<p>   - <code>archives\opencode_backup</code></p>
+<p>   - <code>archives\powershell_backup</code></p>
+<p>4. <strong>Восстановление</strong> — копирование из найденного бэкапа в целевую папку с созданием директорий при необходимости.</p>
+<br>
+<p>---</p>
+<br>
+<h2>Журналирование (СТАНДАРТ3 §5)</h2>
+<br>
+<p><strong>Каталог:</strong> <code>C:\AIS\AI\Prod\logs\do\Show-RestoreFromBackup\</code> (переопределяется <code>--journal-dir</code>)</p>
+<br>
+<p><strong>Файл:</strong> <code>tech_journal_&lt;ГГГГММДД&gt;_&lt;ЧЧММСС&gt;.log</code></p>
+<br>
+<p><strong>Формат:</strong> <code>[ЧЧ:ММ:СС.ммм] [УРОВЕНЬ] сообщение</code></p>
+<br>
+<p><strong>Уровни:</strong> <code>DEBUG</code>, <code>INFO</code>, <code>CLICK</code>, <code>AUTOTEST</code>, <code>WARN</code>, <code>ERROR</code></p>
+<br>
+<p><strong>Обязательные записи при запуске:</strong></p>
+<p>- <code>Window constructed</code></p>
+<p>- <code>EXE path: &lt;путь&gt;</code></p>
+<p>- <code>Args: &lt;аргументы&gt;</code></p>
+<p>- <code>Loaded 43 rows</code></p>
+<br>
+<p><strong>Ротация:</strong> последние 5 файлов (файл закрывается перед удалением).</p>
+<br>
+<p><strong>JSON Lines</strong> при флаге <code>--json</code>: <code>{ts, level, ev, msg}</code></p>
+<br>
+<p><strong>Секреты:</strong> пароли маскируются как <code>pwd=***</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>Автотест (СТАНДАРТ3 §4)</h2>
+<br>
+<p><strong>Сценарий:</strong> <code>C:\AIS\AI\Prod\scripts\autotest\Show-RestoreFromBackup.autotest</code></p>
+<br>
+<p><strong>3 этапа:</strong></p>
+<p>1. <strong>Открытие</strong> — проверка видимости элементов, количества строк, сводки</p>
+<p>2. <strong>Новая функциональность</strong> — фильтр поиска, восстановление отсутствующих</p>
+<p>3. <strong>Регрессия</strong> — базовые функции (закрытие)</p>
+<br>
+<p><strong>Команды:</strong> <code>log</code>, <code>wait</code>, <code>click</code>, <code>set_search</code>, <code>resize</code>, <code>close</code></p>
+<br>
+<p><strong>Ассерты:</strong> <code>assert_visible</code>, <code>assert_text</code>, <code>assert_rows</code>, <code>assert_log</code>, <code>assert_file</code>, <code>assert_exit</code></p>
+<br>
+<p><strong>Трасса:</strong> <code>autotest_trace.json</code> в каталоге журнала.</p>
+<br>
+<p>---</p>
+<br>
+<h2>Документация (тройной формат)</h2>
+<br>
+<table><tr><th>Формат</th><th>Путь</th></tr><tr><td>Markdown</td><td><code>C:\AIS\AI\Prod\docs\services\Show-RestoreFromBackup.md</code></td></tr><tr><td>HTML</td><td><code>C:\AIS\AI\Prod\docs\services\Show-RestoreFromBackup.html</code></td></tr><tr><td>PDF</td><td><code>C:\AIS\AI\Prod\docs\services\Show-RestoreFromBackup.pdf</code></td></tr></table>
+<br>
+<p>Конвертация: <code>powershell -NoLogo -File C:\AIS\AI\Prod\scripts\Convert-Docs.ps1 -DocsDir &lt;временный_каталог&gt;</code></p>
+<br>
+<p>---</p>
+<br>
+<h2>Короткое имя</h2>
+<br>
+<p>Зарегистрировано в <code>C:\AIS\AI\Prod\docs\do-file-mapping.md</code>:</p>
+<br>
+<pre>
+RSTBAK  Show-RestoreFromBackup  C:\AIS\AI\Prod\scripts\Show-RestoreFromBackup.exe
+
+</pre>
+<br>
+<p>---</p>
+<br>
+<h2>Сборка</h2>
+<br>
+<pre>
+cd C:\AIS\AI\Prod\scripts\Show-RestoreFromBackup-CS
+
+dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true
+
+copy bin\Release\net6.0-windows\win-x64\publish\Show-RestoreFromBackup.exe C:\AIS\AI\Prod\scripts\Show-RestoreFromBackup.exe
+
+</pre>
+<br>
+<p>Старый exe сохраняется как <code>.bak_&lt;дата&gt;</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>Приёмка (DoKit)</h2>
+<br>
+<pre>
+python C:\AIS\AI\Service\services\DoKit\docheck.py --name Show-RestoreFromBackup --run
+
+</pre>
+<br>
+<p>Ожидаемый результат: <strong>12 из 12, ИТОГ ОК</strong>.</p>
+</body></html>

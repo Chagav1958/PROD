@@ -1,4 +1,4 @@
-﻿# Skills — Механизм скиллов OpenCode в проекте AIS
+# Skills — Механизм скиллов OpenCode в проекте AIS
 
 > **Версия:** 1.0 от 15.09.2026
 > **Родительский том:** [Главный том документации](C:\AIS\AI\Prod\docs\master-index.md)
@@ -308,7 +308,7 @@ description: Используй при ТЕКСТОВОМ упоминании �
 **Описание:** Загружать при командах TaskPl, ТаскПлан, управлении планами.
 
 **Содержание:**
-- Запуск GUI: `Show-TaskPlanGUI.ps1`
+- Запуск GUI: `Show-TaskPlanGUI.pyw`
 - Вкладки: Список задач, Управление, Тесты
 - TaskPlan-Tracker.ps1, TaskPlan-Manager.ps1
 - Автотесты: `TaskPlan-Tests.ps1`
@@ -327,7 +327,7 @@ description: Используй при ТЕКСТОВОМ упоминании �
 - Формат логов (МОРДА, МОРДА2)
 - Распознавание ошибок
 - Автоисправление (fix-циклы)
-- Ссылки на `C:\AIS\AI\Prod\scripts\Out-LastOutput.ps1`
+- Ссылки на `C:\AIS\AI\Prod\scripts\Out-LastOutput-Migrated.py`
 
 ---
 

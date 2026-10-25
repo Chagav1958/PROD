@@ -10,7 +10,7 @@
 TaskPlan — сервис управления объёмными задачами через WPF-интерфейс, трекер этапов и диспетчер задач. Позволяет разбивать большие задачи на этапы, отслеживать прогресс и переключаться между задачами.
 
 **Файлы:**
-- `scripts\Show-TaskPlanGUI.ps1` — WPF ДО
+- `scripts\Show-TaskPlanGUI.pyw` — WPF ДО
 - `scripts\TaskPlan-Tracker.ps1` — ядро логики этапов
 - `scripts\TaskPlan-Manager.ps1` — диспетчер множества задач
 - `scripts\TaskPlan-Tests.ps1` — 15 автотестов

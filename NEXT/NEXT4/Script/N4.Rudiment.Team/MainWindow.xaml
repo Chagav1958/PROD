@@ -1,9 +1,13 @@
 <Window x:Class="N4.Rudiment.Team.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:std2="clr-namespace:N4.Standard2"
         xmlns:local="clr-namespace:N4.Rudiment.Team"
         Title="NEXT4 N4-6 — Коллективная инвентаризация БД (AS-1892)" Height="1000" Width="1600"
-        WindowStartupLocation="CenterScreen" Background="#F5F7FA">
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None" AllowsTransparency="False" Topmost="False" ShowInTaskbar="True"
+        Background="#E8ECF0" ResizeMode="CanResize"
+        FontFamily="Segoe UI">
     <Window.Resources>
         <Style TargetType="DataGrid">
             <Setter Property="Background" Value="White"/>
@@ -29,66 +33,24 @@
             <Setter Property="BorderThickness" Value="0,0,1,1"/>
             <Setter Property="ToolTip" Value="{Binding Header}"/>
         </Style>
-        <Style TargetType="Button" x:Key="ToolBtn">
-            <Setter Property="Margin" Value="4,2"/>
-            <Setter Property="Padding" Value="10,4"/>
-            <Setter Property="Background" Value="#1A3A60"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FontSize" Value="11"/>
+        <Style x:Key="ToolBtn" TargetType="Button" BasedOn="{StaticResource Std2ToolButton}">
+            <Setter Property="Background" Value="{StaticResource Std2BlueBg}"/>
         </Style>
-        <Style TargetType="Button" x:Key="ActionBtn" BasedOn="{StaticResource ToolBtn}">
-            <Setter Property="Background" Value="#2D7D2D"/>
+        <Style x:Key="ActionBtn" TargetType="Button" BasedOn="{StaticResource Std2ToolGreenButton}">
+            <Setter Property="Background" Value="{StaticResource Std2GreenBg}"/>
         </Style>
-        <Style TargetType="Button" x:Key="WarnBtn" BasedOn="{StaticResource ToolBtn}">
-            <Setter Property="Background" Value="#C0392B"/>
+        <Style x:Key="WarnBtn" TargetType="Button" BasedOn="{StaticResource Std2ToolRedButton}">
+            <Setter Property="Background" Value="{StaticResource Std2RedBg}"/>
         </Style>
-        <Style TargetType="Button" x:Key="NavBtn">
-            <Setter Property="Margin" Value="2,0"/>
-            <Setter Property="Padding" Value="8,3"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="Foreground" Value="#1A3A60"/>
-            <Setter Property="BorderBrush" Value="#90B0D0"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Opacity" Value="0.88"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Background">
-                <Setter.Value>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#F0F7FF" Offset="0"/>
-                        <GradientStop Color="#C8DDF5" Offset="0.5"/>
-                        <GradientStop Color="#A8C4E8" Offset="1"/>
-                    </LinearGradientBrush>
-                </Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Opacity" Value="1"/>
-                    <Setter Property="Background">
-                        <Setter.Value>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Color="#FFFFFF" Offset="0"/>
-                                <GradientStop Color="#D0E4FF" Offset="1"/>
-                            </LinearGradientBrush>
-                        </Setter.Value>
-                    </Setter>
-                </Trigger>
-            </Style.Triggers>
+        <Style x:Key="NavBtn" TargetType="Button" BasedOn="{StaticResource Std2ToolLightButton}">
+            <Setter Property="Background" Value="{StaticResource Std2LightBg}"/>
         </Style>
         <Style TargetType="TabItem">
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Padding" Value="10,5"/>
         </Style>
-        <Style TargetType="ProgressBar" x:Key="StdProgress">
-            <Setter Property="Height" Value="16"/>
-            <Setter Property="Foreground" Value="#2D7D2D"/>
-            <Setter Property="Background" Value="#E8EDF3"/>
-            <Setter Property="BorderThickness" Value="0"/>
-        </Style>
-        <Style x:Key="GroupCaption" TargetType="TextBlock">
+<Style x:Key="GroupCaption" TargetType="TextBlock">
             <Setter Property="FontSize" Value="9"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Foreground" Value="#5A6B7D"/>
@@ -100,15 +62,24 @@
             <Setter Property="Margin" Value="4,1"/>
         </Style>
     </Window.Resources>
+    <Border CornerRadius="18" Background="#E8ECF0" BorderBrush="#1A3A60" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="40"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <std2:Std2TitleBar Grid.Row="0" Subtitle="N4.Rudiment.Team — командный режим"/>
+            <Border Grid.Row="1" CornerRadius="0,0,16,16" ClipToBounds="True">
+
 
     <DockPanel>
-        <Border DockPanel.Dock="Top" Background="#1A3A60" Padding="10,8">
+        <Border DockPanel.Dock="Top" Background="#D8E2EC" Padding="10,8" CornerRadius="10">
             <DockPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                    <TextBlock Text="NEXT4 N4-6 — Коллективная инвентаризация БД" FontSize="18" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="StatsText" Text="" FontSize="11" Foreground="#A0C4E8" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                    <TextBlock Text="NEXT4 N4-6 — Коллективная инвентаризация БД" FontSize="18" FontWeight="Bold" Foreground="#1A3A60" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="StatsText" Text="" FontSize="11" Foreground="#2D4B72" VerticalAlignment="Center" Margin="16,0,0,0"/>
                 </StackPanel>
-                <ProgressBar x:Name="ProgressBar" Style="{StaticResource StdProgress}" 
+                <ProgressBar x:Name="ProgressBar" Style="{StaticResource Std2ProgressBar}" 
                              DockPanel.Dock="Right" Width="350" Margin="16,0,0,0" 
                              Visibility="Collapsed" IsIndeterminate="True"/>
             </DockPanel>
@@ -642,4 +613,8 @@
             </TabItem>
         </TabControl>
     </DockPanel>
+
+            </Border>
+        </Grid>
+    </Border>
 </Window>

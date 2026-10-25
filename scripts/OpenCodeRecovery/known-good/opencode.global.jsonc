@@ -1,0 +1,23 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    { "action": "edit", "resource": "*.ps1", "effect": "deny" }
+  ],
+  "mcp": {
+    "servers": {
+      "atlassian":    { "type": "remote", "url": "http://127.0.0.1:8080/mcp/atlassian",    "oauth": false, "codemode": false },
+      "katalog-mcp":  { "type": "remote", "url": "http://127.0.0.1:8080/mcp/katalog-mcp",  "oauth": false, "codemode": false },
+      "opencode-mcp": { "type": "remote", "url": "http://127.0.0.1:8080/mcp/opencode-mcp", "oauth": false, "codemode": false },
+      "rules-mcp":    { "type": "remote", "url": "http://127.0.0.1:8080/mcp/rules-mcp",    "oauth": false, "codemode": false },
+      "sybase-docs":  { "type": "remote", "url": "http://127.0.0.1:8080/mcp/sybase-docs",  "oauth": false, "codemode": false },
+      "ais-catalog":  { "type": "remote", "url": "http://127.0.0.1:8080/mcp/ais-catalog",  "oauth": false, "codemode": false },
+      "ais-objects":  { "type": "remote", "url": "http://127.0.0.1:8080/mcp/ais-objects",  "oauth": false, "codemode": false },
+      "ais-links":    { "type": "remote", "url": "http://127.0.0.1:8080/mcp/ais-links",    "oauth": false, "codemode": false },
+      "ai-agents":    { "type": "remote", "url": "http://127.0.0.1:8080/mcp/ai-agents",    "oauth": false, "codemode": false },
+      "ews":          { "type": "remote", "url": "http://127.0.0.1:8080/mcp/ews",          "oauth": false, "codemode": false },
+      "konflikt":     { "type": "remote", "url": "http://127.0.0.1:8080/mcp/konflikt",     "oauth": false, "codemode": false },
+      "next4-mcp":    { "type": "local", "command": ["C:\\AIS\\AI\\Prod\\NEXT\\NEXT4\\Script\\N4.Next4Tools\\bin\\Release\\net6.0\\N4.Next4Tools.exe", "mcp"], "codemode": false },
+      "gbrain":       { "type": "local", "command": ["C:\\Users\\vchaga\\.bun\\bin\\gbrain.exe", "serve", "--surface", "full"], "environment": { "GBRAIN_HOME": "C:\\Users\\vchaga" }, "timeout": { "startup": 60000 }, "codemode": false }
+    }
+  }
+}

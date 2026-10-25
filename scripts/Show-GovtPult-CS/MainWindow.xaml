@@ -1,0 +1,439 @@
+<Window x:Class="Show_GovtPult.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Show_GovtPult"
+        Title="GOVT — пульт управления службами"
+        Height="760" Width="1120" MinHeight="620" MinWidth="940"
+        WindowStartupLocation="CenterScreen"
+        Topmost="False"
+        ResizeMode="CanResizeWithGrip"
+        Background="#E8ECF0"
+        AllowsTransparency="True"
+        WindowStyle="None"
+        Loaded="Window_Loaded"
+        SizeChanged="Window_SizeChanged"
+        FontFamily="Segoe UI">
+
+    <Window.Resources>
+        <!-- 3D Glossy (СТАНДАРТ2 §3, эталон Show-Appl2Standard) -->
+        <Style x:Key="GlossyBorder" TargetType="Border">
+            <Setter Property="CornerRadius" Value="10"/>
+        </Style>
+
+        <Style TargetType="Button" x:Key="Glossy3DButton">
+            <Setter Property="MinWidth" Value="120"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="4,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border CornerRadius="10" Background="#CC0F3050">
+                                <Grid>
+                                    <Border CornerRadius="9" Margin="1.5">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#CC9DC8F0" Offset="0"/>
+                                                <GradientStop Color="#CC3B7BBF" Offset="0.5"/>
+                                                <GradientStop Color="#CC1A4A7A" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                    <Border CornerRadius="9" Margin="2,2,2,20" Height="7" VerticalAlignment="Top">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#E0FFFFFF" Offset="0"/>
+                                                <GradientStop Color="#00FFFFFF" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Margin="14,2,14,0" TextBlock.FontWeight="Bold"
+                                                       TextBlock.FontSize="11"/>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="Button" x:Key="Glossy3DButtonCancel" BasedOn="{StaticResource Glossy3DButton}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border CornerRadius="10" Background="#CC404040">
+                                <Grid>
+                                    <Border CornerRadius="9" Margin="1.5">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#CCD0D0D0" Offset="0"/>
+                                                <GradientStop Color="#CC909090" Offset="0.5"/>
+                                                <GradientStop Color="#CC606060" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                    <Border CornerRadius="9" Margin="2,2,2,20" Height="7" VerticalAlignment="Top">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#E0FFFFFF" Offset="0"/>
+                                                <GradientStop Color="#00FFFFFF" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Margin="14,2,14,0" TextBlock.FontWeight="Bold"
+                                                       TextBlock.FontSize="11"/>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="BtnPrimary" TargetType="Button" BasedOn="{StaticResource Glossy3DButton}">
+            <!-- Primary button: 120×44px per СТАНДАРТ2 §6 -->
+            <Setter Property="MinWidth" Value="120"/>
+            <Setter Property="Height" Value="38"/>
+        </Style>
+
+        <!-- Кнопки окна (СТАНДАРТ2 §2, эталон: 40×36, #1A3A60) -->
+        <Style x:Key="WinBtn" TargetType="Button">
+            <Setter Property="Foreground" Value="#1A3A60"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="#33FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Таб (СТАНДАРТ2 §7а) -->
+        <Style x:Key="TabStyle" TargetType="TabItem">
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="#1A3A60"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Bd" Background="#D8E2EC" CornerRadius="9,9,0,0"
+                                Margin="0,0,4,0" Padding="16,9"
+                                BorderBrush="#9FB2C8" BorderThickness="1">
+                            <ContentPresenter x:Name="Cp" ContentSource="Header"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="White"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#1A3A60"/>
+                                <Setter TargetName="Cp" Property="TextBlock.FontWeight" Value="Bold"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#E2EAF3"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Поле ввода (СТАНДАРТ2 §8) -->
+        <Style x:Key="Field" TargetType="TextBox">
+            <Setter Property="FontSize" Value="11"/>
+            <!-- Выделение мышью: светло-синий #B9D5EE, тёмный текст (СТАНДАРТ2, замечание id=4). -->
+            <Setter Property="SelectionBrush" Value="#B9D5EE"/>
+            <Setter Property="SelectionTextBrush" Value="#1A202C"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border CornerRadius="10" BorderBrush="#CBD5E0" BorderThickness="1"
+                                Background="White">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="6,4"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="FieldCombo" TargetType="ComboBox">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <Border x:Name="Bd" CornerRadius="10" BorderBrush="#CBD5E0"
+                                    BorderThickness="1" Background="White">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="22"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ContentPresenter Margin="8,4" VerticalAlignment="Center"
+                                                      Content="{TemplateBinding SelectionBoxItem}"
+                                                      ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"/>
+                                    <Path Grid.Column="1" Data="M 0 0 L 4 4 L 8 0" Stroke="#4A5568"
+                                          StrokeThickness="1.5" VerticalAlignment="Center"
+                                          HorizontalAlignment="Center"/>
+                                </Grid>
+                            </Border>
+                            <ToggleButton Background="Transparent" BorderThickness="0"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          ClickMode="Press">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border Background="Transparent"/>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <Popup x:Name="PART_Popup" AllowsTransparency="True"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
+                                   PopupAnimation="Slide">
+                                <Border Background="White" BorderBrush="#CBD5E0" BorderThickness="1"
+                                        CornerRadius="8" MinWidth="{TemplateBinding ActualWidth}">
+                                    <ScrollViewer MaxHeight="220">
+                                        <StackPanel IsItemsHost="True"/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Panel" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#CBD5E0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+        </Style>
+    </Window.Resources>
+
+    <!-- Окно СТАНДАРТ2: овальная рамка 18, фон #E8ECF0, тень (эталон МОРДА) -->
+    <Border CornerRadius="18" Background="#E8ECF0" BorderBrush="#1A3A60" BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect Color="#404040" Direction="270" ShadowDepth="4" BlurRadius="10" Opacity="0.5"/>
+        </Border.Effect>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="40"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Шапка (СТАНДАРТ2 §2): #807080B0, 40px, 3D-заголовок -->
+            <Border Grid.Row="0" Background="#807080B0" CornerRadius="17,17,0,0"
+                    BorderBrush="#1A3A60" BorderThickness="0,0,0,1"
+                    MouseLeftButtonDown="TitleBar_MouseDown">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid Grid.Column="0" Margin="14,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="GOVT — пульт управления службами" Foreground="White"
+                                   FontSize="14" FontWeight="Bold" Margin="3,2,0,0" Opacity="0.9"/>
+                        <TextBlock Text="GOVT — пульт управления службами" Foreground="#1A3A60"
+                                   FontSize="14" FontWeight="Bold"/>
+                    </Grid>
+                    <Button Grid.Column="1" x:Name="BtnMin" Content="━" Style="{StaticResource WinBtn}"
+                            Click="BtnMin_Click" ToolTip="Свернуть окно в панель задач."/>
+                    <Button Grid.Column="2" x:Name="BtnMax" Content="☐" Style="{StaticResource WinBtn}"
+                            Click="BtnMax_Click" ToolTip="Развернуть окно на весь экран / восстановить прежний размер."/>
+                    <Button Grid.Column="3" x:Name="BtnClose" Content="✕" Style="{StaticResource WinBtn}"
+                            Click="BtnClose_Click" ToolTip="Закрыть окно GOVT-пульта."/>
+                </Grid>
+            </Border>
+
+            <!-- Контент -->
+            <Border Grid.Row="1" Margin="8,8,8,0" CornerRadius="14" Background="#E2EAF3"
+                    BorderBrush="#9FB2C8" BorderThickness="1" ClipToBounds="True">
+                <TabControl x:Name="MainTabs" Background="Transparent" BorderThickness="0" Padding="8">
+
+                    <TabItem Header="Мои задания" Style="{StaticResource TabStyle}"
+                             ToolTip="Мои задания: ввод замечаний пользователя и управление их статусами (Принято → Назначена служба → В работе → Готово → Замечания GOVT → Закрыто).">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Border Style="{StaticResource Panel}" Padding="10">
+                                <DockPanel>
+                                    <Button x:Name="BtnAddTask" Content="Добавить" DockPanel.Dock="Right"
+                                            VerticalAlignment="Top" Style="{StaticResource Glossy3DButton}"
+                                            Click="BtnAddTask_Click"
+                                            ToolTip="Добавить новое замечание (текст из поля слева) в список. Начальный статус — «Принято»."/>
+                                    <TextBlock Text="Замечание:" VerticalAlignment="Center"
+                                               Foreground="#4A5568" FontSize="11" FontWeight="SemiBold"
+                                               Margin="0,0,8,0"/>
+                                    <TextBox x:Name="TxtRemark" AcceptsReturn="True" TextWrapping="Wrap"
+                                             MinHeight="56" Style="{StaticResource Field}"
+                                             VerticalScrollBarVisibility="Auto"
+                                             ToolTip="Поле ввода замечания. Правый клик — Копировать / Вставить / Вырезать / Выделить всё.">
+                                        <TextBox.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="Копировать" Command="ApplicationCommands.Copy"/>
+                                                <MenuItem Header="Вставить" Command="ApplicationCommands.Paste"/>
+                                                <MenuItem Header="Вырезать" Command="ApplicationCommands.Cut"/>
+                                                <MenuItem Header="Выделить всё" Command="ApplicationCommands.SelectAll"/>
+                                            </ContextMenu>
+                                        </TextBox.ContextMenu>
+                                    </TextBox>
+                                </DockPanel>
+                            </Border>
+                            <Border Grid.Row="1" Style="{StaticResource Panel}" Margin="0,8,0,0">
+                                <DataGrid x:Name="GridTasks" AutoGenerateColumns="False"
+                                          IsReadOnly="True" HeadersVisibility="Column"
+                                          CanUserAddRows="False" SelectionMode="Extended"
+                                          local:GridCopy.Enabled="True" FontSize="11"
+                                          Background="Transparent" BorderThickness="0"
+                                          AlternatingRowBackground="#F5F7FA" RowBackground="White"
+                                          GridLinesVisibility="None">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="№" Binding="{Binding Id}" Width="40"/>
+                                        <DataGridTextColumn Header="Дата" Binding="{Binding Ts}" Width="130"/>
+                                        <!-- Замечание 1 (23.10.2026): текст замечания можно выделять и
+                                             копировать (полностью или частично) — ячейка не текстовый
+                                             столбец, а шаблон с полем только для чтения. -->
+                                        <DataGridTemplateColumn Header="Замечание" Width="*">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBox Text="{Binding Text, Mode=OneWay}" IsReadOnly="True"
+                                                             TextWrapping="Wrap" AcceptsReturn="True"
+                                                             MaxHeight="120" VerticalScrollBarVisibility="Auto"
+                                                             BorderThickness="0" Background="Transparent"
+                                                             Foreground="#1A202C" FontSize="11"
+                                                             Padding="2,2" VerticalContentAlignment="Top"
+                                                             ToolTip="Текст замечания можно выделять и копировать: мышью выделите часть текста, затем Ctrl+C. Правый клик — «Копировать» / «Выделить всё».">
+                                                        <TextBox.ContextMenu>
+                                                            <ContextMenu>
+                                                                <MenuItem Header="Копировать" Command="ApplicationCommands.Copy"/>
+                                                                <MenuItem Header="Выделить всё" Command="ApplicationCommands.SelectAll"/>
+                                                            </ContextMenu>
+                                                        </TextBox.ContextMenu>
+                                                    </TextBox>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width="140"/>
+                                        <DataGridTextColumn Header="Служба" Binding="{Binding Service}" Width="140"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </Border>
+                            <WrapPanel Grid.Row="2" Margin="0,10,0,0">
+                                <ComboBox x:Name="CmbStatus" Width="190" Style="{StaticResource FieldCombo}"
+                                          ToolTip="Новый статус для выделенного замечания."/>
+                                <ComboBox x:Name="CmbService" Width="180" Margin="8,0,0,0"
+                                          Style="{StaticResource FieldCombo}"
+                                          ToolTip="Служба-исполнитель для выделенного замечания."/>
+                                <Button x:Name="BtnUpdateTask" Content="Уст. статус"
+                                        Style="{StaticResource Glossy3DButton}" Click="BtnUpdateTask_Click"
+                                        ToolTip="Применить выбранные статус и службу к выделенному в таблице замечанию."/>
+                                <Button x:Name="BtnArchive" Content="Архивировать закрытые"
+                                        Style="{StaticResource Glossy3DButtonCancel}" Click="BtnArchive_Click"
+                                        ToolTip="Перенести все замечания со статусом «Закрыто» в архив."/>
+                                <Button x:Name="BtnRefresh" Content="ОБНОВИТЬ"
+                                        Style="{StaticResource Glossy3DButtonCancel}" Click="BtnRefresh_Click"
+                                        ToolTip="Принудительно перечитать задачи из tasks.json (обновление также идёт автоматически)."/>
+                                <Button x:Name="BtnStartProcessing" Content="ЗАПУСТИТЬ ОБРАБОТКУ"
+                                        Style="{StaticResource Glossy3DButton}" Click="BtnStartProcessing_Click"
+                                        ToolTip="Запустить разовую сессию обработки замечаний (дублирует команду «ОБРАБОТАЙ ЗАМЕЧАНИЯ»)."/>
+                                <Button x:Name="BtnOpenLlmLog" Content="Журнал LLM"
+                                        Style="{StaticResource Glossy3DButtonCancel}" Click="BtnOpenLlmLog_Click"
+                                        ToolTip="Открыть журнал вывода LLM (C:\AIS\data\llm\last_run.log)."/>
+                                <Button x:Name="BtnStopProcessing" Content="СТОП"
+                                        Style="{StaticResource Glossy3DButtonCancel}" Click="BtnStopProcessing_Click"
+                                        ToolTip="Остановить текущую обработку (завершить процесс Runner)."/>
+                            </WrapPanel>
+                            <Border Grid.Row="3" Style="{StaticResource Panel}" Margin="0,8,0,0" Padding="8,4">
+                                <!-- Замечание id=14: любой текст копируем — не TextBlock, а поле
+                                     только для чтения (выделяется мышью и копируется). -->
+                                <TextBox x:Name="TxtRunnerStatus" IsReadOnly="True" BorderThickness="0"
+                                         Background="Transparent" Foreground="#4A5568" FontSize="11"
+                                         FontFamily="Segoe UI" TextWrapping="Wrap"
+                                         Text="Обработка: не запущена."
+                                         ToolTip="Состояние обработки. Текст можно выделять и копировать."/>
+                            </Border>
+                        </Grid>
+                    </TabItem>
+
+                    <TabItem Header="Архив" Style="{StaticResource TabStyle}"
+                             ToolTip="Архив: закрытые замечания и журнал выполнения по каждому замечанию.">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Border Style="{StaticResource Panel}">
+                                <DataGrid x:Name="GridArchive" AutoGenerateColumns="False" IsReadOnly="True"
+                                          HeadersVisibility="Column" CanUserAddRows="False"
+                                          SelectionMode="Extended" local:GridCopy.Enabled="True"
+                                          FontSize="11" Background="Transparent"
+                                          BorderThickness="0" AlternatingRowBackground="#F5F7FA"
+                                          RowBackground="White" GridLinesVisibility="None"
+                                          SelectionChanged="GridArchive_SelectionChanged">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="№" Binding="{Binding Id}" Width="40"/>
+                                        <DataGridTextColumn Header="Дата" Binding="{Binding Ts}" Width="130"/>
+                                        <DataGridTextColumn Header="Замечание" Binding="{Binding Text}" Width="*"/>
+                                        <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width="140"/>
+                                        <DataGridTextColumn Header="Служба" Binding="{Binding Service}" Width="140"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </Border>
+                            <Border Grid.Row="1" Style="{StaticResource Panel}" Margin="0,8,0,0" Padding="10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Журнал выполнения выбранного замечания"
+                                               Foreground="#1A3A60" FontWeight="SemiBold" FontSize="11"
+                                               Margin="0,0,0,6"/>
+                                    <TextBox Grid.Row="1" x:Name="TxtArchiveLog" IsReadOnly="True"
+                                             FontFamily="Consolas" FontSize="11" MinHeight="140"
+                                             VerticalScrollBarVisibility="Auto" BorderThickness="0"
+                                             Background="Transparent" Foreground="#1A202C"/>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </TabItem>
+
+                </TabControl>
+            </Border>
+
+            <!-- Статус-бар (СТАНДАРТ2 §7в) -->
+            <Border Grid.Row="2" Margin="8,4,8,8" CornerRadius="10" Background="#E2E8F0"
+                    BorderBrush="#CBD5E0" BorderThickness="0,1,0,0" Padding="12,6">
+                <!-- Замечание id=14: текст статуса копируем (поле только для чтения). -->
+                <TextBox x:Name="TxtStatus" IsReadOnly="True" BorderThickness="0"
+                         Background="Transparent" Text="Готово" VerticalAlignment="Center"
+                         Foreground="#4A5568" FontSize="11" FontFamily="Segoe UI"
+                         ToolTip="Строка состояния. Текст можно выделять и копировать."/>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

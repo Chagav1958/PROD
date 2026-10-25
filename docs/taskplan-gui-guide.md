@@ -15,7 +15,7 @@ TaskPl
 ```
 Или напрямую:
 ```powershell
-powershell -NoLogo -File scripts\Show-TaskPlanGUI.ps1 -TaskName SYBASE-12345
+pythonw scripts\Show-TaskPlanGUI.pyw -TaskName SYBASE-12345
 ```
 
 При запуске ДО открывается в центре экрана. Окно без рамки, с прозрачностью, можно перетаскивать за заголовок.
@@ -381,7 +381,7 @@ LLM / исполнитель: opus (будет позже)
 ```powershell
 TaskPl
 # или
-powershell -NoLogo -File scripts\Show-TaskPlanGUI.ps1 -TaskName SYBASE-19371
+pythonw scripts\Show-TaskPlanGUI.pyw -TaskName SYBASE-19371
 ```
 
 **Шаг 2.** На вкладке «Список задач» увидеть текущее состояние.

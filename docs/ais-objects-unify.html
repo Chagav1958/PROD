@@ -1,0 +1,110 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>ais-objects-unify</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>Единый источник объектов и связей АИС (AIS-OBJECTS-UNIFY)</h1>
+<br>
+<p>Дата: 18.10.2026</p>
+<p>Спека: <code>C:\AIS\AI\Prod\openspec\changes\AIS-OBJECTS-UNIFY\spec.md</code></p>
+<p>Задача: AIS-OBJECTS-UNIFY (R1–R9)</p>
+<br>
+<h2>1. Зачем</h2>
+<br>
+<p>Объекты АИС (PB/SQL) и их связи хранились в <strong>двух независимых базах</strong>:</p>
+<p><code>next4.db</code> (богатый граф, 16 типов связей) и <code>objects.db</code> (каталог MCP-сервера</p>
+<p><code>ais-objects-mcp</code>). Потребители читали разные источники и получали расходящиеся данные.</p>
+<br>
+<p>Инвентаризация (R1) показала, что <code>objects.db</code> <strong>почти целиком входит</strong> в <code>next4.db</code>:</p>
+<p>по ключу <code>name+kind</code> общих объектов 4 736 из 4 737 (99,98 %), уникальных в <code>objects.db</code> — 1,</p>
+<p>уникальных в <code>next4.db</code> — 5 600; уникальных связей в <code>objects.db</code> — 95; анализов/описаний — 0.</p>
+<br>
+<h2>2. Канонический источник</h2>
+<br>
+<p><strong><code>C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db</code></strong> — единственный канонический источник объектов</p>
+<p>и связей. Физические таблицы:</p>
+<br>
+<table><tr><th>Таблица</th><th>Назначение</th></tr><tr><td><code>AS_1892_DescribeAIS_Obj</code></td><td>объекты (10 506 строк; <code>obj_id</code>, <code>obj_name</code>, <code>obj_kind</code>, <code>obj_type</code>, <code>obj_lib</code>, <code>obj_src</code>, <code>obj_db</code>, <code>obj_path</code>, <code>obj_size</code>, <code>obj_sha</code>, <code>obj_status</code>, <code>obj_priority</code>, <code>obj_by</code>, …)</td></tr><tr><td><code>AS_1892_DescribeAIS_Lnk</code></td><td>связи (44 409 строк; <code>lnk_from_obj</code>, <code>lnk_to_obj</code>, <code>lnk_dep</code>, <code>lnk_src</code>, <code>lnk_conf</code>, …)</td></tr><tr><td><code>AS_1892_DescribeAIS_ObjDescribe</code></td><td>описания объектов (генерируются конвейером N4)</td></tr></table>
+<br>
+<h2>3. Слой совместимости (для MCP и конвейера)</h2>
+<br>
+<p>MCP-сервер <code>ais-objects-mcp</code> (и шаги конвейера N4, напр. <code>N4.Export</code>) обращаются к таблицам</p>
+<p><code>objects</code>, <code>links</code>, <code>queue</code>, <code>object_dependencies</code>, <code>object_analyses</code>, <code>object_properties</code>.</p>
+<p>Ранее это были view над <code>AS_1892_*</code> (только чтение) либо таблицы в <code>objects.db</code>.</p>
+<br>
+<p>Созданы <strong>реальные таблицы</strong> <code>objects</code>, <code>links</code>, <code>queue</code> в <code>next4.db</code> (надмножество колонок —</p>
+<p>совместимы и с <code>ais-objects-mcp</code>, и с читателями N4) и <strong>двусторонние триггеры синхронизации</strong></p>
+<p>с <code>AS_1892_*</code> (вставка/удаление/обновление). Инструмент:</p>
+<br>
+<pre>
+C:\AIS\AI\Prod\AIS-OBJECTS-UNIFY\Script\AisObjectsUnify\bin\Release\net6.0\AisObjectsUnify.exe compat
+
+</pre>
+<br>
+<p>Обратимость: триггеры <code>trg_asy_*</code> переносят изменения канонических таблиц в совместимость,</p>
+<p><code>trg_obj_<em></code> / <code>trg_lnk_</em></code> — обратно (защита от дублей через <code>NOT EXISTS</code>).</p>
+<br>
+<h2>4. MCP-контракт</h2>
+<br>
+<p>- <strong>Ключ объекта:</strong> <code>name</code> + <code>kind</code> (без <code>lib</code> — в <code>objects.db</code> объекты дублировались по <code>src</code>).</p>
+<p>- <strong>Связи:</strong> канонический граф <code>next4.db</code>, 16 типов <code>lnk_dep</code>:</p>
+<p>  <code>sql_used</code>, <code>sysdepends</code>, <code>pb_call</code>, <code>pb_inherit</code>, <code>sql_proc</code>, <code>pb_contains</code>, <code>pb_dddw</code>,</p>
+<p>  <code>pb_create</code>, <code>dyn_sql</code>, <code>sql_trigger_on</code>, <code>sql_has_trigger</code>, <code>fk_ref</code>, <code>pb_sql</code>, <code>data_sql</code>,</p>
+<p>  <code>pb_menu</code>, <code>sql_table_use</code>.</p>
+<p>- <strong>Сервисы:</strong></p>
+<p>  - <code>ais-links</code> (<code>C:\AIS\AI\Prod\scripts\ais_links_mcp\server.py</code>) — читает <code>AS_1892_DescribeAIS_Obj</code>/<code>_Lnk</code> напрямую;</p>
+<p>  - <code>ais-objects</code> (<code>C:\AIS\AI\Prod\scripts\ais_objects_mcp\server.py</code>) — <code>DB_PATH</code> = <code>next4.db</code></p>
+<p>    (переопределяется переменной окружения <code>AIS_OBJECTS_DB</code>).</p>
+<p>- <strong>Согласованность:</strong> объект, найденный в одном сервисе, находится и в другом (одинаковый <code>name+kind</code>).</p>
+<br>
+<h2>5. Инструмент миграции и сопровождения</h2>
+<br>
+<p><code>C:\AIS\AI\Prod\AIS-OBJECTS-UNIFY\Script\AisObjectsUnify</code> (C#/.NET 6, <code>Microsoft.Data.Sqlite</code>):</p>
+<br>
+<table><tr><th>Команда</th><th>Действие</th></tr><tr><td><code>inspect</code></td><td>состояние схем (типы, ID, словари значений, зависимости view)</td></tr><tr><td><code>backup</code></td><td>консистентная копия <code>next4.db</code> и <code>objects.db</code> в <code>C:\AIS\AI\Prod\archives\AIS-OBJECTS-UNIFY\&lt;дата_время&gt;</code></td></tr><tr><td><code>migrate [--dry-run]</code></td><td>перенос уникального из <code>objects.db</code> в <code>next4.db</code> (идемпотентно)</td></tr><tr><td><code>compat</code></td><td>создание слоя совместимости (таблицы objects/links/queue + триггеры) — идемпотентно</td></tr><tr><td><code>compat-deps</code></td><td>синхронизация <code>object_dependencies</code> (зависимости для ais-objects) с каноническим графом — идемпотентно</td></tr><tr><td><code>compat-check</code></td><td>прогон DDL сервера <code>ais-objects-mcp</code> против <code>next4.db</code>: проверка запуска И создание вспомогательных таблиц (<code>object_properties</code>, <code>object_analyses</code>, <code>analyses_fts</code>, <code>object_comparisons</code>)</td></tr><tr><td><code>setup</code></td><td>одна команда: <code>compat</code> → <code>compat-check</code> → <code>compat-deps</code> (весь слой целиком, идемпотентно)</td></tr><tr><td><code>check</code></td><td>сверка совместимости с каноническими таблицами (ожидается расхождений 0) + контроль отсутствия триггеров удаления &#171;вверх&#187;</td></tr><tr><td><code>restore &lt;бэкап&gt;</code></td><td>восстановление <code>next4.db</code> из файла бэкапа (SQLite backup API)</td></tr><tr><td><code>verify</code></td><td>счётчики канонических таблиц после операций</td></tr></table>
+<br>
+<h3>Правило безопасности триггеров (важно!)</h3>
+<br>
+<p>Триггеры распространяют изменения из совместимых таблиц в канонические **только для вставок</p>
+<p>и обновлений*<em>. Триггеры удаления &#171;вверх&#187; (<code>objects</code>/<code>links</code>/<code>object_dependencies</code> → <code>AS_1892_</em></code>)</p>
+<p><strong>запрещены</strong>: массовая пересборка совместимости (<code>DELETE FROM object_dependencies</code>) вызывала</p>
+<p>каскадное удаление канонического графа (инцидент 18.10.2026, восстановлено из бэкапа).</p>
+<p>Удаления распространяются только вниз (канонические <code>AS_1892_*</code> → совместимость).</p>
+<br>
+<p>Выполнено 18.10.2026: миграция 1 объекта + 95 связей; повторный прогон — 0 изменений.</p>
+<br>
+<h2>6. Эксплуатация</h2>
+<br>
+<p>- <strong>Первичная настройка / после восстановления из бэкапа</strong> — одна команда:</p>
+<p>  <code>AisObjectsUnify setup</code> (создаёт таблицы совместимости, вспомогательные таблицы сервера и</p>
+<p>  синхронизацию зависимостей). После <code>restore</code> это обязательно: вспомогательные таблицы</p>
+<p>  (<code>object_properties</code>, <code>object_analyses</code>, <code>analyses_fts</code>) живут только в рабочей БД.</p>
+<p>- <strong>После правки <code>server.py</code></strong> сервер MCP должен быть перезапущен (шлюз <code>MCPProxy</code> кэширует</p>
+<p>  процесс): <code>C:\AIS\AI\mcp-proxy\Restart-MCPProxy.bat</code> (нужны права администратора) либо</p>
+<p>  переоткрытие OpenCode.</p>
+<p>- *<em>Если конвейер N4 пересоздаст таблицы <code>AS_1892_</em></code>** — повторить <code>setup</code> (идемпотентно),</p>
+<p>  затем <code>check</code> (ожидается расхождений 0).</p>
+<p>- <strong>Откат</strong> — из бэкапа <code>C:\AIS\AI\Prod\archives\AIS-OBJECTS-UNIFY\&lt;дата_время&gt;</code> командой</p>
+<p>  <code>AisObjectsUnify restore &lt;бэкап&gt;</code>; после отката — <code>setup</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>7. Наследие `objects.db` (не источник)</h2>
+<br>
+<p>Файл <code>C:\AIS\AI\Prod\scripts\ais_objects_mcp\objects.db</code> <strong>больше не источник</strong> объектов/связей:</p>
+<p><code>ais-objects-mcp</code> читает канонический <code>next4.db</code>. Файл оставлен на месте, чтобы не ломать</p>
+<p>вспомогательные скрипты, которые ещё обращаются к нему напрямую (данные в нём устаревшие):</p>
+<br>
+<table><tr><th>Потребитель</th><th>Назначение</th><th>Статус</th></tr><tr><td><code>C:\AIS\AI\Prod\scripts\db_backup.py</code></td><td>резервное копирование БД (в т.ч. <code>objects.db</code>)</td><td>безвредно (только бэкап)</td></tr><tr><td><code>C:\AIS\AI\Prod\scripts\ais-cleaner\cleaner.py</code></td><td>чистка временных данных (путь по умолчанию)</td><td>безвредно</td></tr><tr><td><code>C:\AIS\AI\Prod\scripts\analyze_batch.py</code></td><td>пакетный анализ объектов</td><td>читает устаревшие данные</td></tr><tr><td><code>C:\AIS\AI\Prod\scripts\AutoTest-ProdObr.py</code></td><td>автотест (анализы объектов)</td><td>читает устаревшие данные</td></tr></table>
+<br>
+<p>При переводе этих скриптов на <code>next4.db</code> учтите: словари полей совместимы</p>
+<p>(<code>objects</code>, <code>object_dependencies</code>), ключ — <code>name</code> + <code>kind</code>. Копии <code>objects.db</code> есть в</p>
+<p><code>C:\AIS\AI\Prod\archives\AIS-OBJECTS-UNIFY\2026_10_18__01_04</code> и <code>...__07_29</code>.</p>
+<br>
+<p>Проверка записи в слой совместимости (для конвейера и MCP) — <code>AisObjectsUnify write-test</code></p>
+<p>(вставки в транзакции с откатом: подтверждает, что писатели работают и канонические</p>
+<p>таблицы обновляются через триггеры).</p>
+<br>
+</body></html>

@@ -9,10 +9,13 @@
 
 ПРОДОБР (ПРОДолжение ОБРаботки) — WPF-окно для продолжения работы по утверждённому плану. Находит задачу в `pending-tasks.md` или `tasks/` со статусом [~] или [ ] и продолжает выполнение с последней незавершённой контрольной точки.
 
-**Файлы:**
-- `scripts\Show-ProdObr-GUI.ps1` — WPF-окно
-- `scripts\AutoTest-ProdObr.ps1` — автотест
+**Файлы (после S11 — Python, .ps1 выведены из эксплуатации):**
+- `scripts\Show-ProdObr-GUI.py` — окно (tkinter), СТАНДАРТ3-контракт
+- `scripts\AutoTest-ProdObr.py` — автотест (полный цикл без GUI)
+- `scripts\AutoClick-ProdObr.py` — UI-тест кнопки (InvokePattern, без перемещения курсора)
 - `bin\Show-ProdObr.bat` — лаунчер
+
+**Журнал:** `C:\AIS\AI\Prod\logs\do\PRODOBR\` (НЕ `%TEMP%`) + событие ДО `last_event.json`.
 
 ---
 

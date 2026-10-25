@@ -1,4 +1,4 @@
-﻿# Руководство по TaskPlan — управление объёмными задачами
+# Руководство по TaskPlan — управление объёмными задачами
 
 ## Назначение
 
@@ -7,7 +7,7 @@ TaskPlan — сервис для управления планами объём�
 ## Архитектура
 
 ```
-Show-TaskPlanGUI.ps1   → ДО (WPF, 3 вкладки)
+Show-TaskPlanGUI.pyw   → ДО (WPF, 3 вкладки)
 TaskPlan-Tracker.ps1   → ядро: ПЛАН_РЕАЛИЗАЦИИ.txt + plan_state.json
 TaskPlan-Manager.ps1   → диспетчер: task_index.json
 TaskPlan-Tests.ps1     → 15 автотестов
@@ -18,7 +18,7 @@ TaskPlan-Tests.ps1     → 15 автотестов
 ### Запуск ДО
 ```powershell
 TaskPl
-powershell -NoLogo -File scripts\Show-TaskPlanGUI.ps1 -TaskName SYBASE-12345
+pythonw scripts\Show-TaskPlanGUI.pyw -TaskName SYBASE-12345
 ```
 
 ### Создание плана

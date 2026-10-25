@@ -439,6 +439,23 @@ def fmt_check(c):
     return f"{c['sid']} {c['kind']}{' ' + ' '.join(parts) if parts else ''}"
 
 
+# --- GOVT-08 §1: обязательные разделы спеки (для объёмных задач) -------------
+MANDATORY_SECTIONS = ("ИИ-технологии задачи", "Почему не существующий сервис")
+VOLUME_TASK_RE = re.compile(r"(SYBASE|SUPRT)-\d+", re.I)
+
+
+def check_sections(text, spec_path, strict=False):
+    """Возвращает (отсутствующие_разделы, строгий_режим).
+
+    GOVT-08 §1: для объёмных задач (ключ SYBASE-*/SUPRT-* или явный --strict-sections)
+    спека обязана содержать разделы «ИИ-технологии задачи» и «Почему не существующий сервис».
+    Для остальных спек отсутствие — предупреждение, а не ошибка.
+    """
+    missing = [s for s in MANDATORY_SECTIONS if s not in text]
+    is_volume = bool(VOLUME_TASK_RE.search(os.path.abspath(spec_path)))
+    return missing, bool(strict or is_volume)
+
+
 def main(argv=None):
     # конфиг читаем до разбора аргументов, чтобы --login и --config применялись верно
     cfg_arg = None
@@ -460,6 +477,8 @@ def main(argv=None):
     ap.add_argument("--login", help="логин (по умолчанию из настроек проекта)")
     ap.add_argument("--password", help="пароль (не попадает в отчёт; иначе AIS_SYBASE_PASSWORD / DPAPI)")
     ap.add_argument("--allow-skip", action="store_true", help="не считать SKIP ошибкой")
+    ap.add_argument("--strict-sections", action="store_true",
+                    help="обязательные разделы спеки (GOVT-08) обязательны даже для не-объёмных задач")
     ap.add_argument("--json", help="записать отчёт JSON в файл")
     args = ap.parse_args(argv)
     login = args.login or DEFAULT_LOGIN
@@ -492,6 +511,16 @@ def main(argv=None):
             print(f"  без автопроверки (принимаются вручную): {', '.join(uncovered)}")
         if orphan:
             print(f"  ВНИМАНИЕ: проверки на несуществующие сценарии: {', '.join(orphan)}")
+
+    sections_missing, sections_fail = check_sections(text, args.spec, args.strict_sections)
+    if sections_missing:
+        msg = "обязательные разделы (GOVT-08): отсутствуют — " + ", ".join(sections_missing)
+        if sections_fail:
+            print(f"  РАЗДЕЛЫ: FAIL — {msg}")
+        else:
+            print(f"  РАЗДЕЛЫ: предупреждение — {msg} (не объёмная задача: на код не влияет)")
+    else:
+        print("  РАЗДЕЛЫ: обязательные разделы (GOVT-08) на месте")
     if args.list:
         for c in checks:
             print(f"  [ ] {fmt_check(c)}")
@@ -529,18 +558,20 @@ def main(argv=None):
     n_fail = sum(r["status"] == "FAIL" for r in results)
     n_skip = sum(r["status"] == "SKIP" for r in results)
     print(f"ИТОГ: OK={n_ok} FAIL={n_fail} SKIP={n_skip}"
-          + (f"; покрытие сценариев: {len(covered)}/{len(scen_set)}" if scen_set else ""))
+          + (f"; покрытие сценариев: {len(covered)}/{len(scen_set)}" if scen_set else "")
+          + ("; разделы: FAIL (GOVT-08)" if sections_fail else ""))
 
     if args.json:
         report = {"spec": os.path.abspath(args.spec), "results": results,
                   "scenarios": scen_ids, "covered": covered, "uncovered": uncovered,
+                  "sections_missing": sections_missing, "sections_fail": sections_fail,
                   "ok": n_ok, "fail": n_fail, "skip": n_skip}
         os.makedirs(os.path.dirname(os.path.abspath(args.json)), exist_ok=True)
         with open(args.json, "w", encoding="utf-8") as f:
             json.dump(report, f, ensure_ascii=False, indent=2)
         print(f"Отчёт: {os.path.abspath(args.json)}")
 
-    if n_fail:
+    if n_fail or sections_fail:
         return EXIT_FAIL
     if n_skip and not args.allow_skip:
         return EXIT_FAIL

@@ -1,0 +1,153 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>Show-Abbreviations</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>Show-Abbreviations — справочник сокращений AIS</h1>
+<br>
+<p><strong>Короткое имя:</strong> <code>ABBRVI</code></p>
+<p><strong>Версия:</strong> 1.1.0 (2026-10-20, STANDART3)</p>
+<p><strong>Исполняемый файл:</strong> <code>C:\AIS\AI\Prod\scripts\Show-Abbreviations.exe</code></p>
+<p><strong>Исходники:</strong> <code>C:\AIS\AI\Prod\scripts\Show-Abbreviations-CS\</code></p>
+<br>
+<p>---</p>
+<br>
+<h2>Назначение</h2>
+<br>
+<p>Диалоговое окно (ДО) для просмотра и поиска сокращений, используемых в проекте AIS. Содержит:</p>
+<p>- каталоги рабочих папок (Current, Main, Ready_<em>, Git_</em> и др.);</p>
+<p>- серверы и базы данных (dev_golden, galaxy);</p>
+<p>- типы объектов (PBL, PBT, Procedure, View и др.);</p>
+<p>- статусы объектов (READY, NOT_READY, DIFF и др.);</p>
+<p>- утилиты (isql, pbldump, TortoiseMerge, VSS, TIKTOKEN);</p>
+<p>- команды VSS (Get, Status, Checkout, Checkin);</p>
+<p>- файлы конфигурации и скриптов;</p>
+<p>- термины и названия (PB, ПБ, SQL, VSS, RFC, Jira, Golden);</p>
+<p>- команды управления (GITHUB, ЦИКЛ, OUT, RR, ОБРВСЕ, СТАНДАРТ1, НОМ, МОРДА, ДО, СОКР, СОСТ, СВЕЖPB, OLDPB, СТАРТ, TaskPl, STELLS, FIXSHOW, ЗАПОМНИ, РАСКРЫТЬ, MSG, FIX, EDIT, ПБ, TODOWRITE, ПРОДОБР, ПАРОЛЬ, MD_SESS, ОТЧЁТ, ЦИКЛ N, TASK, СОХРАИС, СОХРПРОД, СТРАЖ, РЕЕСТР, ГОТОВ, OUTPL, OPTIMA, СБОРКА, DEBUG, MOVE_ARCH, ЭКСТРА);</p>
+<p>- проектные сокращения (SYBASE-<em>, SUPRT-</em>, BSI-<em>, TASK-</em>, комплекты задач, NEXT4, Katalog, MCPProxy, ST2, папки задач).</p>
+<br>
+<p>---</p>
+<br>
+<h2>Контракт CLI (СТАНДАРТ3, GOVT-02 §3)</h2>
+<br>
+<table><tr><th>Флаг</th><th>Назначение</th></tr><tr><td><code>--version</code></td><td>Вывести версию и дату сборки, код возврата 0</td></tr><tr><td><code>--help</code></td><td>Вывести справку по использованию, код возврата 0</td></tr><tr><td><code>--selftest</code></td><td>Проверить себя: окно строится, все элементы на месте, код возврата 0 (успех) или 4 (провал)</td></tr><tr><td><code>--autotest &lt;файл&gt;</code></td><td>Запуск сценария автотеста с проверками (assert_*)</td></tr><tr><td><code>--journal-dir &lt;каталог&gt;</code></td><td>Переопределить каталог технических журналов (по умолчанию <code>C:\AIS\AI\Prod\logs\do\Show-Abbreviations</code>)</td></tr><tr><td><code>--json</code></td><td>Машиночитаемый вывод журнала в формате JSON Lines (файл <code>tech_journal_&lt;штамп&gt;.jsonl</code>)</td></tr><tr><td><code>--quiet</code></td><td>Не выводить журнал в консоль (только в файл)</td></tr><tr><td><code>--no-topmost</code></td><td>Не поднимать окно поверх остальных (для автотестов)</td></tr></table>
+<br>
+<p><strong>Коды возврата:</strong></p>
+<p>- <code>0</code> — успех</p>
+<p>- <code>1</code> — ошибка выполнения (в т.ч. провал проверок автотеста)</p>
+<p>- <code>2</code> — ошибка аргументов</p>
+<p>- <code>3</code> — отказ (сработал guard)</p>
+<p>- <code>4</code> — не прошёл <code>--selftest</code></p>
+<p>- <code>5</code> — таймаут</p>
+<br>
+<p>---</p>
+<br>
+<h2>Технический журнал</h2>
+<br>
+<p><strong>Каталог:</strong> <code>C:\AIS\AI\Prod\logs\do\Show-Abbreviations\</code></p>
+<p><strong>Формат файла:</strong> <code>tech_journal_ГГГГММДД_ЧЧММСС.log</code></p>
+<p><strong>Формат строки:</strong> <code>[ЧЧ:ММ:СС.ммм] [УРОВЕНЬ] сообщение</code></p>
+<p><strong>Уровни:</strong> <code>DEBUG</code>, <code>INFO</code>, <code>CLICK</code>, <code>AUTOTEST</code>, <code>WARN</code>, <code>ERROR</code></p>
+<p><strong>Ротация:</strong> последние 5 файлов (старые удаляются при запуске)</p>
+<p><strong>JSON Lines:</strong> при флаге <code>--json</code> создаётся параллельный файл <code>.jsonl</code></p>
+<p><strong>Секреты:</strong> пароли логируются как <code>pwd=***</code> (в данном ДО паролей нет)</p>
+<br>
+<p><strong>Обязательные записи при запуске:</strong></p>
+<p>- <code>Window constructed</code></p>
+<p>- <code>EXE path: &lt;путь к папке exe&gt;</code></p>
+<p>- <code>Args: &lt;аргументы командной строки&gt;</code></p>
+<p>- <code>Loaded N tabs</code> — количество загруженных вкладок</p>
+<br>
+<p><strong>Обязательные записи при работе:</strong></p>
+<p>- <code>[CLICK] &lt;close|refresh|min|max|down|up&gt;</code> — клики по кнопкам</p>
+<p>- <code>[ERROR] &lt;описание&gt;</code> — ошибки</p>
+<p>- <code>[INFO] SizeChanged: WxH</code> — изменение размера окна</p>
+<br>
+<p>---</p>
+<br>
+<h2>Автотест (СТАНДАРТ3 §4)</h2>
+<br>
+<p><strong>Сценарий:</strong> <code>C:\AIS\AI\Prod\scripts\autotest\Show-Abbreviations.autotest</code></p>
+<p><strong>Трасса:</strong> <code>autotest_trace.json</code> в каталоге журнала</p>
+<br>
+<p><strong>Три этапа:</strong></p>
+<p>1. <strong>Открытие</strong> — проверка, что окно построено, журнал создан, элементы на месте</p>
+<p>2. <strong>Новая функциональность</strong> — поиск по сокращениям, навигация вниз/вверх</p>
+<p>3. <strong>Регрессия</strong> — обновление данных, изменение размера окна, закрытие</p>
+<br>
+<p><strong>Доступные проверки (assert):</strong></p>
+<p>- <code>assert_visible &lt;имя_элемента&gt;</code> — элемент виден</p>
+<p>- <code>assert_text &lt;имя&gt;=&lt;значение&gt;</code> — текст элемента совпадает</p>
+<p>- <code>assert_rows &lt;N&gt;</code> — общее число строк данных</p>
+<p>- <code>assert_log &lt;УРОВЕНЬ&gt;=&lt;подстрока&gt;</code> — запись в журнале</p>
+<p>- <code>assert_file &lt;путь&gt;</code> — файл существует</p>
+<p>- <code>assert_exit &lt;код&gt;</code> — ожидаемый код возврата</p>
+<br>
+<p>---</p>
+<br>
+<h2>Дизайн (СТАНДАРТ2)</h2>
+<br>
+<p>- Окно без рамки (<code>WindowStyle=None</code>, <code>AllowsTransparency=True</code>)</p>
+<p>- Закруглённые углы (радиус 18 px), тень <code>DropShadowEffect</code></p>
+<p>- Цветовая схема: фон <code>#E8ECF0</code>, рамка <code>#1A3A60</code>, заголовок <code>#807080B0</code></p>
+<p>- Кнопки управления окном: минимизация (━), максимизация (☐), закрытие (✕)</p>
+<p>- Кнопки действий: стиль <code>Glossy3DButtonSmall</code> (овальные, 3D-градиент)</p>
+<p>- Поле поиска с закруглёнными краями</p>
+<p>- Вкладки с данными в <code>DataGrid</code> (читаемые, с прокруткой)</p>
+<p>- Панель деталей строки с полным путем к файлу</p>
+<br>
+<p>---</p>
+<br>
+<h2>Горячие клавиши и управление</h2>
+<br>
+<table><tr><th>Действие</th><th>Клавиша / Клик</th></tr><tr><td>Перетаскивание окна</td><td>ЛКМ по заголовку</td></tr><tr><td>Развёрнуть/свернуть</td><td>Двойной клик по заголовку</td></tr><tr><td>Закрытие</td><td>Кнопка ✕ или кнопка &#171;Закрыть&#187;</td></tr><tr><td>Поиск</td><td>Ввод текста в поле &#171;Поиск&#187;</td></tr><tr><td>Следующее совпадение</td><td>Кнопка ▼</td></tr><tr><td>Предыдущее совпадение</td><td>Кнопка ▲</td></tr><tr><td>Обновление данных</td><td>Кнопка &#171;Обновить&#187; (запускает <code>update_abbreviations.py</code>)</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>Сборка</h2>
+<br>
+<pre>
+cd C:\AIS\AI\Prod\scripts\Show-Abbreviations-CS
+
+dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true
+
+</pre>
+<br>
+<p>Результат: <code>bin\Release\net6.0-windows\win-x64\publish\Show-Abbreviations.exe</code></p>
+<p>Копируется в: <code>C:\AIS\AI\Prod\scripts\Show-Abbreviations.exe</code> (предыдущая версия сохраняется как <code>.bak_&lt;дата&gt;</code>)</p>
+<br>
+<p><strong>Перед сборкой ОБЯЗАТЕЛЬНО закрыть запущенный экземпляр:</strong></p>
+<pre>
+Get-Process Show-Abbreviations | Stop-Process -Force
+
+Start-Sleep -Milliseconds 400
+
+</pre>
+<br>
+<p>---</p>
+<br>
+<h2>Проверка приёмки (DoKit)</h2>
+<br>
+<pre>
+python C:\AIS\AI\Service\services\DoKit\docheck.py --name Show-Abbreviations --run
+
+</pre>
+<br>
+<p>Ожидаемый результат: <strong>ПРОЙДЕНО: 12 | НЕ ПРОЙДЕНО: 0</strong>, ИТОГ: ОК</p>
+<br>
+<p>---</p>
+<br>
+<h2>Зависимости</h2>
+<br>
+<p>- .NET 6.0 Runtime (Windows)</p>
+<p>- Python 3.x (для кнопки &#171;Обновить&#187; — скрипт <code>update_abbreviations.py</code>)</p>
+<p>- Файл данных: <code>C:\AIS\AI\Prod\config\abbreviations_data.json</code></p>
+<br>
+<p>---</p>
+<br>
+<h2>История изменений</h2>
+<br>
+<table><tr><th>Версия</th><th>Дата</th><th>Изменения</th></tr><tr><td>1.0.0</td><td>2026-10-19</td><td>Первая версия (PowerShell)</td></tr><tr><td>1.1.0</td><td>2026-10-20</td><td>Перевод на C# WPF, контракт СТАНДАРТ3 (GOVT-02): CLI, журнал, автотест с проверками, документация тройного формата</td></tr></table>
+</body></html>

@@ -5,100 +5,106 @@ h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px
 pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
 table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
 th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
-<h1>МОРДА2 — главное окно подготовки релизов</h1>
+<h1>МОРДА2 — главное окно подготовки релизов (СТАНДАРТ3, Python/tkinter)</h1>
 <br>
-<p>&gt; <strong>Версия:</strong> 1.0 от 07.08.2026</p>
+<p>&gt; <strong>Версия:</strong> 2.0 от 21.10.2026 (перенос с PowerShell на Python)</p>
 <p>&gt; <strong>Родительский том:</strong> <a href="../master-index.md">Главный том документации</a></p>
+<p>&gt; Связанный документ: <a href="morda.md">МОРДА</a></p>
 <br>
 <p>---</p>
 <br>
 <h2>1. Назначение</h2>
 <br>
-<p>МОРДА2 (СТАНДАРТ2) — главное WPF-окно автоматизации подготовки релизов AIS. Предоставляет 19 операций, панель параметров, прогресс-бары и окно результата.</p>
+<p>МОРДА2 (заголовок окна &#171;МОРДА — Подготовка релизов&#187;) — главное окно автоматизации</p>
+<p>подготовки релизов AIS (СТАНДАРТ2-стиль). Предоставляет 18 операций, панель параметров,</p>
+<p>прогресс-бары и окно результата. С 21.10.2026 окно реализовано на Python/tkinter</p>
+<p>(контракт СТАНДАРТ3); старый WPF-эталон на PowerShell сохранён в карантине.</p>
 <br>
-<p><strong>Файл:</strong> <code>bin\Prod-GUI_STANDART2.ps1</code> (1664 строки)</p>
-<p><strong>Хелперы:</strong> <code>scripts\Standard2-Helpers.ps1</code> (600 строк)</p>
-<p><strong>Техжурнал:</strong> <code>%TEMP%\tech_journal_*.log</code></p>
+<p><strong>Файлы:</strong></p>
+<br>
+<table><tr><th>Файл</th><th>Назначение</th></tr><tr><td><code>C:\AIS\AI\Prod\bin\Prod-GUI_STANDART2.pyw</code></td><td>Точка входа окна (запуск без консоли, pythonw)</td></tr><tr><td><code>C:\AIS\AI\Prod\bin\Prod-GUI_STANDART2.bat</code></td><td>Бат-лаунчер (Windows-1251, вызывает .pyw)</td></tr><tr><td><code>C:\AIS\AI\Prod\bin\Prod-GUI_STANDART2.vbs</code></td><td>VBS-лаунчер (Shell.Application, вызывает .pyw)</td></tr><tr><td><code>C:\AIS\AI\Prod\scripts\Prod-GUI_STANDART2.py</code></td><td>Тонкая точка входа (вызов <code>morda_common.run_app</code>)</td></tr><tr><td><code>C:\AIS\AI\Prod\scripts\morda_common.py</code></td><td>Ядро окна: CLI, журнал, UI, автотест-движок, крипто (AES-256/DPAPI)</td></tr><tr><td><code>C:\AIS\AI\Prod\scripts\morda_ops.py</code></td><td>18 операций: карточки, обработчики, маршрутизация</td></tr><tr><td><code>C:\AIS\AI\Prod\scripts\Show-Morda.py</code></td><td>Лаунчер с событием ДО (предпочитает .pyw, .ps1 — фолбэк)</td></tr><tr><td><code>C:\AIS\AI\Prod\bin\Prod-GUI_STANDART2.ps1.deprecated</code></td><td>Карантин старого WPF-эталона (восстановление из него)</td></tr></table>
+<br>
+<p><strong>Техжурнал:</strong> <code>C:\AIS\AI\Prod\logs\do\МОРДА2\</code> (tech_journal_*.log, autotest_trace.json, last_event.json).</p>
+<p><strong>Совместимость 1 релиз:</strong> команда ОБР читает старые <code>%TEMP%\tech_journal_*.log</code> флагом <code>--legacy</code>.</p>
 <br>
 <p>---</p>
 <br>
-<h2>2. Структура окна (сверху вниз)</h2>
-<br>
-<table><tr><th>Ряд</th><th>Элемент</th><th>Назначение</th></tr><tr><td>0</td><td>ComboBox <code>cmbOp</code></td><td>Выбор операции (19 пунктов)</td></tr><tr><td>0</td><td><code>txtDesc</code></td><td>Описание выбранной операции</td></tr><tr><td>1</td><td><code>ParamsPanel</code></td><td>Динамическая панель параметров</td></tr><tr><td>2</td><td><strong>ПБ</strong> (2 уровня)</td><td>Верхний (типы), нижний (объекты)</td></tr><tr><td>3</td><td>Кнопки</td><td>Выполнить, История, Выход</td></tr></table>
-<br>
-<p>---</p>
-<br>
-<h2>3. Прогресс-бары (ПБ)</h2>
-<br>
-<h3>3.1. Дизайн</h3>
-<br>
-<p>Стиль: <strong>GlossyProgress</strong> (как в Prod-GUI.ps1):</p>
-<p>- Вертикальный градиент <code>#2A5080 → #87CEEB</code></p>
-<p>- Скругление 5px, глянцевый блик</p>
-<p>- Высота 14px</p>
-<p>- Лейблы слева (140px, Foreground <code>#4A5568</code>)</p>
-<p>- Фон панели: <code>#E2E8F0</code>, верхняя граница <code>#CBD5E0</code></p>
-<br>
-<h3>3.2. Механизм передачи данных</h3>
+<h2>2. Контракт СТАНДАРТ3 (CLI)</h2>
 <br>
 <pre>
-# Синхронизированные хеши (общие для UI-потока и Runspace)
+python C:\AIS\AI\Prod\scripts\Prod-GUI_STANDART2.py [--version] [--help] [--selftest]
 
-$syncPhase = [hashtable]::Synchronized(@{Value=0; Text=&#39;&#39;})
-
-$syncStep  = [hashtable]::Synchronized(@{Value=0; Text=&#39;&#39;})
-
-
-
-# Хендлер операции (в Runspace)
-
-$script:PhaseProgress.Value = 50
-
-$script:PhaseProgress.Text = &quot;Тип: Процедуры&quot;
-
-
-
-# UI-таймер (чтение напрямую, каждые 300мс)
-
-$script:PhaseBar.Value = $script:PhaseProgress.Value
-
-$script:PhaseLabel.Text = $script:PhaseProgress.Text
+       [--autotest &lt;файл&gt;] [--json] [--journal-dir &lt;папка&gt;] [--quiet] [--no-topmost]
 
 </pre>
 <br>
-<p><strong>Нижний ПБ</strong> стартует в <code>IsIndeterminate = true</code> (бегущая полоса) и переключается в обычный режим при получении <code>StepProgress.Value &gt; 0</code>.</p>
+<table><tr><th>Параметр</th><th>Действие</th></tr><tr><td><code>--version</code></td><td>Версия окна (<code>2.0.0-py</code>) и код 0</td></tr><tr><td><code>--help</code></td><td>Справка по CLI</td></tr><tr><td><code>--selftest</code></td><td>12 проверок (журнал, config, крипто, 18 операций, tkinter, маска секретов); код 0 + <code>autotest_trace.json</code></td></tr><tr><td><code>--autotest &lt;файл&gt;</code></td><td>Сценарий автотеста (<code>scripts\autotest\Prod-GUI_STANDART2.autotest</code>)</td></tr><tr><td><code>--json</code></td><td>JSON-формат журнала</td></tr><tr><td><code>--journal-dir &lt;папка&gt;</code></td><td>Свой каталог журнала</td></tr><tr><td><code>--quiet</code></td><td>Тихий режим (в консоль не печатается)</td></tr><tr><td><code>--no-topmost</code></td><td>Без режима &#171;поверх всех окон&#187;</td></tr></table>
+<br>
+<p><strong>Маска секретов:</strong> пароли в журнале заменяются на <code>pwd=***</code> (проверяется selftest и docheck).</p>
 <br>
 <p>---</p>
 <br>
-<h2>4. 19 операций</h2>
+<h2>3. Структура окна (сверху вниз)</h2>
 <br>
-<table><tr><th>№</th><th>Имя</th><th>Русское название</th><th>Пароль</th><th>Обработчик</th></tr><tr><td>0</td><td>Settings</td><td>Настройки параметров</td><td>нет</td><td><code>Invoke-OpSettings</code></td></tr><tr><td>1</td><td>Run Tests</td><td>Запуск тестов</td><td>нет</td><td><code>Invoke-OpRunTests</code></td></tr><tr><td>2</td><td>Export Service</td><td>Export Service</td><td>нет</td><td><code>Invoke-OpExportService</code></td></tr><tr><td>3</td><td>Collect PROD Objects</td><td>Собрать объекты для ПРОД</td><td>нет</td><td><code>Invoke-OpCollectProd</code></td></tr><tr><td>4</td><td>Export PB</td><td>Выгрузка PB</td><td>нет</td><td><code>Invoke-OpExportPb</code></td></tr><tr><td>5</td><td>Compare PB</td><td>Сравнение PB</td><td>нет</td><td><code>Invoke-OpComparePb</code></td></tr><tr><td>6</td><td><strong>SQL Export</strong></td><td>Выгрузка SQL</td><td><strong>да</strong></td><td><code>Invoke-OpSqlExport</code></td></tr><tr><td>7</td><td>Compare SQL</td><td>Сравнение SQL</td><td><strong>да</strong></td><td><code>Invoke-OpCompareSql</code></td></tr><tr><td>8</td><td>Compare &amp; Verify</td><td>Сравнение и проверка</td><td><strong>да</strong></td><td><code>Invoke-OpCompareVerify</code></td></tr><tr><td>9</td><td>Create RFC</td><td>Создание RFC в Jira</td><td><strong>да</strong></td><td><code>Invoke-OpCreateRfc</code></td></tr><tr><td>10</td><td>Jira Release Comment</td><td>Комментарий в Jira</td><td><strong>да</strong></td><td><code>Invoke-OpJiraComment</code></td></tr><tr><td>11</td><td>VSS: Get Latest</td><td>VSS: Получить</td><td>нет</td><td><code>Invoke-OpVssGetLatest</code></td></tr><tr><td>12</td><td>VSS: Check Status</td><td>VSS: Статус</td><td>нет</td><td><code>Invoke-OpVssCheckStatus</code></td></tr><tr><td>13</td><td>VSS: Who Is Using</td><td>VSS: Кто использует</td><td>нет</td><td><code>Invoke-OpVssWhoIsUsing</code></td></tr><tr><td>14</td><td>VSS: Checkout</td><td>VSS: Извлечь</td><td>нет</td><td><code>Invoke-OpVssCheckout</code></td></tr><tr><td>15</td><td>VSS: Checkin</td><td>VSS: Сохранить</td><td>нет</td><td><code>Invoke-OpVssCheckin</code></td></tr><tr><td>16</td><td>VSS: Undo Check Out</td><td>VSS: Отмена</td><td>нет</td><td><code>Invoke-OpVssUndo</code></td></tr><tr><td>17</td><td>VSS: Object History</td><td>VSS: История</td><td>нет</td><td><code>Invoke-OpVssHistory</code></td></tr></table>
+<table><tr><th>Ряд</th><th>Элемент</th><th>Назначение</th></tr><tr><td>0</td><td>Список операций + поиск</td><td>Выбор операции (18 пунктов), фильтр <code>set_search</code></td></tr><tr><td>0</td><td>Описание</td><td>Описание выбранной операции</td></tr><tr><td>1</td><td>Панель параметров</td><td>Динамическая панель полей/чекбоксов (+ поле пароля)</td></tr><tr><td>2</td><td><strong>ПБ</strong> (2 уровня)</td><td>Верхний (фазы), нижний (шаги)</td></tr><tr><td>3</td><td>Кнопки</td><td>Выполнить (Сохранить), История, Выход</td></tr></table>
 <br>
-<p>---</p>
-<br>
-<h2>5. Ключевые технические решения</h2>
-<br>
-<h3>5.1. Асинхронное выполнение (Runspace)</h3>
-<br>
-<p>Операции выполняются в фоновом Runspace через <code>Start-OpAsync</code>, НЕ блокируя UI-поток. DispatcherTimer опрашивает завершение и прогресс каждые 300мс.</p>
-<br>
-<h3>5.2. Синхронизированные хеши для ПБ</h3>
-<br>
-<p>Вместо <code>SessionStateProxy.GetVariable</code> (возвращает копию) используются <code>[hashtable]::Synchronized()</code> — единый объект в памяти для UI и Runspace. Любое изменение мгновенно видно.</p>
-<br>
-<h3>5.3. Защита от мультиэкземплярности</h3>
-<br>
-<p>При запуске проверяется <code>MainWindowTitle = &quot;МОРДА — Подготовка релизов&quot;</code>. Второй экземпляр не создаётся (<code>exit 0</code>).</p>
-<br>
-<h3>5.4. Скругление углов и перетаскивание</h3>
-<br>
-<p>C# <code>RoundedWindow</code> (CreateRoundRectRgn, SetWindowRgn, радиус 36). Перетаскивание через <code>WM_NCHITTEST</code> (зона заголовка Y &lt; 42px).</p>
+<p>Прогресс передаётся маркерами <code>###PHASE###&lt;фаза&gt;|&lt;процент&gt;</code> и <code>###STEP###&lt;шаг&gt;|&lt;всего&gt;###</code></p>
+<p>из обработчиков операций (в Python — из дочерних процессов в реальном времени).</p>
 <br>
 <p>---</p>
 <br>
-<h2>6. Плагины и расширения</h2>
+<h2>4. 18 операций</h2>
 <br>
-<table><tr><th>Плагин</th><th>Назначение</th></tr><tr><td><code>@betterspec/opencode</code></td><td>Улучшенная спецификация промптов</td></tr><tr><td><code>@relf108/opencode-watchdog</code></td><td>Защита правок (scope, baseline, commit gate)</td></tr><tr><td><code>save-prompts.js</code></td><td>Автосохранение промптов</td></tr><tr><td><code>russian-compaction.js</code></td><td>Сводки сессий на русском</td></tr><tr><td><code>claude-code.js</code></td><td>Интеграция с Claude Code для PB/SQL</td></tr><tr><td><code>loop-guard.js</code></td><td>Защита от бесконечных циклов</td></tr><tr><td><code>task-progress.js</code></td><td>Отслеживание прогресса</td></tr></table>
+<p>Состав операций идентичен окну МОРДА (общий модуль <code>morda_ops.py</code>):</p>
+<p>Settings, Run Tests, Export Service, Collect PROD Objects, Export PB, Compare PB,</p>
+<p>SQL Export, Compare SQL, Compare &amp; Verify, Create RFC, Jira Release Comment и</p>
+<p>6 VSS-операций + VSS: Object History.</p>
+<br>
+<p>Полная таблица маршрутов и правил — в документе <a href="morda.md">МОРДА</a>, раздел 3.</p>
+<br>
+<p>---</p>
+<br>
+<h2>5. Ключевые технические решения (перенос)</h2>
+<br>
+<h3>5.1. Асинхронное выполнение</h3>
+<br>
+<p>Операции выполняются в дочернем процессе (<code>subprocess.Popen</code>, чтение stdout построчно),</p>
+<p>UI-поток tkinter не блокируется: кнопка &#171;Выполнить&#187; переключается в состояние &#171;занята&#187;.</p>
+<br>
+<h3>5.2. Единое ядро с окном МОРДА</h3>
+<br>
+<p><code>morda_common.py</code> + <code>morda_ops.py</code> — общие для обоих окон; различия только в <code>do_name</code></p>
+<p>(&#171;МОРДА&#187;/&#171;МОРДА2&#187;), заголовке и каталоге журнала. Selftest и автотест-движок — общий.</p>
+<br>
+<h3>5.3. Крипто и маска секретов</h3>
+<br>
+<p>Пароли хранятся в <code>config.json</code>/<code>.local_secrets.json</code> в зашифрованном виде; формат</p>
+<p>DPAPI или AES-256 CBC/PKCS7 определяется автоматически по заголовку блоба. Значения</p>
+<p>паролей регистрируются через <code>add_secret</code> и заменяются на <code>pwd=***</code> во всём выводе.</p>
+<br>
+<h3>5.4. Мультиэкземплярность</h3>
+<br>
+<p>Заголовок &#171;МОРДА — Подготовка релизов&#187; уникален для МОРДА2 — второй экземпляр не создаётся.</p>
+<br>
+<h3>5.5. Легаси-вызовы PowerShell</h3>
+<br>
+<p>Существующие <code>.ps1</code> не расширяются и вызываются строго <code>powershell -NoLogo -File</code></p>
+<p>(без <code>-NoProfile</code> и без <code>-ExecutionPolicy Bypass</code> — правила проекта, Bug-046/антивирус).</p>
+<br>
+<p>---</p>
+<br>
+<h2>6. Автотесты</h2>
+<br>
+<p><strong>Selftest</strong> (12 проверок): журнал ДО, формат строки, каталог вне %TEMP%, config.json,</p>
+<p>мастер-ключ DPAPI, пароль синхбазы AES, 18 операций, уникальность имён, маска <code>pwd=***</code>,</p>
+<p>tkinter, контракт CLI.</p>
+<br>
+<p><strong>Сценарий:</strong> <code>C:\AIS\AI\Prod\scripts\autotest\Prod-GUI_STANDART2.autotest</code> (19 команд, только UI-проверки):</p>
+<p>открытие окна, <code>expect_ops 18</code>, выбор операций 0/3/6/17 с <code>check_fields</code>, поиск,</p>
+<p><code>check_overlap</code>, скриншот, журнал, <code>exit_ok</code>.</p>
+<br>
+<p>Запуск: <code>python C:\AIS\AI\Prod\scripts\Prod-GUI_STANDART2.py --autotest C:\AIS\AI\Prod\scripts\autotest\Prod-GUI_STANDART2.autotest</code></p>
+<p>(реальные операции НЕ выполняются).</p>
 <br>
 <p>---</p>
 <br>

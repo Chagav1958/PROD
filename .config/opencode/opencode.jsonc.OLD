@@ -1,0 +1,128 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "disabled_providers": ["anthropic"],
+  "permissions": [
+    { "action": "edit", "resource": "*.ps1", "effect": "deny" }
+  ],
+  "providers": {
+    "google": {
+      "settings": {
+        "apiKey": "{file:~/.ais-secrets/opencode/google_api_key.txt}"
+      }
+    },
+    "opencode": {
+      "name": "OpenCode",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "apiKey": "{file:~/.ais-secrets/opencode/personal_opencode_api_key.txt}",
+        "baseURL": "https://api.opencode.ai/v1"
+      },
+      "models": {
+        "nemotron-3-ultra-free": {
+          "name": "Nemotron 3 Ultra Free",
+          "capabilities": { "tools": true, "input": ["text"], "output": ["text"] }
+        },
+        "nemotron-3.5-lightning-free": {
+          "name": "Nemotron 3.5 Lightning Free",
+          "capabilities": { "tools": true, "input": ["text"], "output": ["text"] }
+        }
+      }
+    },
+    "opencode-go": {
+      "name": "OpenCode Go",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "apiKey": "{file:~/.ais-secrets/opencode/go_api_key.txt}",
+        "baseURL": "https://api.opencode.ai/v1"
+      },
+      "models": {
+        "claude-haiku-5-5": {
+          "name": "Claude Haiku 5.5",
+          "capabilities": { "tools": true, "input": ["text"], "output": ["text"] }
+        },
+        "deepseek-v4-pro": {
+          "name": "DeepSeek V4 Pro",
+          "capabilities": { "tools": true, "input": ["text"], "output": ["text"] }
+        },
+        "minimax-m3": {
+          "name": "Minimax M3",
+          "capabilities": { "tools": true, "input": ["text"], "output": ["text"] }
+        },
+        "qwen3.8-max": {
+          "name": "Qwen 3.8 Max",
+          "capabilities": { "tools": true, "input": ["text"], "output": ["text"] }
+        }
+      }
+    }
+  },
+  "model": "opencode/nemotron-3-ultra-free",
+  "small_model": "opencode/nemotron-3.5-lightning-free",
+  "snapshots": false,
+  "watcher": {
+    "ignore": [
+      "**/bin/**",
+      "**/obj/**",
+      "**/node_modules/**",
+      "**/.venv/**",
+      "**/__pycache__/**",
+      "**/.git/**",
+      "**/Prod/**",
+      "C:/AIS/AI/Prod/**",
+      "C:\\AIS\\AI\\Prod\\**"
+    ]
+  },
+  "mcp": {
+    "atlassian": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/atlassian",
+      "enabled": true
+    },
+    "sybase-docs": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/sybase-docs",
+      "enabled": true
+    },
+    "rules-mcp": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/rules-mcp",
+      "enabled": true
+    },
+    "ais-objects": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/ais-objects",
+      "enabled": true
+    },
+    "ais-catalog": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/ais-catalog",
+      "enabled": true
+    },
+    "opencode-mcp": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/opencode-mcp",
+      "enabled": true
+    },
+    "ai-agents": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/ai-agents",
+      "enabled": true
+    },
+    "ews": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/ews",
+      "enabled": true,
+      "timeout": 120000
+    },
+    "konflikt": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/konflikt",
+      "enabled": true
+    }
+  },
+  "lsp": {
+    "pb_lsp": {
+      "command": ["C:\\AIS\\AI\\PB_LSP\\bin\\LspProxy.exe", "--pipe"],
+      "extensions": [".srw", ".sru", ".srd", ".srf", ".srm", ".srs", ".sql"]
+    }
+  }
+}

@@ -1,0 +1,66 @@
+# OPTIMA автотест — 3 этапа: открытие → новая функциональность → регрессия
+# Формат: команда [аргумент] | ассерты: assert_*
+# Запуск: Optima.exe --autotest "C:\AIS\AI\Prod\scripts\autotest\Optima.autotest" --json --journal-dir "C:\AIS\AI\Prod\logs\do\Optima"
+
+# === ЭТАП 1: ОТКРЫТИЕ ===
+log === ЭТАП 1: ПРОВЕРКА ОТКРЫТИЯ ОКНА ===
+assert_visible btnRun
+assert_visible btnCopy
+assert_visible btnCancel
+assert_visible cmbMode
+assert_visible txtTask
+assert_visible txtResult
+assert_visible pb1
+assert_visible pb2
+assert_text cmbMode=analyze — оценка каталога и рекомендации
+assert_rows 4
+assert_log INFO=Window constructed
+assert_log INFO=EXE path:
+assert_log INFO=Args:
+log Открытие окна пройдено
+
+# === ЭТАП 2: НОВАЯ ФУНКЦИОНАЛЬНОСТЬ (запуск analyze без --check) ===
+log === ЭТАП 2: ЗАПУСК analyze (без live-проверки) ===
+click run
+wait 5000
+assert_log INFO=Run completed
+assert_text txtResult=Оценка доступных LLM
+assert_file C:\AIS\AI\Prod\logs\do\Optima\tech_journal_*.log
+log Анализ без live-проверки пройден
+
+# === ЭТАП 3: РЕГРЕССИЯ (запуск analyze С --check, копирование, смена режима) ===
+log === ЭТАП 3: РЕГРЕССИЯ ===
+# Проверка смены режима
+set_mode 1
+assert_text cmbMode=da — переход на оптимальную LLM (OPTIMA ДА)
+set_mode 2
+assert_text cmbMode=net — ночной автономный прогон (OPTIMA НЕТ)
+set_mode 3
+assert_text cmbMode=check — live-переоценка + рекомендации
+set_mode 0
+assert_text cmbMode=analyze — оценка каталога и рекомендации
+
+# Проверка ввода задачи
+set_task Test spec for regression
+assert_text txtTask=Test spec for regression
+
+# Запуск с --check (live проверка может быть медленной, поэтому короткое ожидание)
+click run
+wait 3000
+assert_log INFO=Run completed
+
+# Копирование в буфер
+click copy
+wait 500
+assert_log INFO=Report copied to clipboard
+
+# Проверка ресайза
+resize 900,700
+wait 200
+assert_log INFO=SizeChanged:
+
+# Закрытие
+click cancel
+assert_log CLICK=cancel
+assert_exit 0
+log === АВТОТЕСТ ЗАВЕРШЁН УСПЕШНО ===

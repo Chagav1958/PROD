@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -37,6 +38,8 @@ namespace Show_TimeFIX
         private DateTime _currentWeekStart;
         private EwsService _ews = new();
         private List<CalendarEntryEx> _events = new();
+        private string _ewsError = "";
+        private bool _ewsBusy;
         private HashSet<string> _confirmed = new();
         private readonly Canvas[] _dayCanvases = new Canvas[5];
         private bool _gridReady;
@@ -46,6 +49,7 @@ namespace Show_TimeFIX
         private List<JiraIssue> _kanban = new();
         private readonly System.Collections.ObjectModel.ObservableCollection<TimeEntry> _dayRows = new();
         private readonly System.Collections.ObjectModel.ObservableCollection<MappingRule> _ruleRows = new();
+        private readonly System.Collections.ObjectModel.ObservableCollection<TaskDefaultComment> _taskCommentRows = new();
         private List<int> _weekWorkIdx = new();
         /// <summary>Режим проверки разметки: создаётся окно, но пропускаются EWS/автопроверки.</summary>
         public static bool UiCheckMode = false;
@@ -66,10 +70,10 @@ namespace Show_TimeFIX
             InitEntryUi();
             _currentWeekStart = GetWeekStart(DateTime.Now);
             UpdatePeriodLabel();
-            _ews.Initialize();
-            var loaded = LoadCalendar();
-            BuildGrid(loaded);
-            if (!SkipAutoCheck) CheckDailyAis();
+            // Сетку строим сразу, не дожидаясь сети. Данные календаря грузим в фоне —
+            // раньше синхронный вызов EWS на потоке интерфейса «подвешивал» ДО.
+            BuildGrid(false);
+            ReloadEwsAsync(false, startup: true);
         }
 
         private DateTime GetWeekStart(DateTime dt)
@@ -87,11 +91,43 @@ namespace Show_TimeFIX
         private bool LoadCalendar()
         {
             _events.Clear();
-            if (!_ews.IsInitialized) return false;
+            _ewsError = "";
+            if (!_ews.IsInitialized)
+            {
+                _ewsError = string.IsNullOrEmpty(_ews.LastError) ? "нет подключения к Exchange" : _ews.LastError;
+                return false;
+            }
             _events = _ews.GetCalendar(_currentWeekStart);
+            _ewsError = _ews.LastError;
             int accepted = _events.Count(e => e.ResponseType == MeetingResponseType.Accept);
             Log("INFO", $"Loaded {_events.Count} events (accepted: {accepted})");
             return true;
+        }
+
+        /// <summary>
+        /// Перезагрузка календаря в фоновом потоке с обновлением интерфейса через Dispatcher.
+        /// Поток интерфейса не блокируется даже при недоступном сервере EWS (ДО не «зависает»).
+        /// </summary>
+        private void ReloadEwsAsync(bool synced, bool startup = false)
+        {
+            if (_ewsBusy) return;
+            _ewsBusy = true;
+            lblStatus.Text = "Календарь: загрузка…";
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                if (!_ews.IsInitialized) _ews.Initialize();
+                LoadCalendar();
+                if (startup && !SkipAutoCheck) CheckDailyAis();
+                Dispatcher.Invoke(() =>
+                {
+                    _ewsBusy = false;
+                    Rebuild();
+                    UpdateStatus();
+                    lblStatus.Text += (synced
+                        ? $"   |   Синхр. EWS: {DateTime.Now:HH:mm:ss}"
+                        : $"   |   Обновлено: {DateTime.Now:HH:mm:ss}");
+                });
+            });
         }
 
         private void BuildGrid(bool loaded)
@@ -458,8 +494,8 @@ namespace Show_TimeFIX
                 if (!_ews.IsInitialized) return;
                 bool found = _ews.HasEventToday("дейли") || _ews.HasEventToday("Daily") || _ews.HasEventToday("AIS");
                 if (found) { Log("AUTO", "Daily AIS уже есть"); return; }
-                var r = MessageBox.Show("Сегодня нет 'Daily AIS'. Создать?", "Авто-проверка",
-                    MessageBoxButton.YesNo, MessageBoxImage.Question);
+                var r = Dispatcher.Invoke(() => MessageBox.Show("Сегодня нет 'Daily AIS'. Создать?", "Авто-проверка",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question));
                 if (r == MessageBoxResult.Yes)
                 {
                     var dt = new DateTime(now.Year, now.Month, now.Day, 9, 30, 0);
@@ -473,26 +509,19 @@ namespace Show_TimeFIX
         private void BtnRefresh_Click(object sender, RoutedEventArgs e)
         {
             Log("CLICK", "refresh");
-            if (!_ews.IsInitialized) _ews.Initialize();
-            LoadCalendar();
-            Rebuild();
-            UpdateStatus();
-            lblStatus.Text += $"   |   Обновлено: {DateTime.Now:HH:mm:ss}";
+            ReloadEwsAsync(false);
         }
 
         private void BtnSync_Click(object sender, RoutedEventArgs e)
         {
             Log("CLICK", "sync");
-            _ews.Initialize();
-            LoadCalendar();
-            Rebuild();
-            UpdateStatus();
-            lblStatus.Text += $"   |   Синхр. EWS: {DateTime.Now:HH:mm:ss}";
+            ReloadEwsAsync(true);
         }
 
         private void BtnRunTests_Click(object sender, RoutedEventArgs e)
         {
             Log("CLICK", "run tests");
+            lblTestsContext.Text = SelfTestRunner.Context();
             var items = SelfTestRunner.RunAll(includeInput: false);
             dgTests.ItemsSource = items;
             int ok = items.Count(i => i.Status == "OK");
@@ -529,26 +558,87 @@ namespace Show_TimeFIX
             tbRules.Text = string.Join(Environment.NewLine, s.EventTaskRules.Select(r => $"{r.Pattern}={r.TaskKey}"));
             lblSettingsPath.Text = "Файл настроек: " + SettingsStore.DefaultPath;
             lblSettingsStatus.Text = "";
-            tbFixedTasks2.Text = string.Join(Environment.NewLine, s.FixedTaskKeys);
+            ShowFixedTasks(force: true);
             tbNonWorking.Text = string.Join(Environment.NewLine, s.NonWorkingDates);
             tbWorking.Text = string.Join(Environment.NewLine, s.WorkingDates);
             tbCalYear.Text = DateTime.Today.Year.ToString();
             _ruleRows.Clear();
             foreach (var r in s.EventTaskRules)
-                _ruleRows.Add(new MappingRule { Pattern = r.Pattern, TaskKey = r.TaskKey });
+                _ruleRows.Add(new MappingRule { Pattern = r.Pattern, TaskKey = r.TaskKey, TaskName = r.TaskName, WorklogComment = r.WorklogComment });
+            _taskCommentRows.Clear();
+            foreach (var t in s.TaskComments)
+                _taskCommentRows.Add(new TaskDefaultComment { TaskKey = t.TaskKey, Comment = t.Comment });
         }
 
         private void InitEntryUi()
         {
             dgRules.ItemsSource = _ruleRows;
+            dgTaskComments.ItemsSource = _taskCommentRows;
             var def = DefaultDay();
             dpDay.SelectedDate = def;
             dpFrom.SelectedDate = def;
             dpTo.SelectedDate = def;
             var monday = DateTime.Today.AddDays(-(((int)DateTime.Today.DayOfWeek + 6) % 7));
-            dpWeek.SelectedDate = monday;
             dpWeek2.SelectedDate = monday;
+            dpDash.SelectedDate = def;          // Дашборд открывается сразу на дне по умолчанию
+            dpJFrom.SelectedDate = def.AddDays(-7);
+            dpJTo.SelectedDate = def;
+            dpTestDate.SelectedDate = def;      // дата проверки в тестах — по умолчанию рабочий день
             InitDayUi();
+            try { lblTestsContext.Text = SelfTestRunner.Context(); } catch { /* файл настроек ещё недоступен */ }
+            _tabLoaded.Add("Календарь");
+            _tabLoaded.Add("Параметры");
+            mainTabs.SelectionChanged += MainTabs_SelectionChanged;
+        }
+
+        private readonly HashSet<string> _tabLoaded = new();
+
+        private void MainTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (mainTabs?.SelectedItem is not TabItem t) return;
+            var name = t.Header as string ?? "";
+            if (name.Length == 0) return;
+
+            // Вкладки, которые ОБНОВЛЯЮТСЯ при каждом открытии — без ручного «Обновить».
+            if (name == "Дашборд")
+            {
+                try { LoadDashDay(); Log("TAB", "refresh: Дашборд"); }
+                catch (Exception ex) { Log("TAB", "dash err " + ex.Message); }
+                return;
+            }
+            if (name == "Мои задачи")
+            {
+                try { ShowFixedTasks(fetch: true); Log("TAB", "refresh: Мои задачи"); }
+                catch (Exception ex) { Log("TAB", "fixed err " + ex.Message); }
+                return;
+            }
+            if (name == "Соответствия")
+            {
+                try { FillRuleTaskNames(); Log("TAB", "refresh: Соответствия"); }
+                catch (Exception ex) { Log("TAB", "rules err " + ex.Message); }
+                return;
+            }
+            if (name == "Тесты")
+            {
+                try { lblTestsContext.Text = SelfTestRunner.Context(); } catch { /* без сети и файла — не критично */ }
+                return;
+            }
+
+            if (_tabLoaded.Contains(name)) return;
+            _tabLoaded.Add(name);
+            try
+            {
+                switch (name)
+                {
+                    case "Календарь": ReloadEwsAsync(false); break;
+                    case "План недели": LoadWeek(); break;
+                    case "День": OnDayTabOpened(); break;
+                    case "Kanban": RefreshKanban(); break;
+                    case "Параметры": LoadSettingsToUi(); break;
+                }
+                Log("TAB", "auto-refresh: " + name);
+            }
+            catch (Exception ex) { Log("TAB", $"refresh {name} err: {ex.Message}"); }
         }
 
         /// <summary>День по умолчанию: до порога (утро) — предыдущий рабочий день, иначе текущий.</summary>
@@ -585,7 +675,21 @@ namespace Show_TimeFIX
                 s.EventTaskRules = tbRules.Text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
                     .Select(line => line.Split('='))
                     .Where(p => p.Length >= 2)
-                    .Select(p => new MappingRule { Pattern = p[0].Trim(), TaskKey = p[1].Trim() })
+                    .Select(p =>
+                    {
+                        // Название и комментарий списания в текстовом поле не выражаются —
+                        // сохраняем их из текущих правил по совпадению «подстрока+задача».
+                        var pat = p[0].Trim(); var key = p[1].Trim();
+                        var old = _settings.EventTaskRules.FirstOrDefault(r =>
+                            string.Equals((r.Pattern ?? "").Trim(), pat, StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals((r.TaskKey ?? "").Trim(), key, StringComparison.OrdinalIgnoreCase));
+                        return new MappingRule
+                        {
+                            Pattern = pat, TaskKey = key,
+                            TaskName = old?.TaskName ?? "",
+                            WorklogComment = old?.WorklogComment ?? ""
+                        };
+                    })
                     .ToList();
                 SettingsStore.Save(s);
                 lblSettingsStatus.Text = "Сохранено: " + DateTime.Now.ToString("HH:mm:ss");
@@ -628,24 +732,53 @@ namespace Show_TimeFIX
         }
 
         // ================= Вкладка «День» =================
+        /// <summary>Что показано на доске: «Предлагаемое» (Предложить) или «Текущее (Jira)» (Обновить).</summary>
+        private void SetDayMode(string mode)
+        {
+            if (lblDayMode != null) lblDayMode.Text = "Режим: " + mode;
+        }
+
         private void BtnPropose_Click(object sender, RoutedEventArgs e)
         {
             var date = (dpDay.SelectedDate ?? DateTime.Today).Date;
             if (_kanban.Count == 0) RefreshKanban();
             var evs = GetDayEvents(date);
-            var day = FillEngine.Propose(date, evs, _kanban, _settings.FixedTaskKeys, _settings);
+            var day = FillEngine.Propose(date, evs, _kanban, _settings.FixedTaskKeys, _settings, TaskNamesMap());
             _dayRows.Clear();
             foreach (var x in day) _dayRows.Add(x);
+            SetDayMode("Предлагаемое");
             UpdateDayViews();
             Log("DAY", $"propose {date:yyyy-MM-dd}: rows={day.Count}, events={evs.Count}, kanban={_kanban.Count}");
+        }
+
+        /// <summary>
+        /// Смена даты: сразу обновляем доску и панели — как по кнопке «Обновить»
+        /// (запрос пользователя 08.10.2026). Раньше здесь только менялась надпись режима,
+        /// и на экране оставался прежний день.
+        /// </summary>
+        private void DpDay_SelectedDateChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_dayUiReady) return;                       // инициализация — доска ещё не готова
+            var date = (dpDay.SelectedDate ?? DateTime.Today).Date;
+            LoadDayActual(date);
+            RefreshResourcePanels();
+            Log("DAY", $"смена даты -> {date:yyyy-MM-dd}: строк {_dayRows.Count}");
         }
 
         private void BtnLoadDay_Click(object sender, RoutedEventArgs e)
         {
             var date = (dpDay.SelectedDate ?? DateTime.Today).Date;
+            LoadDayActual(date);
+            Log("DAY", $"load {date:yyyy-MM-dd}: rows={_dayRows.Count}");
+        }
+
+        /// <summary>Показать ТЕКУЩЕЕ списание дня из Jira.</summary>
+        private void LoadDayActual(DateTime date)
+        {
             var rows = ReadDayWorklogs(date);
             _dayRows.Clear();
             foreach (var r in rows) _dayRows.Add(r);
+            SetDayMode("Текущее (Jira)");
             UpdateDayViews();
         }
 
@@ -653,6 +786,7 @@ namespace Show_TimeFIX
         {
             var date = (dpDay.SelectedDate ?? DateTime.Today).Date;
             var issues = DayValidation.Validate(_dayRows.Select(x => (x.Start, x.End)).ToList());
+            issues.AddRange(MeetingValidation.Validate(_dayRows));
             if (issues.Count > 0)
             {
                 var r = MessageBox.Show("Есть замечания:\n" + string.Join("\n", issues) + "\n\nВсё равно сохранить?",
@@ -664,6 +798,7 @@ namespace Show_TimeFIX
             foreach (var row in _dayRows.Where(x => !x.IsExisting))
             {
                 if (string.IsNullOrEmpty(row.TaskKey)) { fail++; continue; }
+                row.Comment = WorklogCommentOf(row);
                 var id = jira.AddWorklog(row.TaskKey, row.Start, row.Minutes * 60, row.Comment);
                 if (id != null)
                 {
@@ -673,25 +808,129 @@ namespace Show_TimeFIX
                 else { fail++; Log("SAVE", $"add fail {row.TaskKey}: {jira.LastError}"); }
             }
             UpdateDayViews();
-            MessageBox.Show($"Сохранено в Jira: {ok}, ошибок: {fail}", "Сохранение",
-                MessageBoxButton.OK, fail == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            MessageBox.Show($"Добавлено в Jira: {ok}, ошибок: {fail}.\n" +
+                "Ничего не удалено и не изменено — для приведения Jira к экрану используйте «Перезаписать день».",
+                "Сохранение", MessageBoxButton.OK, fail == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
         }
 
+        /// <summary>Diff-синхронизация: совпадающее оставить, лишнее удалить, недостающее создать.</summary>
         private void BtnRewriteDay_Click(object sender, RoutedEventArgs e)
         {
             var date = (dpDay.SelectedDate ?? DateTime.Today).Date;
-            if (MessageBox.Show($"Удалить ВСЕ мои worklog'и за {date:dd.MM.yyyy} и записать день заново?",
-                "Перезаписать день", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-            var jira = JiraService.FromSettings(_settings);
             var existing = ReadDayWorklogs(date);
-            int del = 0;
-            foreach (var w in existing)
-                if (jira.DeleteWorklog(w.TaskKey, w.WorklogId))
-                { del++; WorklogJournal.Append("delete", w.TaskKey, w.WorklogId, w.Start, w.Minutes * 60, w.Comment); }
-            foreach (var row in _dayRows) row.IsExisting = false;
-            BtnSaveDay_Click(sender, e);
-            MessageBox.Show($"Удалено старых: {del}. Перезапись выполнена.", "Перезаписать день",
-                MessageBoxButton.OK, MessageBoxImage.Information);
+            var actions = DaySync.ComputeDiff(existing, _dayRows);
+            int keep = actions.Count(a => a.Kind == SyncActionKind.Keep);
+            int add = actions.Count(a => a.Kind == SyncActionKind.Add);
+            int upd = actions.Count(a => a.Kind == SyncActionKind.Update);
+            int del = actions.Count(a => a.Kind == SyncActionKind.Delete);
+
+            if (add + upd + del == 0)
+            {
+                MessageBox.Show(keep > 0
+                    ? $"Изменений нет: все {keep} записей Jira за {date:dd.MM.yyyy} уже совпадают с экраном."
+                    : $"Нет ни записей Jira, ни строк на экране за {date:dd.MM.yyyy}.",
+                    "Перезаписать день", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            if (!ConfirmSync(date, actions, add, upd, del, keep)) { Log("SYNC", $"{date:yyyy-MM-dd}: отменено"); return; }
+
+            var jira = JiraService.FromSettings(_settings);
+            int okAdd = 0, okUpd = 0, okDel = 0, fail = 0;
+
+            // 1) добавить (не теряем данные, если что-то пойдёт не так)
+            foreach (var a in actions.Where(x => x.Kind == SyncActionKind.Add))
+            {
+                var row = a.Screen!;
+                if (string.IsNullOrEmpty(row.TaskKey)) { fail++; Log("SYNC", "add: нет задачи"); continue; }
+                row.Comment = WorklogCommentOf(row);
+                var id = jira.AddWorklog(row.TaskKey, row.Start, row.Minutes * 60, row.Comment);
+                if (id != null)
+                {
+                    okAdd++; row.IsExisting = true; row.WorklogId = id;
+                    WorklogJournal.Append("add", row.TaskKey, id, row.Start, row.Minutes * 60, row.Comment);
+                }
+                else { fail++; Log("SYNC", $"add fail {row.TaskKey}: {jira.LastError}"); }
+            }
+            // 2) изменить (PUT — id сохраняется)
+            foreach (var a in actions.Where(x => x.Kind == SyncActionKind.Update))
+            {
+                var old = a.Existing!; var nw = a.Screen!;
+                nw.Comment = WorklogCommentOf(nw);
+                if (jira.UpdateWorklog(nw.TaskKey, old.WorklogId, nw.Start, nw.Minutes * 60, nw.Comment))
+                {
+                    okUpd++; nw.IsExisting = true; nw.WorklogId = old.WorklogId;
+                    WorklogJournal.Append("update", nw.TaskKey, old.WorklogId, nw.Start, nw.Minutes * 60, nw.Comment);
+                }
+                else { fail++; Log("SYNC", $"update fail {nw.TaskKey}/{old.WorklogId}: {jira.LastError}"); }
+            }
+            // 3) удалить лишнее
+            foreach (var a in actions.Where(x => x.Kind == SyncActionKind.Delete))
+            {
+                var old = a.Existing!;
+                if (jira.DeleteWorklog(old.TaskKey, old.WorklogId))
+                {
+                    okDel++;
+                    WorklogJournal.Append("delete", old.TaskKey, old.WorklogId, old.Start, old.Minutes * 60, old.Comment);
+                }
+                else { fail++; Log("SYNC", $"delete fail {old.TaskKey}/{old.WorklogId}: {jira.LastError}"); }
+            }
+
+            LoadDayActual(date);   // показать ФАКТИЧЕСКОЕ состояние из Jira
+            Log("SYNC", $"{date:yyyy-MM-dd}: add={okAdd} upd={okUpd} del={okDel} keep={keep} fail={fail}");
+            MessageBox.Show(
+                $"Создано: {okAdd}, изменено: {okUpd}, удалено: {okDel}, без изменений: {keep}, ошибок: {fail}.\n" +
+                "Доска перечитана из Jira — показано фактическое состояние.",
+                "Перезаписать день", MessageBoxButton.OK,
+                fail == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+
+        /// <summary>Диалог-предпросмотр diff: что именно будет оставлено/добавлено/изменено/удалено.</summary>
+        private bool ConfirmSync(DateTime date, List<SyncAction> actions, int add, int upd, int del, int keep)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine($"День {date:dd.MM.yyyy} (первoисточник — System Dashboard):");
+            sb.AppendLine($"  изменить {upd} · добавить {add} · удалить {del} · оставить (совпадает) {keep}");
+            sb.AppendLine();
+            var titles = new List<(SyncActionKind, string)>
+            {
+                (SyncActionKind.Update, $"~ ИЗМЕНИТЬ ({upd})"),
+                (SyncActionKind.Add,    $"+ ДОБАВИТЬ ({add})"),
+                (SyncActionKind.Delete, $"- УДАЛИТЬ ({del})"),
+                (SyncActionKind.Keep,   $"= ОСТАВИТЬ, совпадает ({keep})")
+            };
+            foreach (var (kind, title) in titles)
+            {
+                var list = actions.Where(a => a.Kind == kind).ToList();
+                if (list.Count == 0) continue;
+                sb.AppendLine(title);
+                foreach (var a in list) sb.AppendLine("    " + a.Detail);
+                sb.AppendLine();
+            }
+            sb.AppendLine("Совпадающие записи НЕ пересоздаются — их id в Jira сохраняются.");
+
+            var tb = new TextBox
+            {
+                Text = sb.ToString(), IsReadOnly = true, FontFamily = new FontFamily("Consolas"),
+                FontSize = 12, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(10)
+            };
+            var ok = new Button { Content = "Применить", Width = 150, Height = 30, FontWeight = FontWeights.Bold, IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
+            var cancel = new Button { Content = "Отмена", Width = 100, Height = 30, IsCancel = true };
+            var sp = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 10, 10) };
+            sp.Children.Add(ok); sp.Children.Add(cancel);
+            var grid = new Grid();
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetRow(tb, 0); Grid.SetRow(sp, 1);
+            grid.Children.Add(tb); grid.Children.Add(sp);
+            var win = new Window
+            {
+                Title = $"Перезаписать день — {date:dd.MM.yyyy}", Width = 780, Height = 540,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = this, Content = grid
+            };
+            ok.Click += (s, a) => win.DialogResult = true;
+            cancel.Click += (s, a) => win.DialogResult = false;
+            return win.ShowDialog() == true;
         }
 
         private void BtnFillRange_Click(object sender, RoutedEventArgs e)
@@ -708,10 +947,11 @@ namespace Show_TimeFIX
             {
                 if (!_settings.IsWorkingDay(d)) continue;
                 var evs = GetDayEvents(d);
-                var day = FillEngine.Propose(d, evs, _kanban, _settings.FixedTaskKeys, _settings);
+                var day = FillEngine.Propose(d, evs, _kanban, _settings.FixedTaskKeys, _settings, TaskNamesMap());
                 foreach (var row in day)
                 {
                     if (string.IsNullOrEmpty(row.TaskKey)) continue;
+                    row.Comment = WorklogCommentOf(row);
                     var id = jira.AddWorklog(row.TaskKey, row.Start, row.Minutes * 60, row.Comment);
                     if (id != null) { ok++; WorklogJournal.Append("add", row.TaskKey, id, row.Start, row.Minutes * 60, row.Comment); }
                     else fail++;
@@ -724,10 +964,17 @@ namespace Show_TimeFIX
 
         private List<CalendarEntryEx> GetDayEvents(DateTime date)
         {
+            date = date.Date;
+            // Быстрый путь: события этой недели уже загружены вкладкой «Календарь».
+            // Раньше здесь всегда был синхронный вызов EWS на потоке интерфейса —
+            // при недоступном/медленном Exchange вкладка «День» подвешивала окно.
+            if (_events.Count > 0 &&
+                date >= _currentWeekStart.Date && date < _currentWeekStart.Date.AddDays(7))
+                return _events.Where(e => e.Start.Date == date && !e.IsCanceled).ToList();
             try
             {
                 if (!_ews.IsInitialized) _ews.Initialize();
-                return _ews.GetCalendar(date).Where(e => e.Start.Date == date.Date).ToList();
+                return _ews.GetCalendar(date).Where(e => e.Start.Date == date.Date && !e.IsCanceled).ToList();
             }
             catch (Exception ex) { Log("DAY", "events error: " + ex.Message); return new List<CalendarEntryEx>(); }
         }
@@ -736,8 +983,26 @@ namespace Show_TimeFIX
         {
             int total = _dayRows.Sum(x => x.Minutes);
             var issues = DayValidation.Validate(_dayRows.Select(x => (x.Start, x.End)).ToList());
+            issues.AddRange(MeetingValidation.Validate(_dayRows));
             lblDaySummary.Text = $"{date:dd.MM.yyyy}: строк {_dayRows.Count}, итог {total} мин ({total / 60.0:F1} ч)" +
                 (issues.Count == 0 ? "  —  ок (8 ч)" : "  —  замечания: " + string.Join("; ", issues));
+        }
+
+        /// <summary>
+        /// Имена задач для движка заполнения: нужны, чтобы распознавать задачи, в описании
+        /// которых есть «встреч» (такие предлагаются только при наличии встречи в календаре).
+        /// </summary>
+        private Dictionary<string, string> TaskNamesMap()
+        {
+            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var k in _kanban)
+                if (!string.IsNullOrWhiteSpace(k?.Key) && !string.IsNullOrWhiteSpace(k.Summary)) d[k.Key] = k.Summary;
+            foreach (var k in _settings.FixedTaskKeys)
+            {
+                var n = TaskNameOf(k);
+                if (!string.IsNullOrWhiteSpace(n)) d[k] = n;
+            }
+            return d;
         }
 
         private List<TimeEntry> ReadDayWorklogs(DateTime date)
@@ -748,7 +1013,7 @@ namespace Show_TimeFIX
                 var jira = JiraService.FromSettings(_settings);
                 var jql = $"worklogAuthor = currentUser() AND worklogDate = \"{date:yyyy-MM-dd}\"";
                 foreach (var iss in jira.SearchIssues(jql, 100))
-                    foreach (var w in jira.GetWorklogs(iss.Key))
+                    foreach (var w in jira.GetMyWorklogs(iss.Key))
                     {
                         if (!TryParseJiraDate(w.Started, out var st) || st.Date != date.Date) continue;
                         res.Add(new TimeEntry { Start = st, End = st.AddSeconds(w.Seconds), TaskKey = iss.Key,
@@ -770,6 +1035,114 @@ namespace Show_TimeFIX
             return DateTime.TryParse(t, out dt);
         }
 
+        // ================= Названия задач (кэш Jira + редактируемые имена правил) =================
+
+        private readonly Dictionary<string, string> _taskNames = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Запомнить названия задач из любого списка, полученного из Jira.</summary>
+        private void RememberTasks(IEnumerable<JiraIssue> list)
+        {
+            foreach (var i in list)
+                if (i != null && !string.IsNullOrWhiteSpace(i.Key) && !string.IsNullOrWhiteSpace(i.Summary))
+                    _taskNames[i.Key.Trim()] = i.Summary.Trim();
+        }
+
+        /// <summary>
+        /// Название задачи для отображения: сначала редактируемое имя из правила
+        /// (вкладка «Соответствия», можно сокращать), затем названия из Jira, затем пусто.
+        /// </summary>
+        private string TaskNameOf(string key)
+        {
+            if (string.IsNullOrWhiteSpace(key)) return "";
+            var k = key.Trim();
+            foreach (var r in _settings.EventTaskRules)
+                if (!string.IsNullOrWhiteSpace(r.TaskName) &&
+                    string.Equals((r.TaskKey ?? "").Trim(), k, StringComparison.OrdinalIgnoreCase))
+                    return r.TaskName.Trim();
+            return _taskNames.TryGetValue(k, out var n) ? n : "";
+        }
+
+        /// <summary>Дотянуть названия задач из Jira для ключей, которых ещё нет в кэше (сеть, тихо при ошибке).</summary>
+        private void EnsureTaskNames(IEnumerable<string> keys)
+        {
+            var missing = keys.Where(k => !string.IsNullOrWhiteSpace(k))
+                .Select(k => k.Trim())
+                .Where(k => !_taskNames.ContainsKey(k))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (missing.Count == 0) return;
+            try
+            {
+                var jira = JiraService.FromSettings(_settings);
+                foreach (var k in missing)
+                {
+                    var iss = jira.GetIssue(k);
+                    if (iss != null && !string.IsNullOrWhiteSpace(iss.Summary)) _taskNames[k] = iss.Summary.Trim();
+                }
+            }
+            catch (Exception ex) { Log("TASKNAME", "fetch err " + ex.Message); }
+        }
+
+        /// <summary>Строка «AS-428  Sybase - Импортозамещение…» для списков и панелей.</summary>
+        private string DescribeTask(string key)
+        {
+            var n = TaskNameOf(key);
+            return string.IsNullOrWhiteSpace(n) ? (key ?? "") : $"{key}  {n}";
+        }
+
+        private string RenderFixedLine(string key) => DescribeTask(key);
+
+        /// <summary>Ключ из строки перечня: первое слово (название после ключа игнорируется).</summary>
+        private static string KeyFromLine(string line)
+        {
+            var t = (line ?? "").Trim();
+            int i = t.IndexOfAny(new[] { ' ', '\t' });
+            return i < 0 ? t : t.Substring(0, i);
+        }
+
+        private string? _fixedRendered;
+
+        /// <summary>
+        /// Показать перечень «Мои задачи» строками «KEY Название» (название — из правил/Jira).
+        /// Не затирает текст, который пользователь начал править вручную (если не force).
+        /// </summary>
+        private void ShowFixedTasks(bool force = false, bool fetch = false)
+        {
+            if (!force && _fixedRendered != null && tbFixedTasks2.Text != _fixedRendered) return;
+            if (fetch) EnsureTaskNames(_settings.FixedTaskKeys);
+            var text = string.Join(Environment.NewLine, _settings.FixedTaskKeys.Select(RenderFixedLine));
+            tbFixedTasks2.Text = text;
+            _fixedRendered = text;
+        }
+
+        private bool _ruleNamesFilled;
+
+        /// <summary>Заполнить пустые «Название задачи» в правилах (один раз за сессию) — чтобы можно было редактировать/сокращать.</summary>
+        private void FillRuleTaskNames()
+        {
+            if (_ruleNamesFilled) return;
+            var empty = _ruleRows.Where(r => !string.IsNullOrWhiteSpace(r.TaskKey) &&
+                                             string.IsNullOrWhiteSpace(r.TaskName)).ToList();
+            if (empty.Count == 0) { _ruleNamesFilled = true; return; }
+            EnsureTaskNames(empty.Select(r => r.TaskKey));
+            bool changed = false;
+            foreach (var r in empty)
+            {
+                var k = r.TaskKey.Trim();
+                if (_taskNames.TryGetValue(k, out var n) && !string.IsNullOrWhiteSpace(n))
+                { r.TaskName = n; changed = true; }
+            }
+            if (changed) ReloadRuleRows();   // пересборка коллекции — иначе ячейки сетки не обновятся
+            _ruleNamesFilled = true;
+        }
+
+        /// <summary>Пересобрать сетку правил из сохранённых настроек (обновление привязок).</summary>
+        private void ReloadRuleRows()
+        {
+            var current = _ruleRows.ToList();
+            _ruleRows.Clear();
+            foreach (var r in current) _ruleRows.Add(r);
+        }
+
         // ================= Kanban / Мои задачи / Дашборд / Соответствия =================
         private void BtnLoadKanban_Click(object sender, RoutedEventArgs e) => RefreshKanban();
 
@@ -779,7 +1152,11 @@ namespace Show_TimeFIX
             {
                 var jira = JiraService.FromSettings(_settings);
                 _kanban = jira.SearchIssues(_settings.KanbanJql, 50);
+                RememberTasks(_kanban);
                 dgKanban.ItemsSource = _kanban;
+                // Панель «Задачи Kanban» во вкладке «День» была привязана к ПРЕЖНЕМУ списку:
+                // после замены _kanban биндинг «замерзал» и панель оставалась пустой (дефект 08.10.2026).
+                if (lbKanban != null) { lbKanban.ItemsSource = null; lbKanban.ItemsSource = _kanban; }
                 lblKanbanSummary.Text = $"Задач: {_kanban.Count}" +
                     (string.IsNullOrEmpty(jira.LastError) ? "" : "  (" + jira.LastError + ")");
                 Log("KANBAN", $"loaded {_kanban.Count}");
@@ -789,38 +1166,278 @@ namespace Show_TimeFIX
 
         private void BtnSaveFixed_Click(object sender, RoutedEventArgs e)
         {
+            // Строка вида «AS-428 Sybase - Импортозамещение…» → в настройки уходит только ключ.
             _settings.FixedTaskKeys = tbFixedTasks2.Text
                 .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
-                .Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+                .Select(KeyFromLine)
+                .Select(x => x.Trim())
+                .Where(x => x.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
             SettingsStore.Save(_settings);
-            tbFixedTasks.Text = tbFixedTasks2.Text;
-            lblFixedStatus.Text = "Сохранено: " + DateTime.Now.ToString("HH:mm:ss");
+            tbFixedTasks.Text = string.Join(Environment.NewLine, _settings.FixedTaskKeys);
+            ShowFixedTasks(force: true, fetch: true);
+            lblFixedStatus.Text = $"Сохранено: {DateTime.Now:HH:mm:ss} — задач: {_settings.FixedTaskKeys.Count}";
         }
 
-        private void BtnLoadDash_Click(object sender, RoutedEventArgs e)
+        private void BtnLoadDash_Click(object sender, RoutedEventArgs e) => LoadDashDay();
+
+        /// <summary>
+        /// Склейка одинаковых строк (та же дата/задача/начало/длительность) и добавление
+        /// названия задачи к комментарию — см. <see cref="DashboardMerge"/> (чистая функция, покрыта автотестом).
+        /// </summary>
+        private List<DashboardRow> NormalizeDashRows(List<DashboardRow> rows)
+            => DashboardMerge.Merge(rows, TaskNameOf);
+
+        private void LoadDashDay()
         {
-            var weekStart = (dpWeek.SelectedDate ?? DateTime.Today).Date;
+            var date = (dpDash.SelectedDate ?? DateTime.Today).Date;
             var rows = new List<DashboardRow>();
             try
             {
                 var jira = JiraService.FromSettings(_settings);
-                var to = weekStart.AddDays(6);
-                var jql = $"worklogAuthor = currentUser() AND worklogDate >= \"{weekStart:yyyy-MM-dd}\" AND worklogDate <= \"{to:yyyy-MM-dd}\"";
+                var jql = $"worklogAuthor = currentUser() AND worklogDate = \"{date:yyyy-MM-dd}\"";
                 foreach (var iss in jira.SearchIssues(jql, 200))
-                    foreach (var w in jira.GetWorklogs(iss.Key))
+                {
+                    RememberTasks(new[] { iss });
+                    foreach (var w in jira.GetMyWorklogs(iss.Key))
                     {
-                        if (!TryParseJiraDate(w.Started, out var st) || st.Date < weekStart || st.Date > to) continue;
-                        rows.Add(new DashboardRow { DateText = st.ToString("dd.MM.yyyy"), TaskKey = iss.Key,
-                            StartedText = st.ToString("dd.MM HH:mm"), Hours = w.Seconds / 3600.0, Comment = w.Comment });
+                        if (!TryParseJiraDate(w.Started, out var st) || st.Date != date.Date) continue;
+                        rows.Add(new DashboardRow
+                        {
+                            DateText = st.ToString("dd.MM.yyyy"), TaskKey = iss.Key, Name = iss.Summary, Started = st,
+                            StartedText = st.ToString("HH:mm"), Minutes = (int)(w.Seconds / 60), Comment = w.Comment, WorklogId = w.Id
+                        });
                     }
+                }
             }
             catch (Exception ex) { lblDashSummary.Text = "Ошибка: " + ex.Message; }
-            rows = rows.OrderBy(r => r.DateText).ThenBy(r => r.StartedText).ToList();
+
+            rows = NormalizeDashRows(rows);
+
+            // Свод по задачам — как «Учет времени» в System Dashboard
+            var summary = rows.GroupBy(r => r.TaskKey)
+                .Select(g => new TaskSummaryRow
+                { TaskKey = g.Key, Name = g.Select(x => x.Name).FirstOrDefault(x => !string.IsNullOrEmpty(x)) ?? "", Minutes = g.Sum(x => x.Minutes) })
+                .OrderBy(x => x.TaskKey).ToList();
+            dgDashSummary.ItemsSource = summary;
+            int total = rows.Sum(r => r.Minutes);
+            lblDashTotal.Text = $"Итого: {summary.Count} задач — {total / 60} ч {total % 60} мин  ({TimeFormat.Hours(total)})";
+
             dgDashboard.ItemsSource = rows;
-            lblDashSummary.Text = $"Записей: {rows.Count}, всего {rows.Sum(r => r.Hours):F1} ч за неделю с {weekStart:dd.MM}";
+            string mark = total == 480 ? "ок (8 ч)" : (total < 480 ? "недобор" : "перебор");
+            int source = rows.Sum(r => r.Count);
+
+            // Проверка сетки :00/:30 и пересечений (запрос пользователя 08.10.2026):
+            // проблемные строки подсвечиваются светло-красным через DataTrigger.
+            DayCheck.Mark(rows);
+            var (bad, off, ov) = DayCheck.Count(rows);
+            lblDashSummary.Text = $"{date:dd.MM.yyyy}: списано {total / 60} ч {total % 60} мин — {mark}; " +
+                                  $"строк {rows.Count} (из {source} записей Jira)";
+            if (bad > 0) lblDashSummary.Text += $"; проблемных строк: {bad} (не по сетке {off}, пересечений {ov})";
+            Log("DASH", $"{date:yyyy-MM-dd}: {rows.Count} строк / {source} записей, {total} мин; проблемных {bad}");
+        }
+
+        /// <summary>
+        /// «Предложить исправление»: привести начало каждой записи к сетке :00/:30 и убрать пересечения
+        /// (записи укладываются подряд). Показывает план «было → стало» и только после согласия
+        /// меняет начало в Jira через PUT worklog (длительности и комментарии не трогаем).
+        /// </summary>
+        private void BtnFixDay_Click(object sender, RoutedEventArgs e)
+        {
+            var rows = (dgDashboard.ItemsSource as System.Collections.IEnumerable)?
+                .Cast<DashboardRow>().ToList() ?? new List<DashboardRow>();
+            var (fixes, warns) = DayNormalize.Propose(rows, DayCheck.GridMinutes, DayStartMin, DayEndMin);
+            if (fixes.Count == 0)
+            {
+                MessageBox.Show(warns.Count > 0 ? string.Join("\n", warns) : "Нет записей за день.");
+                return;
+            }
+            if (fixes.All(f => !f.Changed))
+            {
+                MessageBox.Show("Все начала уже на сетке :00/:30 и пересечений нет — исправлять нечего.");
+                return;
+            }
+
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine($"Исправление за {rows[0].DateText}: начало → сетка :00/:30, записи подряд без наложений.");
+            sb.AppendLine(new string('-', 62));
+            foreach (var f in fixes)
+                sb.AppendLine(f.Changed
+                    ? $"  {f.OldStarted:HH:mm} → {f.NewStarted:HH:mm}  ({f.Minutes} мин)  {f.TaskKey}  {Trunc(f.Comment, 40)}"
+                    : $"  {f.OldStarted:HH:mm}   без изменений        ({f.Minutes} мин)  {f.TaskKey}");
+            sb.AppendLine(new string('-', 62));
+            foreach (var w in warns) sb.AppendLine("  " + w);
+            sb.AppendLine($"\nИзменится начало у {fixes.Count(f => f.Changed)} записей. Длительности и комментарии не меняются.");
+            if (MessageBox.Show(sb.ToString(), "Предложить исправление",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+
+            var jira = JiraService.FromSettings(_settings);
+            int ok = 0, fail = 0;
+            foreach (var f in fixes)
+            {
+                if (!f.Changed) continue;
+                if (jira.UpdateWorklog(f.TaskKey, f.WorklogId, f.NewStarted, f.Minutes * 60, f.Comment))
+                { ok++; WorklogJournal.Append("fix", f.TaskKey, f.WorklogId, f.NewStarted, f.Minutes * 60, f.Comment); }
+                else fail++;
+            }
+            LoadDashDay();
+            MessageBox.Show($"Исправлено: {ok}, ошибок: {fail}" + (fail > 0 ? "\n" + jira.LastError : ""),
+                "Предложить исправление", MessageBoxButton.OK,
+                fail == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+
+        private static string Trunc(string s, int n)
+            => string.IsNullOrEmpty(s) ? "" : (s.Length <= n ? s : s.Substring(0, n) + "…");
+
+        /// <summary>
+        /// «Проверить дату» — прогон тестов на УКАЗАННУЮ пользователем дату (вместо одной зашитой),
+        /// в дополнение к живой сверке списаний в Jira.
+        /// </summary>
+        private void BtnCheckDate_Click(object sender, RoutedEventArgs e)
+        {
+            var date = (dpTestDate.SelectedDate ?? DefaultDay()).Date;
+            lblTestsContext.Text = SelfTestRunner.Context() + $"Дата проверки: {date:dd.MM.yyyy} ({SelfTestRunner.RunDateCheck(date).Count} проверок).";
+            var items = SelfTestRunner.RunDateCheck(date, _settings);
+            dgTests.ItemsSource = items;
+            int ok = items.Count(i => i.Status == "OK");
+            int fail = items.Count(i => i.Status == "ОШИБКА");
+            lblTestsSummary.Text = $"Дата {date:dd.MM.yyyy}: проверок {items.Count}, OK {ok}, ошибок {fail}";
+            Log("TESTS", lblTestsSummary.Text);
+        }
+
+        /// <summary>Живая сверка списанений в Jira за указанную дату (только чтение).</summary>
+        private void BtnCheckDateLive_Click(object sender, RoutedEventArgs e)
+        {
+            var date = (dpTestDate.SelectedDate ?? DefaultDay()).Date;
+            try
+            {
+                var jira = JiraService.FromSettings(_settings);
+                var jql = $"worklogAuthor = currentUser() AND worklogDate = \"{date:yyyy-MM-dd}\"";
+                var rows = new List<DashboardRow>();
+                foreach (var iss in jira.SearchIssues(jql, 200))
+                {
+                    RememberTasks(new[] { iss });
+                    foreach (var w in jira.GetMyWorklogs(iss.Key))
+                        if (TryParseJiraDate(w.Started, out var st) && st.Date == date.Date)
+                            rows.Add(new DashboardRow
+                            {
+                                DateText = st.ToString("dd.MM.yyyy"), TaskKey = iss.Key, Name = iss.Summary,
+                                Started = st, StartedText = st.ToString("HH:mm"),
+                                Minutes = (int)(w.Seconds / 60), Comment = w.Comment, WorklogId = w.Id
+                            });
+                }
+                var norm = NormalizeDashRows(rows);
+                DayCheck.Mark(norm);
+                int total = norm.Sum(r => r.Minutes);
+                var (bad, off, ov) = DayCheck.Count(norm);
+                string mark = total == 480 ? "ок (8 ч)" : (total < 480 ? "недобор" : "перебор");
+                MessageBox.Show(
+                    $"{date:dd.MM.yyyy}: списано {total / 60} ч {total % 60} мин — {mark}\n" +
+                    $"строк {norm.Count} (из {rows.Count} записей Jira)\n" +
+                    $"проблемных строк: {bad} — не по сетке {off}, пересечений {ov}",
+                    "Сверка с Jira за дату", MessageBoxButton.OK,
+                    bad == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            }
+            catch (Exception ex) { MessageBox.Show("Ошибка: " + ex.Message); }
+        }
+
+        private void BtnRollbackSelected_Click(object sender, RoutedEventArgs e)
+        {
+            var rows = (dgDashboard.ItemsSource as System.Collections.IEnumerable)?
+                .Cast<DashboardRow>().Where(r => r.Selected).ToList() ?? new List<DashboardRow>();
+            if (rows.Count == 0) { MessageBox.Show("Отметьте записи для отката (колонка «Откат»)."); return; }
+            var plan = rows.Select(r => new
+            {
+                Row = r,
+                Ids = (r.WorklogIds != null && r.WorklogIds.Count > 0) ? r.WorklogIds
+                    : (string.IsNullOrEmpty(r.WorklogId) ? new List<string>() : new List<string> { r.WorklogId })
+            }).ToList();
+            int totalIds = plan.Sum(p => p.Ids.Count);
+            if (totalIds == 0) { MessageBox.Show("У отмеченных строк нет id worklog'ов — удалять нечего."); return; }
+            if (MessageBox.Show($"Удалить из Jira {totalIds} записей (строк: {rows.Count})?", "Откат",
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            var jira = JiraService.FromSettings(_settings);
+            int ok = 0, fail = 0;
+            foreach (var p in plan)
+                foreach (var id in p.Ids)
+                {
+                    if (jira.DeleteWorklog(p.Row.TaskKey, id))
+                    { ok++; WorklogJournal.Append("rollback", p.Row.TaskKey, id, p.Row.Started, p.Row.Minutes * 60, p.Row.Comment); }
+                    else fail++;
+                }
+            LoadDashDay();
+            MessageBox.Show($"Удалено: {ok}, ошибок: {fail}", "Откат",
+                MessageBoxButton.OK, fail == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+
+        private void BtnRollbackDay_Click(object sender, RoutedEventArgs e)
+        {
+            var date = (dpDash.SelectedDate ?? DateTime.Today).Date;
+            var list = ReadDayWorklogs(date);
+            if (list.Count == 0) { MessageBox.Show("За этот день списаний нет."); return; }
+            if (MessageBox.Show($"Удалить ВСЕ мои списания за {date:dd.MM.yyyy} ({list.Count} записей)?", "Откат дня",
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            var jira = JiraService.FromSettings(_settings);
+            int ok = 0, fail = 0;
+            foreach (var w in list)
+            {
+                if (jira.DeleteWorklog(w.TaskKey, w.WorklogId))
+                { ok++; WorklogJournal.Append("rollback", w.TaskKey, w.WorklogId, w.Start, w.Minutes * 60, w.Comment); }
+                else fail++;
+            }
+            LoadDashDay();
+            MessageBox.Show($"Удалено: {ok}, ошибок: {fail}", "Откат дня",
+                MessageBoxButton.OK, fail == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+
+        private void BtnLoadJournal_Click(object sender, RoutedEventArgs e)
+        {
+            var from = (dpJFrom.SelectedDate ?? DateTime.Today.AddDays(-7)).Date;
+            var to = (dpJTo.SelectedDate ?? DateTime.Today).Date;
+            if (to < from) { MessageBox.Show("Конец периода раньше начала."); return; }
+            var rows = new List<DashboardRow>();
+            try
+            {
+                var jira = JiraService.FromSettings(_settings);
+                var jql = $"worklogAuthor = currentUser() AND worklogDate >= \"{from:yyyy-MM-dd}\" AND worklogDate <= \"{to:yyyy-MM-dd}\"";
+                foreach (var iss in jira.SearchIssues(jql, 200))
+                {
+                    RememberTasks(new[] { iss });
+                    foreach (var w in jira.GetMyWorklogs(iss.Key))
+                    {
+                        if (!TryParseJiraDate(w.Started, out var st) || st.Date < from || st.Date > to) continue;
+                        rows.Add(new DashboardRow
+                        {
+                            DateText = st.ToString("dd.MM.yyyy"), TaskKey = iss.Key, Name = iss.Summary, Started = st,
+                            StartedText = st.ToString("HH:mm"), Minutes = (int)(w.Seconds / 60), Comment = w.Comment, WorklogId = w.Id
+                        });
+                    }
+                }
+            }
+            catch (Exception ex) { lblJournalSummary.Text = "Ошибка: " + ex.Message; }
+            rows = NormalizeDashRows(rows);
+            // Проверка сетки :00/:30 и пересечений — по каждой дате периода отдельно.
+            foreach (var d in rows.Select(r => r.DateText).Distinct())
+                DayCheck.Mark(rows.Where(r => r.DateText == d).ToList());
+            dgJournal.ItemsSource = rows;
+            int tm = rows.Sum(r => r.Minutes);
+            int source = rows.Sum(r => r.Count);
+            int jBad = rows.Count(r => r.HasIssue);
+            lblJournalSummary.Text = $"{from:dd.MM.yyyy}–{to:dd.MM.yyyy}: строк {rows.Count} (из {source} записей), всего {tm / 60} ч {tm % 60} мин" +
+                                     (jBad > 0 ? $"; проблемных строк: {jBad}" : "");
+            Log("JOURNAL", lblJournalSummary.Text);
         }
 
         private void BtnAddRule_Click(object sender, RoutedEventArgs e) => _ruleRows.Add(new MappingRule { Pattern = "", TaskKey = "" });
+
+        private void BtnAddTaskComment_Click(object sender, RoutedEventArgs e) =>
+            _taskCommentRows.Add(new TaskDefaultComment { TaskKey = "", Comment = "" });
+
+        private void BtnDelTaskComment_Click(object sender, RoutedEventArgs e)
+        {
+            if (dgTaskComments.SelectedItem is TaskDefaultComment t) _taskCommentRows.Remove(t);
+        }
 
         private void BtnDelRule_Click(object sender, RoutedEventArgs e)
         {
@@ -831,10 +1448,36 @@ namespace Show_TimeFIX
         {
             _settings.EventTaskRules = _ruleRows
                 .Where(r => !string.IsNullOrWhiteSpace(r.Pattern) && !string.IsNullOrWhiteSpace(r.TaskKey))
-                .Select(r => new MappingRule { Pattern = r.Pattern.Trim(), TaskKey = r.TaskKey.Trim() }).ToList();
+                .Select(r => new MappingRule
+                {
+                    Pattern = r.Pattern.Trim(),
+                    TaskKey = r.TaskKey.Trim(),
+                    TaskName = (r.TaskName ?? "").Trim(),
+                    WorklogComment = (r.WorklogComment ?? "").Trim()
+                }).ToList();
+            _settings.TaskComments = _taskCommentRows
+                .Where(t => !string.IsNullOrWhiteSpace(t.TaskKey))
+                .Select(t => new TaskDefaultComment
+                {
+                    TaskKey = t.TaskKey.Trim(),
+                    Comment = (t.Comment ?? "").Trim()
+                }).ToList();
             SettingsStore.Save(_settings);
             tbRules.Text = string.Join(Environment.NewLine, _settings.EventTaskRules.Select(r => $"{r.Pattern}={r.TaskKey}"));
-            lblRulesStatus.Text = "Сохранено: " + DateTime.Now.ToString("HH:mm:ss");
+            lblRulesStatus.Text = $"Сохранено: {DateTime.Now:HH:mm:ss} — правил: {_settings.EventTaskRules.Count}, комментариев: {_settings.TaskComments.Count}";
+        }
+
+        /// <summary>
+        /// Комментарий для записи в журнал работ Jira (запрос пользователя 09.10.2026):
+        /// время мероприятия — наименование мероприятия; иначе — комментарий списания
+        /// по умолчанию для задачи (вкладка «Соответствия»); иначе — что уже указано в строке.
+        /// </summary>
+        private string WorklogCommentOf(TimeEntry row)
+        {
+            if (row == null) return "";
+            if (row.Kind == "EV" || row.IsMeeting) return row.Comment ?? "";
+            if (!string.IsNullOrWhiteSpace(row.Comment)) return row.Comment;
+            return _settings.ResolveDefaultComment(row.TaskKey);
         }
 
         // ================= Вкладка «План недели» =================
@@ -853,7 +1496,7 @@ namespace Show_TimeFIX
                 var to = ws.AddDays(6);
                 var jql = $"worklogAuthor = currentUser() AND worklogDate >= \"{ws:yyyy-MM-dd}\" AND worklogDate <= \"{to:yyyy-MM-dd}\"";
                 foreach (var iss in jira.SearchIssues(jql, 200))
-                    foreach (var w in jira.GetWorklogs(iss.Key))
+                    foreach (var w in jira.GetMyWorklogs(iss.Key))
                     {
                         if (!TryParseJiraDate(w.Started, out var st) || st.Date < ws || st.Date > to) continue;
                         if (!map.TryGetValue(iss.Key, out var row))
@@ -914,10 +1557,11 @@ namespace Show_TimeFIX
                 if (!_settings.IsWorkingDay(d)) continue;
                 if (ExistingDayMinutes(d) >= 480) { skipped++; continue; }
                 var evs = GetDayEvents(d);
-                var day = FillEngine.Propose(d, evs, _kanban, _settings.FixedTaskKeys, _settings);
+                var day = FillEngine.Propose(d, evs, _kanban, _settings.FixedTaskKeys, _settings, TaskNamesMap());
                 foreach (var row in day)
                 {
                     if (string.IsNullOrEmpty(row.TaskKey)) continue;
+                    row.Comment = WorklogCommentOf(row);
                     var id = jira.AddWorklog(row.TaskKey, row.Start, row.Minutes * 60, row.Comment);
                     if (id != null) { ok++; WorklogJournal.Append("add", row.TaskKey, id, row.Start, row.Minutes * 60, row.Comment); }
                     else fail++;
@@ -981,19 +1625,19 @@ namespace Show_TimeFIX
                 errors.Count > 0 ? MessageBoxImage.Warning : MessageBoxImage.Information);
 
             // Перечитать календарь, чтобы отразить новые статусы подтверждения.
-            LoadCalendar();
-            Rebuild();
-            UpdateStatus();
+            ReloadEwsAsync(false);
         }
 
-        private void BtnToday_Click(object sender, RoutedEventArgs e) { _currentWeekStart = GetWeekStart(DateTime.Now); UpdatePeriodLabel(); LoadCalendar(); Rebuild(); UpdateStatus(); }
-        private void BtnPrev_Click(object sender, RoutedEventArgs e) { _currentWeekStart = _currentWeekStart.AddDays(-7); UpdatePeriodLabel(); LoadCalendar(); Rebuild(); UpdateStatus(); }
-        private void BtnNext_Click(object sender, RoutedEventArgs e) { _currentWeekStart = _currentWeekStart.AddDays(7); UpdatePeriodLabel(); LoadCalendar(); Rebuild(); UpdateStatus(); }
+        private void BtnToday_Click(object sender, RoutedEventArgs e) { _currentWeekStart = GetWeekStart(DateTime.Now); UpdatePeriodLabel(); ReloadEwsAsync(false); }
+        private void BtnPrev_Click(object sender, RoutedEventArgs e) { _currentWeekStart = _currentWeekStart.AddDays(-7); UpdatePeriodLabel(); ReloadEwsAsync(false); }
+        private void BtnNext_Click(object sender, RoutedEventArgs e) { _currentWeekStart = _currentWeekStart.AddDays(7); UpdatePeriodLabel(); ReloadEwsAsync(false); }
 
         private void UpdateStatus()
         {
             var end = _currentWeekStart.AddDays(4);
             lblStatus.Text = $"Календарь: {_currentWeekStart.Day}.{_currentWeekStart.Month} — {end.Day}.{end.Month}, событий: {_events.Count}";
+            if (!string.IsNullOrEmpty(_ewsError))
+                lblStatus.Text += $"   |   EWS: {_ewsError}";
         }
 
         private void Window_Loaded(object sender, RoutedEventArgs e) { Log("INFO", "Window loaded"); ApplyRoundedRegion(); UpdateStatus(); }

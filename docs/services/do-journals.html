@@ -1,0 +1,142 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>do-journals</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>Журналы ДО — единый контракт (GOVT-13 S11)</h1>
+<br>
+<p>&gt; <strong>Версия:</strong> 1.0 от 20.10.2026</p>
+<p>&gt; <strong>Стандарты:</strong> GOVT-02 (СТАНДАРТ3, DoKit), GOVT-12 (структура), GOVT-13 S11</p>
+<p>&gt; <strong>Родительский том:</strong> <a href="../master-index.md">Главный том документации</a></p>
+<br>
+<p>---</p>
+<br>
+<h2>1. Назначение</h2>
+<br>
+<p>Задача S11: журналы диалоговых окон (ДО) переносятся из <code>%TEMP%</code> в общий каталог</p>
+<p>проекта, а команда ОБР берёт источник <strong>явно</strong>, а не по &#171;свежести&#187; файлов.</p>
+<br>
+<p>Проблема, которую это устраняет: старый <code>Out-LastOutput.ps1</code> выбирал самый свежий</p>
+<p><code>%TEMP%\tech_journal_*.log</code>. При <strong>двух открытых ДО</strong> он мог проанализировать не то окно,</p>
+<p>а также читал журналы, оставшиеся от прошлых запусков.</p>
+<br>
+<p>---</p>
+<br>
+<h2>2. Контракт</h2>
+<br>
+<h3>2.1. Каталог журналов</h3>
+<br>
+<p>Все ДО пишут технический журнал в:</p>
+<br>
+<pre>
+C:\AIS\AI\Prod\logs\do\&lt;имя ДО&gt;\
+
+    tech_journal_&lt;ГГГГММДД&gt;_&lt;ЧЧММСС&gt;.log      — текстовый журнал (СТАНДАРТ3)
+
+    tech_journal_&lt;ГГГГММДД&gt;_&lt;ЧЧММСС&gt;.jsonl    — JSON Lines (при --json)
+
+    last_event.json                            — ЯВНОЕ событие ДО (источник для ОБР)
+
+    events.jsonl                               — журнал событий ДО
+
+    autotest_trace.json                        — трасса автотеста (СТАНДАРТ3)
+
+</pre>
+<br>
+<p><code>%TEMP%</code> для журналов ДО <strong>не используется</strong>.</p>
+<br>
+<h3>2.2. Событие ДО `last_event.json`</h3>
+<br>
+<p>Пишется при старте и закрытии окна; содержит точный путь журнала:</p>
+<br>
+<pre>
+{
+
+  &quot;do&quot;: &quot;PRODOBR&quot;,
+
+  &quot;event&quot;: &quot;start&quot;,
+
+  &quot;ts&quot;: &quot;2026-10-20T18:05:00&quot;,
+
+  &quot;pid&quot;: 12345,
+
+  &quot;journal&quot;: &quot;C:\\AIS\\AI\\Prod\\logs\\do\\PRODOBR\\tech_journal_20261020_180500.log&quot;,
+
+  &quot;journal_dir&quot;: &quot;C:\\AIS\\AI\\Prod\\logs\\do\\PRODOBR&quot;,
+
+  &quot;argv&quot;: [&quot;Show-ProdObr-GUI.py&quot;],
+
+  &quot;legacy&quot;: {
+
+    &quot;last_output&quot;: &quot;C:\\AIS\\AI\\Prod\\temp\\last_output.log&quot;,
+
+    &quot;temp_glob&quot;: &quot;C:\\Users\\&lt;user&gt;\\AppData\\Local\\Temp\\tech_journal_*.log&quot;
+
+  }
+
+}
+
+</pre>
+<br>
+<h3>2.3. Команда ОБР</h3>
+<br>
+<pre>
+python C:\AIS\AI\Prod\scripts\Out-LastOutput-Migrated.py --list
+
+python C:\AIS\AI\Prod\scripts\Out-LastOutput-Migrated.py --do-name &lt;имя&gt;
+
+python C:\AIS\AI\Prod\scripts\Out-LastOutput-Migrated.py --all
+
+python C:\AIS\AI\Prod\scripts\Out-LastOutput-Migrated.py --do-name &lt;имя&gt; --json
+
+</pre>
+<br>
+<table><tr><th>Ситуация</th><th>Поведение ОБР</th></tr><tr><td>Указано <code>--do-name</code></td><td>анализируется <strong>ровно это</strong> ДО</td></tr><tr><td>Открыто одно ДО, имя не указано</td><td>анализируется оно</td></tr><tr><td>Открыто <strong>два и более</strong> ДО, имя не указано</td><td><strong>отказ</strong> (код 3) + список ДО: &#171;укажите <code>--do-name</code>&#187;</td></tr><tr><td>Событий нет</td><td>сообщение &#171;нет вывода ДО&#187; (не выдумывать)</td></tr><tr><td><code>--legacy</code></td><td>добавляет старые пути (совместимость 1 релиз)</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>3. Совместимость (1 релиз)</h2>
+<br>
+<p>Старые источники <strong>читаются</strong>, но не используются по умолчанию:</p>
+<br>
+<p>- <code>C:\AIS\AI\Prod\temp\last_output.log</code> (МОРДА / STANDART1);</p>
+<p>- <code>%TEMP%\tech_journal_*.log</code> (МОРДА2 / STANDART2);</p>
+<p>- <code>%TEMP%\prodobr_journal_*.log</code> (ПРОДОБР, старое).</p>
+<br>
+<p>Доступ — флагом <code>--legacy</code>. Новые журналы всегда пишутся в <code>Prod\logs\do\&lt;имя&gt;\</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>4. Переведённые ДО (S11)</h2>
+<br>
+<table><tr><th>ДО</th><th>Было (.ps1)</th><th>Стало (.py)</th><th>Журнал</th></tr><tr><td>ПРОДОБР</td><td><code>Show-ProdObr-GUI.ps1</code></td><td><code>Show-ProdObr-GUI.py</code></td><td><code>logs\do\PRODOBR\</code></td></tr><tr><td>ПРОДОБР (тест)</td><td><code>AutoClick-ProdObr.ps1</code></td><td><code>AutoClick-ProdObr.py</code></td><td><code>logs\do\PRODOBR\</code></td></tr><tr><td>ПРОДОБР (автотест)</td><td><code>AutoTest-ProdObr.ps1</code></td><td><code>AutoTest-ProdObr.py</code></td><td><code>logs\do\PRODOBR\</code></td></tr><tr><td>МОРДА2 (закрытие)</td><td><code>Close-MordaWindows.ps1</code></td><td><code>Close-MordaWindows.py</code></td><td><code>logs\do\МОРДА2\</code></td></tr><tr><td>МОРДА (автотест)</td><td><code>Test-MORDAAutoRun.ps1</code></td><td><code>Test-MORDAAutoRun.py</code></td><td><code>logs\do\МОРДА\</code></td></tr><tr><td>ОБР (анализ)</td><td><code>Out-LastOutput.ps1</code></td><td><code>Out-LastOutput-Migrated.py</code></td><td>—</td></tr><tr><td>МОРДА2 (окно)</td><td><code>bin\Prod-GUI_STANDART2.ps1</code></td><td>окно остаётся <code>.ps1</code>; журнал через <code>Show-Morda.py</code></td><td><code>logs\do\МОРДА2\</code></td></tr><tr><td>МОРДА (окно)</td><td><code>bin\Prod-GUI.ps1</code></td><td>окно остаётся <code>.ps1</code>; журнал через <code>Show-Morda.py</code></td><td><code>logs\do\МОРДА\</code></td></tr></table>
+<br>
+<p><strong>Окна МОРДА/МОРДА2 (мост, S11).</strong> Сами окна (<code>Prod-GUI.ps1</code>, <code>Prod-GUI_STANDART2.ps1</code>)</p>
+<p>пока на PowerShell. Чтобы их журнал попадал в <code>logs\do\&lt;имя&gt;</code>, лаунчеры <code>bin\Prod-GUI*.bat</code></p>
+<p>вызывают <code>scripts\Show-Morda.py</code>: он подменяет <code>TEMP</code>/<code>TMP</code> дочернего процесса на каталог ДО</p>
+<p>(тогда <code>$env:TEMP\tech_journal_*.log</code> оказывается в <code>logs\do\&lt;имя&gt;</code>) и пишет <code>last_event.json</code>.</p>
+<p>Полный перенос самих окон на Python — отдельная задача (19 операций, VSS/SQL/Jira).</p>
+<br>
+<p>Общий слой: <code>scripts\do_common.py</code> (каталог журнала, событие ДО, старые пути).</p>
+<br>
+<p>---</p>
+<br>
+<h2>5. Соответствие GOVT</h2>
+<br>
+<table><tr><th>Требование</th><th>Как выполнено</th></tr><tr><td>GOVT-02 (СТАНДАРТ3)</td><td>журнал через библиотеку DoKit; контракт <code>--version/--help/--selftest/--json/--journal-dir</code></td></tr><tr><td>GOVT-12 (структура)</td><td>журналы — рантайм в <code>Prod\logs\&lt;сервис&gt;\</code>; данные вне дерева</td></tr><tr><td>GOVT-13 S11</td><td>журналы ДО в <code>Prod\logs\do\&lt;имя&gt;\</code>; явный источник вместо эвристики <code>%TEMP%</code></td></tr><tr><td>Запрет новых <code>.ps1</code></td><td>новые реализации — Python; старые <code>.ps1</code> выведены из эксплуатации (<code>.deprecated</code>)</td></tr><tr><td>Безопасность ввода</td><td>автоклик — через UIAutomation <code>InvokePattern</code> (без <code>SendInput</code>/перемещения курсора), запуск только по <code>--yes</code></td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>6. Проверка</h2>
+<br>
+<pre>
+python C:\AIS\AI\Prod\scripts\Out-LastOutput-Migrated.py --selftest
+
+</pre>
+<br>
+<p>Самопроверка создаёт два ДО (с разной свежестью) и подтверждает, что команда выбирает</p>
+<p><strong>указанное</strong> ДО, а свежесть на выбор не влияет.</p>
+<br>
+</body></html>

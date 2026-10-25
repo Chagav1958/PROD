@@ -1,0 +1,543 @@
+<Window x:Class="Show_GovtPult.DocViewerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="Документы"
+        Height="820" Width="1320" MinHeight="560" MinWidth="960"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="CanResize"
+        WindowStyle="None"
+        AllowsTransparency="False"
+        Background="#E8ECF0"
+        Topmost="False"
+        ShowInTaskbar="True"
+        FontFamily="Segoe UI"
+        Loaded="Window_Loaded"
+        SizeChanged="Window_SizeChanged">
+
+    <!-- СТАНДАРТ2: дочернее окно ДО. Шапка своя (#807080B0 + 3D-заголовок), овальные края 18,
+         глянцевые кнопки 120x44, табы с разделителями, статус-бар.
+         AllowsTransparency=False — обязательное условие работы WebView2 (airspace). -->
+    <Window.Resources>
+        <Style x:Key="Glossy3DButton" TargetType="Button">
+            <Setter Property="MinWidth" Value="120"/>
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border CornerRadius="10" Background="#CC0F3050">
+                                <Grid>
+                                    <Border CornerRadius="9" Margin="1.5">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#CC9DC8F0" Offset="0"/>
+                                                <GradientStop Color="#CC3B7BBF" Offset="0.5"/>
+                                                <GradientStop Color="#CC1A4A7A" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                    <Border CornerRadius="9" Margin="2,2,2,20" Height="7" VerticalAlignment="Top">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#E0FFFFFF" Offset="0"/>
+                                                <GradientStop Color="#00FFFFFF" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Margin="14,2,14,0" TextBlock.FontWeight="Bold"
+                                                       TextBlock.FontSize="11"/>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Glossy3DButtonCancel" TargetType="Button" BasedOn="{StaticResource Glossy3DButton}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border CornerRadius="10" Background="#CC404040">
+                                <Grid>
+                                    <Border CornerRadius="9" Margin="1.5">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#CCD0D0D0" Offset="0"/>
+                                                <GradientStop Color="#CC909090" Offset="0.5"/>
+                                                <GradientStop Color="#CC606060" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                    <Border CornerRadius="9" Margin="2,2,2,20" Height="7" VerticalAlignment="Top">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#E0FFFFFF" Offset="0"/>
+                                                <GradientStop Color="#00FFFFFF" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Margin="14,2,14,0" TextBlock.FontWeight="Bold"
+                                                       TextBlock.FontSize="11"/>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Small (поиск), СТАНДАРТ2 §6: CornerRadius=6, 30x26, шрифт 9px Bold -->
+        <Style x:Key="Glossy3DSmall" TargetType="Button">
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="MinWidth" Value="30"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="Margin" Value="4,0,0,0"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="9"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border CornerRadius="6" Background="#CC0F3050">
+                                <Grid>
+                                    <Border CornerRadius="5" Margin="1.5">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#CC9DC8F0" Offset="0"/>
+                                                <GradientStop Color="#CC3B7BBF" Offset="0.5"/>
+                                                <GradientStop Color="#CC1A4A7A" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                    <Border CornerRadius="5" Margin="2,2,2,12" Height="5" VerticalAlignment="Top">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#E0FFFFFF" Offset="0"/>
+                                                <GradientStop Color="#00FFFFFF" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Margin="8,1,8,0" TextBlock.FontWeight="Bold"
+                                                       TextBlock.FontSize="9"/>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Кнопки окна (СТАНДАРТ2 §5, 40x36) -->
+        <Style x:Key="WinBtn" TargetType="Button">
+            <Setter Property="Foreground" Value="#1A3A60"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="#33FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Таб (СТАНДАРТ2 §7а) -->
+        <Style x:Key="TabStyle" TargetType="TabItem">
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="#1A3A60"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Bd" Background="#D8E2EC" CornerRadius="9,9,0,0"
+                                Margin="0,0,4,0" Padding="16,9"
+                                BorderBrush="#9FB2C8" BorderThickness="1">
+                            <ContentPresenter x:Name="Cp" ContentSource="Header"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="White"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#1A3A60"/>
+                                <Setter TargetName="Cp" Property="TextBlock.FontWeight" Value="Bold"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#E2EAF3"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Поле ввода (СТАНДАРТ2 §7б: овальное, белое) -->
+        <Style x:Key="Field" TargetType="TextBox">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="#1A202C"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <!-- Выделение мышью: светло-синий #B9D5EE, тёмный текст (СТАНДАРТ2, замечание id=4). -->
+            <Setter Property="SelectionBrush" Value="#B9D5EE"/>
+            <Setter Property="SelectionTextBrush" Value="#1A202C"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border CornerRadius="10" BorderBrush="#AEBCCE" BorderThickness="1"
+                                Background="White">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="6,3"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Panel" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#AEBCCE"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+        </Style>
+
+        <!-- Копируемое информационное поле (путь/размер/даты) -->
+        <Style x:Key="InfoBox" TargetType="TextBox">
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="SelectionBrush" Value="#B9D5EE"/>
+            <Setter Property="SelectionTextBrush" Value="#1A202C"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="#1A202C"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="ToolTip" Value="Значение можно копировать (Ctrl+C). Двойной щелчок по пути — открыть файл в системе."/>
+        </Style>
+
+        <Style x:Key="VGrid" TargetType="DataGrid">
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="SelectionMode" Value="Single"/>
+            <Setter Property="SelectionUnit" Value="FullRow"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="RowBackground" Value="White"/>
+            <Setter Property="AlternatingRowBackground" Value="#F5F7FA"/>
+            <Setter Property="BorderBrush" Value="#AEBCCE"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="#E2E8F0"/>
+            <Setter Property="EnableRowVirtualization" Value="True"/>
+        </Style>
+
+        <Style x:Key="Chk" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#1A3A60"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+    </Window.Resources>
+
+    <!-- Окно СТАНДАРТ2: овальная рамка 18, иерархия фона -->
+    <Border CornerRadius="18" Background="#E8ECF0" BorderBrush="#1A3A60" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="40"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Шапка (СТАНДАРТ2 §5): 40px, 3D-заголовок, кнопки окна -->
+            <Border Grid.Row="0" Background="#807080B0" CornerRadius="17,17,0,0"
+                    BorderBrush="#1A3A60" BorderThickness="0,0,0,1"
+                    MouseLeftButtonDown="TitleBar_MouseDown">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid Grid.Column="0" Margin="14,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="TxtTitleShadow" Text="Документы" Foreground="White"
+                                   FontSize="14" FontWeight="Bold" Margin="3,2,0,0" Opacity="0.9"/>
+                        <TextBlock x:Name="TxtTitle" Text="Документы" Foreground="#1A3A60"
+                                   FontSize="14" FontWeight="Bold"/>
+                    </Grid>
+                    <Button Grid.Column="1" x:Name="WinMin" Content="━" Style="{StaticResource WinBtn}"
+                            Click="WinMin_Click" ToolTip="Свернуть окно в панель задач."/>
+                    <Button Grid.Column="2" x:Name="WinMax" Content="☐" Style="{StaticResource WinBtn}"
+                            Click="WinMax_Click" ToolTip="Развернуть окно на весь экран / восстановить прежний размер."/>
+                    <Button Grid.Column="3" x:Name="WinClose" Content="✕" Style="{StaticResource WinBtn}"
+                            Click="WinClose_Click" ToolTip="Закрыть окно документов."/>
+                </Grid>
+            </Border>
+
+            <!-- Контент -->
+            <Border Grid.Row="1" Margin="8,8,8,0" CornerRadius="14" Background="#E2EAF3"
+                    BorderBrush="#9FB2C8" BorderThickness="1" ClipToBounds="True">
+                <Grid Margin="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="ColDocs" Width="380" MinWidth="220"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*" MinWidth="320"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- ЛЕВАЯ ПАНЕЛЬ: поиск по наименованию + перечень документов -->
+                        <Grid Grid.Column="0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Grid.Row="0" Margin="0,0,0,6">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="TxtSearchDocs" Grid.Column="0" Height="30"
+                                             Style="{StaticResource Field}"
+                                             TextChanged="TxtSearchDocs_TextChanged"
+                                             ToolTip="Поиск контекста по документам: и по наименованию, и по всему тексту документа. Введённый контекст автоматически переносится в поле поиска правой панели (старый контекст правой панели стирается). Без «строгого поиска» — без учёта регистра; со «строгим» — точное совпадение подстроки с учётом регистра."/>
+                                    <Button x:Name="BtnClearDocsSearch" Grid.Column="1" Content="✕"
+                                            Width="30" Height="30" Margin="4,0,0,0"
+                                            Style="{StaticResource WinBtn}" Click="BtnClearDocsSearch_Click"
+                                            ToolTip="Очистить поиск по перечню документов."/>
+                                </Grid>
+                                <CheckBox x:Name="ChkStrictDocs" Content="Строгий поиск" Margin="2,6,0,0"
+                                          Style="{StaticResource Chk}"
+                                          Click="ChkStrictDocs_Click"
+                                          ToolTip="Строгий поиск по наименованию и тексту документа — точное совпадение подстроки с учётом регистра. Снятый флажок — поиск без учёта регистра."/>
+                            </StackPanel>
+
+                            <DataGrid x:Name="GridDocs" Grid.Row="1" Style="{StaticResource VGrid}"
+                                      SelectionChanged="GridDocs_SelectionChanged"
+                                      ToolTip="Перечень документов (наименование — из содержимого файла). Выберите строку — справа откроется документ в доступных форматах. Подсказка строки содержит папку, форматы и дату изменения.">
+                                <DataGrid.RowStyle>
+                                    <Style TargetType="DataGridRow">
+                                        <Setter Property="ToolTip" Value="{Binding RowTip}"/>
+                                        <Style.Triggers>
+                                            <!-- Текущая строка: светло-голубая (СТАНДАРТ2, замечание id=4). -->
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Background" Value="#E3EDF7"/>
+                                                <Setter Property="Foreground" Value="#1A202C"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DataGrid.RowStyle>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Документ" Binding="{Binding Title}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <TextBlock x:Name="TxtDocsCount" Grid.Row="2" Margin="2,6,0,0"
+                                       Foreground="#4A5568" FontSize="11" Text="Документов: 0"/>
+                        </Grid>
+
+                        <!-- Сплиттер: изменяет ширину левой и правой панелей -->
+                        <GridSplitter x:Name="SplitDocs" Grid.Column="1" Width="6"
+                                      HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                      Background="#9FB2C8" ShowsPreview="False"
+                                      ResizeBehavior="PreviousAndNext" ResizeDirection="Columns"
+                                      Cursor="SizeWE"
+                                      ToolTip="Перетащите влево или вправо, чтобы изменить ширину панелей: увеличение левой уменьшает правую и наоборот."/>
+
+                        <!-- ПРАВАЯ ПАНЕЛЬ: поиск по тексту документа + табы форматов -->
+                        <Grid Grid.Column="2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0" Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="TxtSearchDoc" Grid.Column="0" Height="30"
+                                         Style="{StaticResource Field}"
+                                         KeyDown="TxtSearchDoc_KeyDown"
+                                         ToolTip="Поиск контекста по тексту открытого документа. Enter — следующее совпадение. Для PDF используйте Ctrl+F встроенного просмотрщика."/>
+                                <Button x:Name="BtnSearchNext" Grid.Column="1" Content="Найти"
+                                        Style="{StaticResource Glossy3DSmall}" Click="BtnSearchNext_Click"
+                                        ToolTip="Найти следующее совпадение в тексте документа и прокрутить к нему."/>
+                                <Button x:Name="BtnSearchPrev" Grid.Column="2" Content="◀"
+                                        Style="{StaticResource Glossy3DSmall}" Click="BtnSearchPrev_Click"
+                                        ToolTip="Перейти к предыдущему совпадению."/>
+                                <CheckBox x:Name="ChkStrictDoc" Grid.Column="3" Content="Строгий поиск"
+                                          Style="{StaticResource Chk}" Margin="10,0,0,0"
+                                          ToolTip="Строгий поиск — точное совпадение подстроки с учётом регистра. Снятый флажок — поиск без учёта регистра."/>
+                                <TextBlock x:Name="TxtSearchInfo" Grid.Column="4" Margin="10,0,0,0"
+                                           Foreground="#4A5568" FontSize="11" VerticalAlignment="Center"/>
+                            </Grid>
+
+                            <Grid Grid.Row="1">
+                                <TabControl x:Name="Tabs" Background="Transparent" BorderThickness="0"
+                                            SelectionChanged="Tabs_SelectionChanged">
+                                    <TabItem x:Name="TiPdf" Header="pdf" Style="{StaticResource TabStyle}"
+                                             ToolTip="Просмотр PDF-версии документа (встроенный просмотрщик WebView2/Edge).">
+                                        <Grid Margin="0,8,0,0">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="*"/>
+                                            </Grid.RowDefinitions>
+                                            <Border Style="{StaticResource Panel}" Padding="8,6">
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <TextBlock Text="Путь:" Foreground="#4A5568" FontSize="11"
+                                                                   Width="60" VerticalAlignment="Center"/>
+                                                        <TextBox x:Name="TxtPdfPath" Style="{StaticResource InfoBox}"
+                                                                 MouseDoubleClick="PdfPath_DoubleClick"/>
+                                                    </DockPanel>
+                                                    <WrapPanel Margin="0,4,0,0">
+                                                        <TextBlock Text="Размер:" Foreground="#4A5568" FontSize="11"
+                                                                   Width="60" VerticalAlignment="Center"/>
+                                                        <TextBox x:Name="TxtPdfSize" Style="{StaticResource InfoBox}" Width="110"/>
+                                                        <TextBlock Text="Создан:" Foreground="#4A5568" FontSize="11"
+                                                                   Width="62" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                                        <TextBox x:Name="TxtPdfCreated" Style="{StaticResource InfoBox}" Width="140"/>
+                                                        <TextBlock Text="Изменён:" Foreground="#4A5568" FontSize="11"
+                                                                   Width="66" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                                        <TextBox x:Name="TxtPdfModified" Style="{StaticResource InfoBox}" Width="140"/>
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                            </Border>
+                                            <wv2:WebView2 x:Name="WvPdf" Grid.Row="1" Margin="0,6,0,0"/>
+                                        </Grid>
+                                    </TabItem>
+
+                                    <TabItem x:Name="TiHtml" Header="html" Style="{StaticResource TabStyle}"
+                                             ToolTip="Просмотр HTML-версии документа (встроенный браузер WebView2/Edge).">
+                                        <Grid Margin="0,8,0,0">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="*"/>
+                                            </Grid.RowDefinitions>
+                                            <Border Style="{StaticResource Panel}" Padding="8,6">
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <TextBlock Text="Путь:" Foreground="#4A5568" FontSize="11"
+                                                                   Width="60" VerticalAlignment="Center"/>
+                                                        <TextBox x:Name="TxtHtmlPath" Style="{StaticResource InfoBox}"
+                                                                 MouseDoubleClick="HtmlPath_DoubleClick"/>
+                                                    </DockPanel>
+                                                    <WrapPanel Margin="0,4,0,0">
+                                                        <TextBlock Text="Размер:" Foreground="#4A5568" FontSize="11"
+                                                                   Width="60" VerticalAlignment="Center"/>
+                                                        <TextBox x:Name="TxtHtmlSize" Style="{StaticResource InfoBox}" Width="110"/>
+                                                        <TextBlock Text="Создан:" Foreground="#4A5568" FontSize="11"
+                                                                   Width="62" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                                        <TextBox x:Name="TxtHtmlCreated" Style="{StaticResource InfoBox}" Width="140"/>
+                                                        <TextBlock Text="Изменён:" Foreground="#4A5568" FontSize="11"
+                                                                   Width="66" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                                        <TextBox x:Name="TxtHtmlModified" Style="{StaticResource InfoBox}" Width="140"/>
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                            </Border>
+                                            <wv2:WebView2 x:Name="WvHtml" Grid.Row="1" Margin="0,6,0,0"/>
+                                        </Grid>
+                                    </TabItem>
+
+                                    <TabItem x:Name="TiMd" Header="md" Style="{StaticResource TabStyle}"
+                                             ToolTip="Предпросмотр Markdown (рендер, как в VS Code). Кнопка «Открыть в VS Code» — редактирование.">
+                                        <Grid Margin="0,8,0,0">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="*"/>
+                                            </Grid.RowDefinitions>
+                                            <Border Style="{StaticResource Panel}" Padding="8,6">
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <TextBlock Text="Путь:" Foreground="#4A5568" FontSize="11"
+                                                                   Width="60" VerticalAlignment="Center"/>
+                                                        <TextBox x:Name="TxtMdPath" Style="{StaticResource InfoBox}"
+                                                                 MouseDoubleClick="MdPath_DoubleClick"/>
+                                                    </DockPanel>
+                                                    <WrapPanel Margin="0,4,0,0">
+                                                        <TextBlock Text="Размер:" Foreground="#4A5568" FontSize="11"
+                                                                   Width="60" VerticalAlignment="Center"/>
+                                                        <TextBox x:Name="TxtMdSize" Style="{StaticResource InfoBox}" Width="110"/>
+                                                        <TextBlock Text="Создан:" Foreground="#4A5568" FontSize="11"
+                                                                   Width="62" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                                        <TextBox x:Name="TxtMdCreated" Style="{StaticResource InfoBox}" Width="140"/>
+                                                        <TextBlock Text="Изменён:" Foreground="#4A5568" FontSize="11"
+                                                                   Width="66" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                                        <TextBox x:Name="TxtMdModified" Style="{StaticResource InfoBox}" Width="140"/>
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                            </Border>
+                                            <wv2:WebView2 x:Name="WvMd" Grid.Row="1" Margin="0,6,0,0"/>
+                                        </Grid>
+                                    </TabItem>
+                                </TabControl>
+
+                                <!-- Сообщение, если у документа нет ни одного формата -->
+                                <Border x:Name="NoFormatPanel" Visibility="Collapsed"
+                                        Style="{StaticResource Panel}" Margin="0,8,0,0" Padding="16">
+                                    <TextBlock x:Name="TxtNoFormat" TextWrapping="Wrap" FontSize="13"
+                                               Foreground="#1A3A60" VerticalAlignment="Top"
+                                               Text="Для выбранного документа нет ни одного доступного формата (pdf, html, md). Выберите другой документ в левом перечне."/>
+                                </Border>
+                            </Grid>
+                        </Grid>
+                    </Grid>
+
+                    <!-- Кнопки действий (СТАНДАРТ2 §6: 120x44, 3D-глянец) -->
+                    <WrapPanel Grid.Row="1" Margin="0,10,0,0">
+                        <Button x:Name="BtnOpenSystem" Content="Открыть в системе"
+                                Style="{StaticResource Glossy3DButton}" Click="BtnOpenSystem_Click"
+                                ToolTip="Открыть выбранный документ во внешней программе (двойной щелчок по адресу — то же)."/>
+                        <Button x:Name="BtnOpenCode" Content="Открыть в VS Code"
+                                Style="{StaticResource Glossy3DButton}" Click="BtnOpenCode_Click"
+                                ToolTip="Открыть исходный .md документа в VS Code (предпросмотр — Ctrl+Shift+V)."/>
+                        <Button x:Name="BtnClose" Content="Закрыть"
+                                Style="{StaticResource Glossy3DButtonCancel}" Click="BtnClose_Click"
+                                ToolTip="Закрыть окно документов."/>
+                    </WrapPanel>
+                </Grid>
+            </Border>
+
+            <!-- Статус-бар (СТАНДАРТ2 §7в) -->
+            <Border Grid.Row="2" Margin="8,4,8,8" CornerRadius="10" Background="#E2E8F0"
+                    BorderBrush="#CBD5E0" BorderThickness="0,1,0,0" Padding="12,6">
+                <TextBlock x:Name="TxtStatus" Text="Готово" VerticalAlignment="Center"
+                           Foreground="#4A5568" FontSize="11"/>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

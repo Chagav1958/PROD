@@ -1,0 +1,498 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>spec</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>AS-1892 — Коллективный вариант ДО DescribeAIS (инвентаризация БД для миграции Sybase → PostgreSQL)</h1>
+<br>
+<p>&gt; <strong>Jira:</strong> <a href="https://mytask.renins.com/browse/AS-1892">AS-1892 &#171;Sybase. AIS. Инвентаризация БД&#187;</a> — Backlog, исполнитель Сердюков Анатолий.</p>
+<p>&gt; <strong>Спека:</strong> <code>C:\AIS\AI\Prod\openspec\changes\AS-1892\spec.md</code></p>
+<p>&gt; <strong>Дата составления:</strong> 28.09.2026 &#183; <strong>Статус:</strong> на согласовании (код не написан)</p>
+<p>&gt; <strong>Кодировка файла:</strong> UTF-8 без BOM (спека — read-only, по правилу проекта).</p>
+<br>
+<p>---</p>
+<br>
+<h2>Цель</h2>
+<br>
+<p>Сделать из текущего однопользовательского сервиса <code>N4.Rudiment</code> <strong>коллективный</strong> инструмент</p>
+<p>инвентаризации БД: полный цикл обработки данных остаётся за ведущим на своём ПК, а команда</p>
+<p>на других ПК получает безопасный доступ к общему хранилищу данных в <code>galaxy.golden</code> — просмотр,</p>
+<p>экспорт и ручное подтверждение объектов с полным журналом изменений. Цель Jira — собрать</p>
+<p>первичную информацию (список фоновых задач, крон табов, Web Services, описание таблиц и</p>
+<p>рудиментов) для оценки объёма миграции на PostgreSQL; коллективный режим ускоряет сбор</p>
+<p>и даёт проверяемую прослеживаемость того, кто и что подтвердил.</p>
+<br>
+<p>---</p>
+<br>
+<h2>Проверенные факты (основание проектирования, 28.09.2026)</h2>
+<br>
+<p>Источник: <code>C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db</code> (SQLite, 10.9 МБ), отчёт</p>
+<p><code>C:\AIS\AI\Prod\NEXT\NEXT4\temp\spec_probe2.txt</code>.</p>
+<br>
+<h3>Объём и максимальные длины</h3>
+<br>
+<table><tr><th>Таблица SQLite</th><th>Строк</th><th>Столбцы</th><th>NULL (из)</th><th>max(LEN) по столбцам</th></tr><tr><td><code>objects</code></td><td><strong>7 030</strong></td><td>17</td><td><code>db</code> 2 628 &#183; <code>title</code> 7 026 &#183; <code>describe</code> 750 &#183; <code>processed_at</code> 4 612 &#183; <code>processed_by</code> 4 612</td><td><code>name</code> 48 &#183; <code>kind</code> 3 &#183; <code>obj_type</code> 11 &#183; <code>lib</code> 20 &#183; <code>src</code> 7 &#183; <code>db</code> 6 &#183; <code>file_path</code> 95 &#183; <code>file_size</code> 7 &#183; <code>file_sha256</code> 16 &#183; <code>title</code> 19 &#183; <code>describe</code> <strong>1 067</strong> &#183; <code>status</code> 9 &#183; <code>priority</code> 3 &#183; <code>created_at</code> 19</td></tr><tr><td><code>links</code></td><td><strong>23 107</strong></td><td>14</td><td><code>to_id</code> <strong>22 854</strong></td><td><code>from_obj</code> 45 &#183; <code>to_obj</code> 39 &#183; <code>to_kind</code> 4 &#183; <code>dep_type</code> 15 &#183; <code>context</code> 17 &#183; <code>location</code> 95 &#183; <code>comment</code> <strong>0</strong> &#183; <code>source</code> 4 &#183; <code>confidence</code> 4 &#183; <code>created_at</code> 19</td></tr><tr><td><code>queue</code></td><td><strong>2 416</strong></td><td>8</td><td>нет</td><td><code>parent_key</code> 47 &#183; <code>cycle_key</code> 51 &#183; <code>status</code> 7 &#183; <code>session</code> 17 &#183; <code>updated_at</code> 19</td></tr><tr><td><code>manual_approved</code></td><td><strong>30</strong></td><td>3</td><td>нет</td><td><code>name</code> 30 &#183; <code>updated_at</code> 19</td></tr><tr><td><code>sessions</code></td><td><strong>0</strong></td><td>6</td><td>—</td><td>пусто (таблица создана, не заполнялась)</td></tr></table>
+<br>
+<p>Распределения: <code>objects.src</code> — current 1 025 / main 6 005; <code>kind</code> — PB 2 628 / SQL 4 402;</p>
+<p><code>status</code> — new 4 616 / processed 2 414; <code>links.to_kind</code> — PB / SQL / <strong><code>SQL?</code></strong> (маркер</p>
+<p>неразрешённого вида объекта).</p>
+<br>
+<h3>Выводы, определяющие конструкцию</h3>
+<br>
+<p>1. <strong><code>links.to_id</code> NULL у 22 854 из 23 107 (99 %)</strong> — ссылочная целостность по идентификатору</p>
+<p>   не работает. Связи держим <strong>по именам</strong> (<code>lnk_to_obj</code>), а <code>lnk_to_id</code> — справочная колонка.</p>
+<p>2. <strong><code>links.comment</code> пустая строка <code>&#39;&#39;</code> во всех 23 107 строках</strong> (<code>max(LEN)=0</code>). В ASE пустая</p>
+<p>   строка при INSERT <strong>превращается в один пробел</strong> (документировано: <code>ase15.5/blocks/blocks/1047</code></p>
+<p>   — &#171;The empty string is interpreted as a single blank&#187;). Значит <code>&#39;&#39;</code> → <code>NULL</code> при переносе,</p>
+<p>   иначе данные будут искажены пробелами. Это требование к проверке (см. S9).</p>
+<p>3. <strong><code>describe</code> до 1 067 символов</strong> — в CP1251 до ~2 134 байт. Зависить от параметра сервера</p>
+<p>   <code>max varchar</code> нельзя, а проверить его сейчас невозможно (см. ниже). Поэтому <code>text</code>.</p>
+<p>4. <strong><code>title</code> NULL у 7 026 из 7 030</strong> — поле практически не используется, <code>obj_title</code> допускает NULL.</p>
+<p>5. <strong><code>sessions</code> пуста</strong> — таблица переносится для полноты и для будущих сессий ведущего.</p>
+<p>6. <strong>Дубли отсутствуют</strong> по обоим нативным <code>UNIQUE</code> (проверено: 0 для</p>
+<p>   <code>objects(name,kind,src,lib)</code> и <code>links(from_obj,from_kind,to_obj,to_kind,dep_type,context)</code>) —</p>
+<p>   значит ограничения уникальности переносятся без потерь.</p>
+<p>7. <strong>Хост galaxy недоступен из этой среды</strong> на момент составления спеки: <code>isql</code> даёт</p>
+<p>   <code>Msg 4002 / CT-LIBRARY ... attempt to connect to the server failed</code>, TCP-порт 5000 закрыт</p>
+<p>   для <code>galaxy</code>, <code>dev_ase15</code>, <code>dev_golden</code> (проверка 28.09.2026, отчёт</p>
+<p>   <code>C:\AIS\AI\Prod\NEXT\NEXT4\temp\ase_probe2.txt</code>). **Поэтому все допущения о сервере</p>
+<p>   (версия ASE, <code>max varchar</code>) в спеке не закладываются — используются только конструкции,</p>
+<p>   гарантированно валидные на любой ASE 15.x.**</p>
+<br>
+<h3>Доступный клиент ASE</h3>
+<br>
+<p>ODBC-драйвер <strong>&#171;Adaptive Server Enterprise&#187;</strong> установлен (<code>HKLM\...\ODBCINST.INI\ODBC Drivers</code>),</p>
+<p>клиентские каталоги <code>C:\Sybase</code> и <code>C:\Sybase\OCS-15_0</code> присутствуют. Следовательно ДО</p>
+<p>подключается к <code>galaxy.golden</code> через <code>System.Data.Odbc</code> — <strong>без установки .NET-провайдера ASE</strong>.</p>
+<p>Ограничение для п.7: ODBC-драйвер должен быть установлен на каждом рабочем ПК участника.</p>
+<br>
+<h3>Текущее состояние ДО</h3>
+<br>
+<p><code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment\MainWindow.xaml.cs</code> — 2 140 строк.</p>
+<p>Подтверждено отсутствие: вкладки &#171;Параметры&#187; (0 вхождений), поля <code>PasswordBox</code> (0 вхождений).</p>
+<p><code>ToolTip</code> присутствует фрагментарно (17 вхождений в <code>MainWindow.xaml</code>, 3 в <code>.xaml.cs</code>) —</p>
+<p>пункт 5 требует довести покрытие до 100 %.</p>
+<br>
+<p>---</p>
+<br>
+<h2>Разграничение ролей (п. 2 ТЗ)</h2>
+<br>
+<table><tr><th>Возможность</th><th>ВЕДУЩИЙ (свой ПК)</th><th>УЧАСТНИК (другие ПК)</th></tr><tr><td>Обновить данные (сканер <code>N4.Scan</code>)</td><td>✅</td><td>❌</td></tr><tr><td>Авто-классификация</td><td>✅</td><td>❌</td></tr><tr><td>Построить Describe</td><td>✅</td><td>❌</td></tr><tr><td>Скрипт удаления (SQL)</td><td>✅</td><td>❌</td></tr><tr><td>Просмотр данных (таблицы, цепочки, источники)</td><td>✅</td><td>✅</td></tr><tr><td>Экспорт данных</td><td>✅</td><td>✅</td></tr><tr><td>Ручное УТВЕРЖДЕНО (поставить/снять)</td><td>✅</td><td>✅</td></tr><tr><td>Ручной СТАТУС (из фиксированного перечня)</td><td>✅</td><td>✅</td></tr><tr><td>Журнал ручных изменений (просмотр)</td><td>✅</td><td>✅</td></tr></table>
+<br>
+<p>Роль задаётся значением <code>Режим работы</code> во вкладке &#171;Параметры&#187;, хранится <strong>локально на своём ПК</strong></p>
+<p>(файл настроек рядом с exe, вне БД и вне git) — иначе участник смог бы объявить себя ведущим.</p>
+<p>Команды ведущего в режиме &#171;Участник&#187; <strong>скрыты</strong>, а не только заблокированы, и помечены</p>
+<p><code>IsEnabled=false</code> — проверяется UIA-тестом (S7).</p>
+<br>
+<p>---</p>
+<br>
+<h2>Требования</h2>
+<br>
+<h3>R1 — Сохранить текущий сервис без изменений</h3>
+<p>Текущий <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment</code> (однопользовательский, SQLite) должен</p>
+<p>остаться рабочим и не изменяться. Коллективный вариант — <strong>отдельный проект</strong>:</p>
+<p><code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment.Team</code> (имя проекта и exe — <code>N4.Rudiment.Team.exe</code>).</p>
+<br>
+<h3>R2 — Разграничение ролей</h3>
+<p>Реализовать переключатель &#171;Ведущий / Участник&#187; (R-таблица выше). В режиме &#171;Участник&#187; команды</p>
+<p>R1-таблицы &#171;✅ только у ведущего&#187; скрыты и неактивны; попытка вызова заблокированной команды</p>
+<p>программно (не только визуально) завершается сообщением и <strong>не пишет</strong> в БД.</p>
+<br>
+<h3>R3 — Хранилище в `galaxy.golden`</h3>
+<p>Коллективный ДО работает <strong>только</strong> с таблицами <code>AS_1892_DescribeAIS_*</code> в <code>galaxy.golden</code>.</p>
+<p>Источник правды для ведущего при этом остаётся <code>next4.db</code>: он импортирует в ASA по команде,</p>
+<p>ASA — оперативное общее хранилище для участников.</p>
+<br>
+<h3>R4 — Подключение к БД</h3>
+<p>Подключение через ODBC (<code>System.Data.Odbc</code>, драйвер &#171;Adaptive Server Enterprise&#187;). Строка</p>
+<p>подключения собирается из сервера, БД, логина и пароля вкладки &#171;Параметры&#187;. Пароль в памяти</p>
+<p>только в виде <code>SecureString</code>/<code>char[]</code>, обнуляется при закрытии окна, <strong>никогда</strong> не пишется</p>
+<p>в лог и не попадает в git.</p>
+<br>
+<h3>R5 — Ручное УТВЕРЖДЕНО</h3>
+<p>Поле &#171;УТВЕРЖДЕНО&#187; редактируется вручную и принимает три состояния: <strong>Да / Нет / не задано</strong></p>
+<p>(снятие отметки = &#171;не задано&#187;, то есть ручное значение отсутствует). Ручное значение хранится</p>
+<p>в <strong>отдельном слое</strong> <code>AS_1892_DescribeAIS_ObjManual</code>, а не перезаписывает справочник</p>
+<p><code>AS_1892_DescribeAIS_Obj</code>. Действующее значение = ручное, если оно задано, иначе справочное.</p>
+<br>
+<h3>R6 — Ручной СТАТУС из фиксированного перечня</h3>
+<p>Поле &#171;СТАТУС&#187; редактируется <strong>только</strong> выбором из фиксированного перечня (выпадающий список,</p>
+<p>свободный ввод запрещён). Перечень по умолчанию: <code>new</code> (новый), <code>processed</code> (обработан),</p>
+<p><code>skipped</code> (пропущен), <code>deferred</code> (отложен) — первые два уже присутствуют в данных.</p>
+<p>Перечень хранится в настройках и передаётся в ASE-таблицу справочных значений</p>
+<p>(<code>AS_1892_DescribeAIS_StatusList</code>), чтобы участники на разных ПК видели один и тот же список.</p>
+<br>
+<h3>R7 — NULL-безопасность (ключевое требование)</h3>
+<p>Система ДОЛЖНА различать три состояния ячейки: <strong>было значение / было NULL / не задано</strong>,</p>
+<p>и ДОЛЖНА сохранять каждое ручное изменение так, чтобы NULL не стирал историю.</p>
+<p>Механизм: (а) в журнале отдельные флаги <code>cl_old_is_null</code> / <code>cl_new_is_null</code>; (б) в слое</p>
+<p><code>ObjManual</code> значение NULL означает &#171;вручную не задано&#187; и <strong>не перезаписывается</strong> значением</p>
+<p>из справочника и наоборот; (в) действие снятия значения фиксируется как <code>cl_action = &#39;clear&#39;</code>,</p>
+<p>а не как отсутствие записи.</p>
+<br>
+<h3>R8 — Журнал ручных изменений</h3>
+<p>Каждое ручное изменение ДОЛЖНО записываться в <code>AS_1892_DescribeAIS_ChangeLog</code> со следующими</p>
+<p>данными: <strong>кто</strong> (<code>cl_user</code>), <strong>когда</strong> (<code>cl_at</code>, дата-время), <strong>в каком поле</strong> (<code>cl_field</code>),</p>
+<p><strong>какой строке</strong> (<code>cl_row_key</code>), <strong>какого объекта</strong> (<code>cl_obj_id</code> + денормализованное</p>
+<p><code>cl_obj_name</code>), <strong>старое значение / новое значение</strong> с флагами NULL, <strong>действие</strong></p>
+<p>(<code>set</code>/<code>clear</code>), <strong>ПК</strong> (<code>cl_host</code>). Запись создаётся в той же транзакции, что и изменение</p>
+<p>значения, — журнал и данные не могут разойтись.</p>
+<br>
+<h3>R9 — Вкладка просмотра журнала</h3>
+<p>В ДО добавить вкладку &#171;Журнал изменений&#187;: таблица с фильтрами по дате, пользователю, полю,</p>
+<p>объекту и действию; строки показывают <code>было NULL</code> / <code>было &lt;значение&gt;</code> явно; есть выгрузка</p>
+<p>журнала в файл. Просмотр доступен в обоих режимах.</p>
+<br>
+<h3>R10 — Создать таблицы в ASE (DDL, выполняет аналитик сам)</h3>
+<p>Подготовить файл с командами <code>CREATE TABLE</code> / <code>CREATE INDEX</code> для шести таблиц с префиксом</p>
+<p><code>AS_1892_DescribeAIS_</code>. Каждая таблица имеет <strong>уникальное ключевое поле</strong> (первичный ключ);</p>
+<p>таблицы связаны по ключевым полям (<code>lnk_from_id</code>, <code>lnk_to_id</code>, <code>q_obj_id</code>, <code>om_obj_id</code>,</p>
+<p><code>cl_obj_id</code> → <code>obj_id</code>). Пользователь <strong>сам</strong> создаёт таблицы; сервис их не создаёт и не</p>
+<p>изменяет структуру. Файл — Windows-1251, без BOM, CRLF (правило проекта для <code>.sql</code>).</p>
+<br>
+<h3>R11 — Подготовка к переносу данных (копирование — по команде аналитика)</h3>
+<p>Подготовить инструмент импорта <code>next4.db</code> → <code>AS_1892_DescribeAIS_<em></code>. </em>*Запуск — только по</p>
+<p>явной команде аналитика**; инструмент не запускается автоматически и не при старте ДО.</p>
+<p>Импорт идёт постранично, с явным преобразованием пустых строк <code>&#39;&#39;</code> в <code>NULL</code>.</p>
+<br>
+<h3>R12 — Проверка валидности и полноты после переноса</h3>
+<p>После копирования система ДОЛЖНА проверить: (а) совпадение количества строк в каждой паре</p>
+<p>&#171;SQLite → ASA&#187;; (б) совпадение количества NULL в каждом столбце; (в) <strong>отсутствие усечения</strong> —</p>
+<p>максимальная длина текстовых значений в ASA не меньше исходной, и ни одно значение не обрезано;</p>
+<p>(г) отсутствие искажения <code>&#39;&#39;</code> → <code>&#39; &#39;</code>; (д) совпадение контрольных сумм по выборочным строкам.</p>
+<p>Результат — отчёт с однозначным вердиктом &#171;данные перенесены полностью&#187; / &#171;обнаружено</p>
+<p>расхождение N&#187; с перечислением расхождений.</p>
+<br>
+<h3>R13 — Подсказки (ToolTip) на всех элементах ДО</h3>
+<p>При наведении на <strong>кнопку, вкладку, CheckBox, заголовок колонки</strong> должно появляться</p>
+<p>всплывающее окно с подробным пояснением назначения элемента. Покрытие — 100 % интерактивных</p>
+<p>элементов, проверяется программно (S10), а не визуально.</p>
+<br>
+<h3>R14 — Вкладка «Параметры» с логином и паролем `galaxy.golden`</h3>
+<p>Вкладка &#171;Параметры&#187; содержит поля: сервер, база данных, логин, пароль, режим работы</p>
+<p>(&#171;Ведущий&#187;/&#171;Участник&#187;), параметры ODBC. Пароль — <code>PasswordBox</code> с маскированием и кнопкой</p>
+<p>&#171;Показать/скрыть&#187;; сохранение пароля на диск — по явному согласию пользователя и вне git</p>
+<p>(в <code>%USERPROFILE%\.ais-secrets\</code>), с проверкой, что файл не попадает в репозиторий.</p>
+<br>
+<h3>R15 — Дистрибутив в `Z:\AI\AS-1892\`</h3>
+<p>Подготовить папку <code>Z:\AI\AS-1892\</code> (существует, пуста — проверено 28.09.2026) с ПО для</p>
+<p>установки коллективного варианта на ПК участников: опубликованный self-contained exe,</p>
+<p><code>README</code> (русский) с требованиями (ODBC-драйвер ASE, .NET Desktop Runtime, доступ к</p>
+<p><code>galaxy.golden</code>, учётная запись), файл проверки готовности, пример строки подключения</p>
+<p><strong>без пароля</strong>, и контрольный список первичной настройки.</p>
+<br>
+<h3>R16 — Текущий сервис и данные не деградируют</h3>
+<p>Ни один файл в <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment</code> и ни один файл в</p>
+<p><code>C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db</code> не изменяется при разработке коллективного варианта</p>
+<p>и при работе обоих сервисов. Проверяется сравнением контрольных сумм (S11).</p>
+<br>
+<p>---</p>
+<br>
+<h2>Сценарии приёмки</h2>
+<br>
+<p>- <strong>S1:</strong> WHEN ведущий создаёт 6 таблиц по подготовленному DDL и импортирует данные из</p>
+<p>  <code>next4.db</code> по команде THEN в <code>galaxy.golden</code> <code>obj</code> содержит 7 030 строк, <code>lnk</code> — 23 107,</p>
+<p>  <code>q</code> — 2 416, <code>sess</code> — 0, <code>om</code> — 30.</p>
+<p>- <strong>S2:</strong> WHEN участник открывает ДО на своём ПК, вводит в &#171;Параметры&#187; сервер/БД/логин/пароль</p>
+<p>  и нажимает &#171;Проверить подключение&#187; THEN сервис показывает число объектов, реально</p>
+<p>  прочитанных из <code>AS_1892_DescribeAIS_Obj</code>, и не изменяет данные при проверке.</p>
+<p>- <strong>S3:</strong> WHEN участник переключает режим на &#171;Участник&#187; THEN кнопки &#171;Обновить данные&#187;,</p>
+<p>  &#171;Авто-классификация&#187;, &#171;Построить Describe&#187;, &#171;Скрипт удаления&#187; отсутствуют в дереве</p>
+<p>  элементов окна, и их обработчики не вызываются при попытке вызова программно.</p>
+<p>- <strong>S4:</strong> WHEN участник ставит УТВЕРЖДЕНО = &#171;Да&#187; на объекте THEN значение появляется в</p>
+<p>  <code>AS_1892_DescribeAIS_ObjManual</code> для этого <code>obj_id</code>, а справочная строка</p>
+<p>  <code>AS_1892_DescribeAIS_Obj</code> остаётся неизменной; в журнале появляется запись</p>
+<p>  <code>cl_field=&#39;approved&#39;</code>, <code>cl_old_is_null=1</code>, <code>cl_new_is_null=0</code>, <code>cl_new=&#39;1&#39;</code>, <code>cl_action=&#39;set&#39;</code>.</p>
+<p>- <strong>S5:</strong> WHEN участник снимает УТВЕРЖДЕНО (снова &#171;не задано&#187;) THEN строка в <code>ObjManual</code></p>
+<p>  сохраняется, <code>om_approved</code> становится NULL, а в журнале появляется запись с</p>
+<p>  <code>cl_action=&#39;clear&#39;</code> и <code>cl_new_is_null=1</code> — то есть факт снятия <strong>не теряется</strong>.</p>
+<p>- <strong>S6:</strong> WHEN участник выбирает СТАТУС из выпадающего списка THEN записывается только значение</p>
+<p>  из перечня; свободный ввод в поле невозможен (элемент — <code>ComboBox</code> с <code>IsEditable=false</code>);</p>
+<p>  выбранное значение фиксируется в <code>ObjManual.om_status</code> и в журнале одновременно.</p>
+<p>- <strong>S7:</strong> WHEN участник открывает вкладку &#171;Журнал изменений&#187; и применяет фильтр по своему</p>
+<p>  имени пользователя и по дате THEN отображаются только его записи за выбранную дату, с</p>
+<p>  колонками &#171;поле&#187;, &#171;объект&#187;, &#171;старое&#187;, &#171;новое&#187;, &#171;действие&#187;, &#171;ПК&#187;, &#171;время&#187;.</p>
+<p>- <strong>S8:</strong> WHEN ведущий меняет то же поле того же объекта THEN предыдущее ручное значение</p>
+<p>  остаётся в журнале как <code>cl_old</code> предыдущей записи — журнал накапливает <strong>историю</strong>, а не</p>
+<p>  только последнее состояние.</p>
+<p>- <strong>S9:</strong> WHEN импорт отработал THEN в <code>AS_1892_DescribeAIS_Lnk</code> количество строк с</p>
+<p>  <code>lnk_note = &#39; &#39;</code> равно нулю (пустая строка SQLite <code>&#39;&#39;</code> не превратилась в пробел ASE),</p>
+<p>  а количество NULL в <code>lnk_note</code> равно 23 107.</p>
+<p>- <strong>S10:</strong> WHEN выполняется программная проверка покрытия подсказками THEN каждый</p>
+<p>  <code>Button</code>, <code>TabItem</code>, <code>CheckBox</code> и <code>DataGridTextColumn</code> во всех окнах сервиса имеет</p>
+<p>  непустой <code>ToolTip</code> длиной не менее 20 символов; непокрытых элементов — 0.</p>
+<p>- <strong>S11:</strong> WHEN сравниваются контрольные суммы файлов THEN файлы проекта</p>
+<p>  <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment</code> и <code>C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db</code></p>
+<p>  не изменились по сравнению с исходными.</p>
+<p>- <strong>S12:</strong> WHEN проверка валидности (R12) завершена THEN отчёт содержит по каждой паре таблиц</p>
+<p>  строки &#171;было / стало / расхождение&#187; и итоговый вердикт; расхождение по количеству строк</p>
+<p>  равно нулю <strong>либо</strong> перечислены конкретные строки-исключения с причиной.</p>
+<p>- <strong>S13:</strong> WHEN в <code>Z:\AI\AS-1892\</code> установлен дистрибутив на чистом ПК участника</p>
+<p>  (после установки ODBC-драйвера) THEN ДО запускается, подключается к <code>galaxy.golden</code></p>
+<p>  и показывает число объектов, равное числу в таблице <code>AS_1892_DescribeAIS_Obj</code>.</p>
+<p>- <strong>S14:</strong> WHEN сервис закрывается с заполненным паролем THEN пароль отсутствует в лог-файле,</p>
+<p>  в <code>config.json</code>, в <code>.md</code>/<code>.txt</code> артефактах и в git-индексе.</p>
+<br>
+<p>---</p>
+<br>
+<h2>Схема таблиц `AS_1892_DescribeAIS_*` в `galaxy.golden`</h2>
+<br>
+<h3>Принятые проектные решения</h3>
+<br>
+<table><tr><th>Решение</th><th>Почему</th></tr><tr><td>Короткие имена таблиц (<code>Obj</code>, <code>Lnk</code>, <code>Queue</code>, <code>Session</code>, <code>ObjManual</code>, <code>ChangeLog</code>)</td><td>Префикс <code>AS_1892_DescribeAIS_</code> уже занимает 19 символов; имена ≤ 30 байт, валидны даже на ASE 12.5 с лимитом 30 байт (в ASE 15.5 лимит 255 байт — <code>ase15.5/blocks/blocks/1047</code>)</td></tr><tr><td>Префикс всех колонок (<code>obj_</code>, <code>lnk_</code>, <code>q_</code>, <code>om_</code>, <code>cl_</code>)</td><td>Исключает столкновения с зарезервированными словами ASE (список — <code>ase15.5/blocks/blocks/1129–1130</code>) и делает таблицы самодостаточными</td></tr><tr><td><code>obj_describe text</code></td><td><code>max(LENGTH)=1067</code> символов ≈ 2 134 байт в CP1251. Фактический <code>max varchar</code> на galaxy ≥ 16384 (в golden есть колонки длиной 16384, проверено 28.09.2026), но <code>text</code> не зависит от конфигурации сервера и безопаснее для переноса.</td></tr><tr><td>Целые для флагов (<code>int</code>), не <code>bit</code>/<code>char(1)</code></td><td><code>bit</code> доступен начиная с ASE 15.0.3 и требует настройки; <code>int</code> гарантирован на любой версии</td></tr><tr><td><code>&#39;&#39;</code> → <code>NULL</code> при импорте</td><td>Пустая строка в ASE превращается в один пробел — искажение данных (S9)</td></tr><tr><td><strong>Без жёстких FOREIGN KEY</strong></td><td><code>lnk_to_id</code> не заполнен у 99 % связей, <code>lnk_to_obj</code> не уникален по имени (7 030 строк / 6 976 имён), а ведущий переимпортирует объекты целиком — FK заблокировали бы переимпорт. Связи фиксируются индексами и документируются</td></tr><tr><td><code>cl_obj_name</code> денормализован</td><td>Объект может быть переименован или удалён при переимпорте — журнал обязан оставаться читаемым</td></tr><tr><td><code>IDENTITY(1,1)</code> на журнале</td><td>Одна ячейка меняется многократно — нужен суррогатный ключ с автоинкрементом, иначе последующая правка затёрла бы предыдущую</td></tr><tr><td><code>AS_1892_DescribeAIS_StatusList</code></td><td>Единый перечень статусов для всех ПК (R6)</td></tr><tr><td><code>AS_1892_DescribeAIS_AppUsers</code></td><td>Кто работает: логин, ПК, режим — источник для <code>cl_user</code>/<code>cl_host</code> и фильтра журнала</td></tr></table>
+<br>
+<h3>1. `AS_1892_DescribeAIS_Obj` — справочник объектов</h3>
+<br>
+<table><tr><th>Колонка</th><th>Тип</th><th>NULL</th><th>Источник</th><th>Обоснование</th></tr><tr><td><code>obj_id</code></td><td><code>int</code></td><td>NOT NULL, PK</td><td><code>objects.id</code></td><td>Сохраняет идентичность при переимпорте</td></tr><tr><td><code>obj_name</code></td><td><code>varchar(64)</code></td><td>NOT NULL</td><td><code>name</code></td><td>max 48</td></tr><tr><td><code>obj_kind</code></td><td><code>varchar(4)</code></td><td>NOT NULL</td><td><code>kind</code></td><td>PB / SQL</td></tr><tr><td><code>obj_type</code></td><td><code>varchar(16)</code></td><td>NOT NULL</td><td><code>obj_type</code></td><td>max 11</td></tr><tr><td><code>obj_lib</code></td><td><code>varchar(32)</code></td><td>NOT NULL</td><td><code>lib</code></td><td>max 20</td></tr><tr><td><code>obj_src</code></td><td><code>varchar(8)</code></td><td>NOT NULL</td><td><code>src</code></td><td>current / main</td></tr><tr><td><code>obj_db</code></td><td><code>varchar(8)</code></td><td>NULL</td><td><code>db</code></td><td>NULL у 2 628 (все PB)</td></tr><tr><td><code>obj_path</code></td><td><code>varchar(128)</code></td><td>NOT NULL</td><td><code>file_path</code></td><td>max 95</td></tr><tr><td><code>obj_size</code></td><td><code>int</code></td><td>NOT NULL</td><td><code>file_size</code></td><td>max 7 символов</td></tr><tr><td><code>obj_sha</code></td><td><code>varchar(32)</code></td><td>NOT NULL</td><td><code>file_sha256</code></td><td>max 16</td></tr><tr><td><code>obj_title</code></td><td><code>varchar(64)</code></td><td>NULL</td><td><code>title</code></td><td>NULL у 7 026</td></tr><tr><td><code>obj_describe</code></td><td><code>text</code></td><td>NULL</td><td><code>describe</code></td><td>max 1 067 симв.</td></tr><tr><td><code>obj_status</code></td><td><code>varchar(16)</code></td><td>NOT NULL</td><td><code>status</code></td><td>new / processed</td></tr><tr><td><code>obj_priority</code></td><td><code>int</code></td><td>NOT NULL</td><td><code>priority</code></td><td></td></tr><tr><td><code>obj_created</code></td><td><code>datetime</code></td><td>NOT NULL</td><td><code>created_at</code></td><td>19 симв. <code>YYYY-MM-DD HH:MM:SS</code></td></tr><tr><td><code>obj_processed</code></td><td><code>datetime</code></td><td>NULL</td><td><code>processed_at</code></td><td>NULL у 4 612</td></tr><tr><td><code>obj_by</code></td><td><code>varchar(32)</code></td><td>NULL</td><td><code>processed_by</code></td><td>max 17</td></tr></table>
+<br>
+<p><code>UNIQUE (obj_name, obj_kind, obj_src, obj_lib)</code> — в исходных данных дублей 0.</p>
+<br>
+<h3>2. `AS_1892_DescribeAIS_Lnk` — связи</h3>
+<br>
+<table><tr><th>Колонка</th><th>Тип</th><th>NULL</th><th>Источник</th><th>Обоснование</th></tr><tr><td><code>lnk_id</code></td><td><code>int</code></td><td>NOT NULL, PK</td><td><code>links.id</code></td><td></td></tr><tr><td><code>lnk_from_id</code></td><td><code>int</code></td><td>NULL</td><td><code>from_id</code></td><td>заполнен у всех</td></tr><tr><td><code>lnk_from_obj</code></td><td><code>varchar(64)</code></td><td>NOT NULL</td><td><code>from_obj</code></td><td>max 45</td></tr><tr><td><code>lnk_from_kind</code></td><td><code>varchar(4)</code></td><td>NOT NULL</td><td><code>from_kind</code></td><td></td></tr><tr><td><code>lnk_to_id</code></td><td><code>int</code></td><td>NULL</td><td><code>to_id</code></td><td><strong>NULL у 22 854</strong></td></tr><tr><td><code>lnk_to_obj</code></td><td><code>varchar(64)</code></td><td>NOT NULL</td><td><code>to_obj</code></td><td>max 39</td></tr><tr><td><code>lnk_to_kind</code></td><td><code>varchar(4)</code></td><td>NOT NULL</td><td><code>to_kind</code></td><td>PB / SQL / <code>SQL?</code></td></tr><tr><td><code>lnk_dep</code></td><td><code>varchar(16)</code></td><td>NOT NULL</td><td><code>dep_type</code></td><td>max 15, 10 значений</td></tr><tr><td><code>lnk_ctx</code></td><td><code>varchar(32)</code></td><td>NOT NULL</td><td><code>context</code></td><td>max 17</td></tr><tr><td><code>lnk_loc</code></td><td><code>varchar(128)</code></td><td>NOT NULL</td><td><code>location</code></td><td>max 95</td></tr><tr><td><code>lnk_note</code></td><td><code>varchar(255)</code></td><td>NULL</td><td><code>comment</code></td><td><strong>всегда NULL</strong> (<code>&#39;&#39;</code> → пробел)</td></tr><tr><td><code>lnk_src</code></td><td><code>varchar(8)</code></td><td>NOT NULL</td><td><code>source</code></td><td>max 4</td></tr><tr><td><code>lnk_conf</code></td><td><code>varchar(8)</code></td><td>NOT NULL</td><td><code>confidence</code></td><td>max 4</td></tr><tr><td><code>lnk_created</code></td><td><code>datetime</code></td><td>NOT NULL</td><td><code>created_at</code></td><td></td></tr></table>
+<br>
+<p><code>UNIQUE (lnk_from_obj, lnk_from_kind, lnk_to_obj, lnk_to_kind, lnk_dep, lnk_ctx)</code> — дублей 0;</p>
+<p>суммарная длина ключа ≈ 184 байт, в пределах лимита.</p>
+<br>
+<h3>3. `AS_1892_DescribeAIS_Queue` — очередь обхода</h3>
+<br>
+<p><code>q_id int NOT NULL PK</code> &#183; <code>q_obj_id int NOT NULL</code> &#183; <code>q_parent varchar(64) NOT NULL</code> (max 47) &#183;</p>
+<p><code>q_cycle varchar(64) NOT NULL</code> (max 51) &#183; <code>q_status varchar(12) NOT NULL</code> (max 7) &#183;</p>
+<p><code>q_priority int NOT NULL</code> &#183; <code>q_session varchar(32) NOT NULL</code> (max 17) &#183;</p>
+<p><code>q_updated datetime NOT NULL</code></p>
+<br>
+<h3>4. `AS_1892_DescribeAIS_Session` — сессии обработки</h3>
+<br>
+<p><code>ses_id int NOT NULL PK</code> &#183; <code>ses_name varchar(64) NOT NULL</code> &#183; <code>ses_started datetime NOT NULL</code> &#183;</p>
+<p><code>ses_ended datetime NULL</code> &#183; <code>ses_processed int NOT NULL</code> &#183; <code>ses_notes varchar(255) NULL</code></p>
+<p>(сейчас 0 строк — переносится для полноты).</p>
+<br>
+<h3>5. `AS_1892_DescribeAIS_ObjManual` — ручной слой (R5, R6, R7)</h3>
+<br>
+<p><code>om_obj_id int NOT NULL PK</code> (→ <code>Obj.obj_id</code>) &#183; <code>om_approved int NULL</code> (1/0; **NULL = вручную</p>
+<p>не задано**) &#183; <code>om_status varchar(16) NULL</code> &#183; <code>om_by varchar(32) NOT NULL</code> &#183;</p>
+<p><code>om_at datetime NOT NULL</code> &#183; <code>om_note varchar(255) NULL</code></p>
+<br>
+<p>Строка <strong>не удаляется</strong> при снятии значения — <code>om_approved</code> становится NULL, <code>om_by</code>/<code>om_at</code></p>
+<p>обновляются, факт снятия живёт в журнале.</p>
+<br>
+<h3>6. `AS_1892_DescribeAIS_ChangeLog` — журнал ручных изменений (R7, R8)</h3>
+<br>
+<p><code>cl_id int IDENTITY(1,1) NOT NULL PK</code> &#183; <code>cl_at datetime NOT NULL</code> &#183; <code>cl_user varchar(32) NOT NULL</code> &#183;</p>
+<p><code>cl_host varchar(64) NOT NULL</code> &#183; <code>cl_table varchar(32) NOT NULL</code> &#183; <code>cl_obj_id int NULL</code> &#183;</p>
+<p><code>cl_obj_name varchar(64) NOT NULL</code> &#183; <code>cl_field varchar(32) NOT NULL</code> &#183; <code>cl_row_key varchar(128) NOT NULL</code> &#183;</p>
+<p><code>cl_old varchar(255) NULL</code> &#183; <code>cl_old_is_null int NOT NULL</code> &#183; <code>cl_new varchar(255) NULL</code> &#183;</p>
+<p><code>cl_new_is_null int NOT NULL</code> &#183; <code>cl_action varchar(12) NOT NULL</code> (<code>set</code>/<code>clear</code>) &#183;</p>
+<p><code>cl_comment varchar(255) NULL</code></p>
+<br>
+<h3>7. `AS_1892_DescribeAIS_StatusList` — фиксированный перечень статусов (R6)</h3>
+<br>
+<p><code>sl_id int IDENTITY(1,1) NOT NULL PK</code> &#183; <code>sl_code varchar(16) NOT NULL UNIQUE</code> &#183;</p>
+<p><code>sl_title varchar(64) NOT NULL</code> &#183; <code>sl_order int NOT NULL</code> &#183; <code>sl_enabled int NOT NULL</code></p>
+<br>
+<h3>8. `AS_1892_DescribeAIS_AppUsers` — кто работает</h3>
+<br>
+<p><code>au_id int IDENTITY(1,1) NOT NULL PK</code> &#183; <code>au_login varchar(32) NOT NULL</code> &#183;</p>
+<p><code>au_host varchar(64) NOT NULL</code> &#183; <code>au_role varchar(12) NOT NULL</code> (<code>lead</code>/<code>participant</code>) &#183;</p>
+<p><code>au_last_seen datetime NOT NULL</code> &#183; <code>au_active int NOT NULL</code></p>
+<br>
+<p>---</p>
+<br>
+<h2>Затронутые объекты</h2>
+<br>
+<p><strong>Создаётся новое (коллективный вариант):</strong></p>
+<p><code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment.Team\</code> — проект C#/.NET (WPF, net6.0-windows):</p>
+<p><code>N4.Rudiment.Team.csproj</code>, <code>MainWindow.xaml(.cs)</code>, вкладки &#171;Параметры&#187; и &#171;Журнал изменений&#187;,</p>
+<p><code>SettingsWindow</code> / <code>ChangeLogWindow</code>, класс доступа к ASE через <code>System.Data.Odbc</code>.</p>
+<br>
+<p><strong>Скрипты и данные (в папке задачи, не в git-сервисах):</strong></p>
+<p><code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\import\ddl_ais1892.sql</code> — DDL (CP1251, без BOM, CRLF),</p>
+<p><code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\import\ais1892_import.py</code> — импорт (только по команде),</p>
+<p><code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\import\ais1892_verify.py</code> — проверка валидности (R12),</p>
+<p><code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\import\seed_statuslist.sql</code> — наполнение перечня статусов.</p>
+<br>
+<p><strong>Дистрибутив:</strong> <code>Z:\AI\AS-1892\</code> — опубликованный exe, <code>README.md</code>, чек-лист, пример строки</p>
+<p>подключения без пароля.</p>
+<br>
+<p><strong>Документация:</strong> спека (этот файл) + <code>Describe\</code> задачи NEXT4 (точка возобновления, план).</p>
+<br>
+<p><strong>Не изменяется:</strong> <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment\</code>,</p>
+<p><code>C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>Вне области</h2>
+<br>
+<p>- Перенос данных в PostgreSQL — цель Jira AS-1892, но отдельная задача после инвентаризации.</p>
+<p>- Изменение текстов описаний таблиц и рудиментов вручную в Wiki RS — вне этой спеки.</p>
+<p>- Скрипты удаления SQL в БД: скрипт <strong>генерируется</strong> ведущим, но <strong>не выполняется</strong> сервисом.</p>
+<p>- Полный перенос справочника 7 030 объектов в БД, отличную от <code>galaxy.golden</code>.</p>
+<p>- Права и роли на уровне СУБД (роли ASE); R2 — переключатель в приложении, он не заменяет</p>
+<p>  серверную безопасность и не является её заменой.</p>
+<p>- Текстовая нормализация и разбор кода PB/SQL — задачи NEXT4 N4-1..N4-6, здесь только хранение.</p>
+<br>
+<p>---</p>
+<br>
+<h2>Критерии готовности</h2>
+<br>
+<p>Изменение принято, только если:</p>
+<br>
+<p>- [ ] Текущий <code>N4.Rudiment</code> и <code>next4.db</code> не изменены (S11 — контрольные суммы).</p>
+<p>- [ ] Новый проект <code>N4.Rudiment.Team</code> собирается без ошибок.</p>
+<p>- [ ] Подготовлен <code>ddl_ais1892.sql</code>, выполненный аналитиком без ручной правки (8 таблиц).</p>
+<p>- [ ] Импорт выполнен <strong>по команде</strong>; отчёт проверки — &#171;перенесено полностью, расхождений 0&#187;.</p>
+<p>- [ ] <code>lnk_note = &#39; &#39;</code> — ноль строк (S9).</p>
+<p>- [ ] Ручное УТВЕРЖДЕНО и СТАТУС пишутся в <code>ObjManual</code>, справочник <code>Obj</code> не меняется (S4).</p>
+<p>- [ ] Снятие значения даёт <code>cl_action=&#39;clear&#39;</code> и <code>cl_new_is_null=1</code> (S5).</p>
+<p>- [ ] Свободный ввод СТАТУСа невозможен (S6).</p>
+<p>- [ ] Журнал накапливает историю повторных правок одного поля (S8).</p>
+<p>- [ ] Вкладка &#171;Журнал изменений&#187; фильтруется по дате/пользователю/полю/объекту (S7).</p>
+<p>- [ ] Команды ведущего скрыты и не вызываются в режиме &#171;Участник&#187; (S3).</p>
+<p>- [ ] Покрытие ToolTip — 100 %, непокрытых элементов 0 (S10).</p>
+<p>- [ ] В &#171;Параметрах&#187; есть сервер/БД/логин/пароль, пароль не в логах и не в git (S14).</p>
+<p>- [ ] <code>Z:\AI\AS-1892\</code> содержит дистрибутив, README и чек-лист; установка на чистом ПК</p>
+<p>      даёт рабочее подключение (S13).</p>
+<p>- [ ] Все сценарии S1..S14 имеют исполняемую проверку в</p>
+<p>      <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\import\ais1892_verify.py</code></p>
+<p>      (покрытие 14/14 в отчёте).</p>
+<br>
+<p>---</p>
+<br>
+<h2>Открытые вопросы к аналитику (блокируют часть реализации)</h2>
+<br>
+<p>1. <strong>Перечень статусов</strong> — подтвердить набор (<code>new</code>/<code>processed</code>/<code>skipped</code>/<code>deferred</code>) либо</p>
+<p>   задать иной. Значения подставляются в справочник статусов (R6).</p>
+<p>2. <strong>Право создавать таблицы</strong> — аналитик создаёт их сам; нужно подтвердить, что учётной</p>
+<p>   записи участников хватает прав <code>SELECT</code>/<code>INSERT</code>/<code>UPDATE</code> на <code>AS_1892_DescribeAIS_*</code>,</p>
+<p>   и решить, выдавать ли отдельного владельца таблиц.</p>
+<p>3. <strong><code>Obj</code> перезаписывается целиком при переимпорте</strong> — подтвердить, что ручной слой</p>
+<p>   <code>ObjManual</code> и журнал при этом сохраняются (предполагается: да, они в отдельных таблицах).</p>
+<p>4. <strong>Периодичность обновления</strong> — как часто ведущий переимпортирует данные в ASE; определяет,</p>
+<p>   нужна ли кнопка &#171;Обновить из SQLite&#187; в коллективном ДО или достаточно ручного сценария.</p>
+<p>5. <strong><code>Z:\AI\AS-1892\</code></strong> — нужен ли установщик (Setup/InstallShield/MSI) или достаточно</p>
+<p>   self-contained папки + README.</p>
+<br>
+<p>---</p>
+<br>
+<h2>Исполняемые проверки</h2>
+<br>
+<p>Запуск: <code>C:\AIS\AI\Prod\scripts\spec_check.bat C:\AIS\AI\Prod\openspec\changes\AS-1892\spec.md</code></p>
+<p>(код 0 = все зелёные; печатается покрытие сценариев <code>M/N</code>).</p>
+<br>
+<p><strong>Состояние на 28.09.2026 (спека согласована, код не написан):</strong> 4 проверки зелёные</p>
+<p>(входные данные и папка дистрибутива существуют), 11 ожидаемо красные — они описывают</p>
+<p>результат реализации и станут зелёными по мере её выполнения.</p>
+<br>
+<h3>Зелёные сейчас — входные данные и среда</h3>
+<br>
+<pre>
+</pre>
+<br>
+<pre>
+</pre>
+<br>
+<pre>
+</pre>
+<br>
+<pre>
+</pre>
+<br>
+<h3>DDL таблиц (R10) — после подготовки файла</h3>
+<br>
+<pre>
+</pre>
+<br>
+<pre>
+</pre>
+<br>
+<pre>
+</pre>
+<br>
+<pre>
+</pre>
+<br>
+<pre>
+</pre>
+<br>
+<pre>
+</pre>
+<br>
+<pre>
+</pre>
+<br>
+<pre>
+</pre>
+<br>
+<h3>Инструменты переноса и проверки (R11, R12)</h3>
+<br>
+<pre>
+</pre>
+<br>
+<pre>
+</pre>
+<br>
+<pre>
+</pre>
+<br>
+<h3>ДО коллективного варианта: роли, журнал, подсказки (R2, R9, R13)</h3>
+<br>
+<pre>
+</pre>
+<br>
+<pre>
+</pre>
+<br>
+<pre>
+</pre>
+<br>
+<p>&gt; Сценарии S3, S7, S10 проверяются файловыми блоками только как &#171;элемент есть&#187;.</p>
+<p>&gt; Полная проверка (команды ведущего скрыты, фильтры журнала работают, покрытие ToolTip 100 %)</p>
+<p>&gt; выполняется UIA-скриптом <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\import\ais1892_uia_check.py</code></p>
+<p>&gt; (UI Automation, движок <code>uiautomation</code> + Win32 — <code>pywinauto</code> в среде отсутствует) и</p>
+<p>&gt; дописывается в этот же отчёт покрытия.</p>
+<br>
+<h3>Данные в ASE (S1, S9) — требуют доступного хоста `galaxy`</h3>
+<br>
+<pre>
+SELECT COUNT(*) FROM AS_1892_DescribeAIS_Obj
+
+GO
+
+</pre>
+<br>
+<pre>
+SELECT COUNT(*) FROM AS_1892_DescribeAIS_Lnk
+
+GO
+
+</pre>
+<br>
+<pre>
+SELECT COUNT(*) FROM AS_1892_DescribeAIS_Lnk WHERE lnk_note = &#39; &#39;
+
+GO
+
+</pre>
+<br>
+<pre>
+SELECT COUNT(*) FROM AS_1892_DescribeAIS_Lnk WHERE lnk_note IS NULL
+
+GO
+
+</pre>
+<br>
+<pre>
+SELECT COUNT(*) FROM AS_1892_DescribeAIS_ChangeLog WHERE cl_id IS NULL
+
+GO
+
+</pre>
+<br>
+<p>&gt; <strong>Ограничение:</strong> блоки <code>check sql</code> выполняются при <strong>доступном</strong> <code>galaxy</code> (сейчас хост</p>
+<p>&gt; недоступен: <code>isql</code> → <code>Msg 4002 / CT-LIBRARY ... attempt to connect to the server failed</code>,</p>
+<p>&gt; TCP 5000 закрыт — 28.09.2026). До восстановления связи они будут отмечены как непроведённые;</p>
+<p>&gt; файловые проверки (<code>check file</code>) работают всегда.</p>
+<br>
+</body></html>

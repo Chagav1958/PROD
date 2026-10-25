@@ -57,102 +57,252 @@ namespace Show_Abbreviations
         private List<(int ti, object item)> _searchResults = new();
         private int _searchIdx = -1;
 
-        private static string _logPath = Path.Combine(AppContext.BaseDirectory, $"tech_journal_{DateTime.Now:yyyyMMdd_HHmmss}.log");
+        // ---- СТАНДАРТ3: журнал, контракт, автотест ----
+        private static string _journalDir = @"C:\AIS\AI\Prod\logs\do\Show-Abbreviations";
+        private static string _logPath = "";
+        private static string _jsonPath = "";
+        private static bool _jsonMode = false, _quiet = false, _noTopmost = false;
         private static readonly object _logLock = new();
         private static bool _exitAfterAutoTest = false;
         private static List<string> _autoTestCommands = new();
         private static int _autoTestCmdIndex = 0;
+        private static int _autoTestFailures = 0, _expectedExit = -1;
+        private static readonly List<string> _trace = new();
 
         public MainWindow()
         {
+            ParseArgs();                 // журнал должен быть готов ДО первого Log
             InitializeComponent();
+            if (_noTopmost) Topmost = false;
             Log("INFO", "Window constructed");
             Log("INFO", $"EXE path: {AppContext.BaseDirectory}");
             Log("INFO", $"Args: {string.Join(" | ", Environment.GetCommandLineArgs())}");
             _projectRoot = GetProjectRoot();
             LoadData();
             BuildTabs();
-            ParseAutoTestArgs();
+            Log("INFO", $"Loaded {_tabsData.Count} tabs");
+            Log("INFO", $"Journal: {_logPath}");
+            if (_autoTestCommands.Count > 0) Log("AUTOTEST", $"Loaded {_autoTestCommands.Count} commands");
+        }
+
+        private static void ParseArgs()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            for (int i = 1; i < args.Length; i++)
+            {
+                switch (args[i])
+                {
+                    case "--journal-dir": if (i + 1 < args.Length) _journalDir = args[++i]; break;
+                    case "--json": _jsonMode = true; break;
+                    case "--quiet": _quiet = true; break;
+                    case "--no-topmost": _noTopmost = true; break;
+                    case "--autotest":
+                        if (i + 1 < args.Length)
+                        {
+                            string f = args[++i];
+                            if (File.Exists(f)) { _autoTestCommands = File.ReadAllLines(f).ToList(); _exitAfterAutoTest = true; }
+                        }
+                        break;
+                }
+            }
+            try
+            {
+                Directory.CreateDirectory(_journalDir);
+                RotateJournals();
+            }
+            catch { }
+            string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            _logPath = Path.Combine(_journalDir, $"tech_journal_{stamp}.log");
+            if (_jsonMode) _jsonPath = Path.Combine(_journalDir, $"tech_journal_{stamp}.jsonl");
+        }
+
+        // Ротация: оставить последние 5 журналов (СТАНДАРТ3 §5)
+        private static void RotateJournals()
+        {
+            try
+            {
+                var files = new DirectoryInfo(_journalDir).GetFiles("tech_journal_*.log")
+                    .OrderByDescending(f => f.LastWriteTime).Skip(5).ToList();
+                foreach (var f in files) { try { f.Delete(); } catch { } }
+            }
+            catch { }
         }
 
         public static void Log(string level, string msg)
         {
             string line = $"[{DateTime.Now:HH:mm:ss.fff}] [{level}] {msg}";
-            try { lock (_logLock) { File.AppendAllText(_logPath, line + Environment.NewLine); } Console.WriteLine(line); } catch { }
-        }
-
-        private string GetProjectRoot()
-        {
-            string exeDir = AppContext.BaseDirectory;
-            if (File.Exists(Path.Combine(exeDir, "..\\..\\..\\opencode.jsonc"))) return Path.GetFullPath(Path.Combine(exeDir, "..\\..\\..\\"));
-            if (File.Exists(Path.Combine(exeDir, "..\\opencode.jsonc"))) return Path.GetFullPath(Path.Combine(exeDir, "..\\"));
-            return Path.GetFullPath(Path.Combine(exeDir, "..\\..\\"));
-        }
-
-        private void LoadData()
-        {
-            string jp = Path.Combine(_projectRoot, "config", "abbreviations_data.json");
-            if (!File.Exists(jp)) { Log("ERROR", "abbreviations_data.json not found"); return; }
             try
             {
-                string json = File.ReadAllText(jp);
-                _tabsData = JsonSerializer.Deserialize<List<TabData>>(json) ?? new List<TabData>();
-                Log("INFO", $"Loaded {_tabsData.Count} tabs");
+                lock (_logLock)
+                {
+                    if (_logPath.Length > 0) File.AppendAllText(_logPath, line + Environment.NewLine);
+                    if (_jsonMode && _jsonPath.Length > 0)
+                    {
+                        File.AppendAllText(_jsonPath,
+                            JsonSerializer.Serialize(new { ts = DateTime.Now.ToString("o"), level, ev = App.DoName, msg }) + Environment.NewLine);
+                    }
+                }
+                if (!_quiet) Console.WriteLine(line);
             }
-            catch (Exception ex) { Log("ERROR", $"LoadData: {ex.Message}"); }
+            catch { }
         }
 
-        private void ParseAutoTestArgs()
+        // ---- самопроверка: окно строится, элементы на месте (код 0 или 4) ----
+        public int RunSelfTest()
         {
-            string[] args = Environment.GetCommandLineArgs();
-            for (int i = 1; i < args.Length; i++)
-                if (args[i] == "--autotest" && i + 1 < args.Length)
-                {
-                    string file = args[i + 1];
-                    if (File.Exists(file)) { _autoTestCommands = File.ReadAllLines(file).ToList(); _exitAfterAutoTest = true; Log("AUTOTEST", $"Loaded {_autoTestCommands.Count} commands"); }
-                }
+            Log("INFO", "SELFTEST start");
+            var required = new[] { "btnClose", "btnRefresh", "txtSearch", "btnSearchDown", "btnSearchUp", "tabControl", "grpDetails", "lblMatch" };
+            var missing = required.Where(n => FindName(n) == null).ToList();
+            if (missing.Count > 0)
+            {
+                Log("ERROR", $"SELFTEST: нет элементов: {string.Join(", ", missing)}");
+                return 4;
+            }
+            if (_tabsData.Count == 0) { Log("ERROR", "SELFTEST: _tabsData пуст"); return 4; }
+            Log("INFO", "SELFTEST OK");
+            return 0;
         }
 
         private void RunAutoTestCommand()
         {
             if (_autoTestCmdIndex >= _autoTestCommands.Count) return;
             string line = _autoTestCommands[_autoTestCmdIndex++].Trim();
-            if (string.IsNullOrEmpty(line)) { RunAutoTestCommand(); return; }
+            if (line.Length == 0 || line.StartsWith("#")) { Next(); return; }
             Log("AUTOTEST", $"CMD[{_autoTestCmdIndex - 1}]: {line}");
-            var parts = line.Split(' ', 3);
-            string cmd = parts[0].ToLower(), arg = parts.Length > 1 ? parts[1] : "";
+            var parts = line.Split(new[] { ' ' }, 2);
+            string cmd = parts[0].ToLowerInvariant(), arg = parts.Length > 1 ? parts[1].Trim() : "";
             try
             {
-                switch (cmd)
+                if (cmd.StartsWith("assert_")) { DoAssert(cmd, arg); }
+                else
                 {
-                    case "close": Close(); break;
-                    case "click":
-                        if (arg == "down") BtnSearchDown_Click(this, new RoutedEventArgs());
-                        else if (arg == "up") BtnSearchUp_Click(this, new RoutedEventArgs());
-                        Log("AUTOTEST", $"click: {arg}"); break;
-                    case "wait": Thread.Sleep(int.Parse(arg)); break;
-                    case "log": Log("AUTOTEST", arg); break;
+                    switch (cmd)
+                    {
+                        case "close": Close(); Next(); return;
+                        case "click":
+                            if (arg == "down") BtnSearchDown_Click(this, new RoutedEventArgs());
+                            else if (arg == "up") BtnSearchUp_Click(this, new RoutedEventArgs());
+                            else if (arg == "refresh") BtnRefresh_Click(this, new RoutedEventArgs());
+                            else if (arg == "close") BtnClose_Click(this, new RoutedEventArgs());
+                            Log("AUTOTEST", $"click: {arg}");
+                            break;
+                        case "wait": Thread.Sleep(int.Parse(arg)); break;
+                        case "log": Log("AUTOTEST", arg); break;
+                        case "set_text": txtSearch.Text = arg; Log("AUTOTEST", "set_text"); break;
+                        case "set_search": txtSearch.Text = arg; TxtSearch_TextChanged(this, new TextChangedEventArgs(TextBox.TextChangedEvent, UndoAction.None)); Log("AUTOTEST", "set_search"); break;
+                        case "resize":
+                            var wh = arg.Split(',');
+                            if (wh.Length == 2) { Width = double.Parse(wh[0]); Height = double.Parse(wh[1]); }
+                            break;
+                        default: _autoTestFailures++; Log("ERROR", $"неизвестная команда: {cmd}"); break;
+                    }
                 }
             }
-            catch (Exception ex) { Log("ERROR", $"CMD failed: {ex.Message}"); }
+            catch (Exception ex) { _autoTestFailures++; Log("ERROR", $"CMD failed: {ex.Message}"); }
+            Next();
+        }
+
+        private void DoAssert(string kind, string arg)
+        {
+            bool ok; string detail;
+            switch (kind)
+            {
+                case "assert_visible":
+                    { var el = FindName(arg) as System.Windows.UIElement;
+                      ok = el != null && el.Visibility == Visibility.Visible;
+                      detail = $"видимость {arg}"; }
+                    break;
+                case "assert_text":
+                    { var kv = arg.Split(new[] { '=' }, 2); string nm = kv[0].Trim(), want = kv.Length > 1 ? kv[1] : "";
+                      string got = ControlText(FindName(nm));
+                      ok = got == want; detail = $"текст {nm}='{got}' (ожидалось '{want}')"; }
+                    break;
+                case "assert_rows":
+                    ok = _tabsData.Sum(t => t.Data.Count) == int.Parse(arg);
+                    detail = $"строк {_tabsData.Sum(t => t.Data.Count)} (ожидалось {arg})";
+                    break;
+                case "assert_log":
+                    { var kv = arg.Split(new[] { '=' }, 2); string lvl = kv[0].Trim().ToUpperInvariant(), needle = kv.Length > 1 ? kv[1] : "";
+                      string txt = (_logPath.Length > 0 && File.Exists(_logPath)) ? File.ReadAllText(_logPath) : "";
+                      ok = txt.Contains($"[{lvl}]") && txt.Contains(needle); detail = $"журнал {lvl}={needle}"; }
+                    break;
+                case "assert_file":
+                    ok = File.Exists(arg); detail = $"файл {arg}";
+                    break;
+                case "assert_exit":
+                    _expectedExit = int.Parse(arg); ok = true; detail = $"ожидаемый код выхода {_expectedExit}";
+                    break;
+                default:
+                    ok = false; detail = "неизвестная проверка"; break;
+            }
+            if (!ok) _autoTestFailures++;
+            _trace.Add($"{(ok ? "OK" : "FAIL")} {kind} {arg} :: {detail}");
+            Log(ok ? "AUTOTEST" : "ERROR", $"{(ok ? "OK" : "FAIL")} {kind}: {detail}");
+        }
+
+        private static string ControlText(object o) => o switch
+        {
+            TextBlock tb => tb.Text,
+            TextBox tx => tx.Text,
+            ComboBox cb => cb.SelectedItem?.ToString() ?? "",
+            PasswordBox pb => pb.Password.Length > 0 ? "***" : "",
+            _ => ""
+        };
+
+        private void Next()
+        {
             if (_autoTestCmdIndex < _autoTestCommands.Count)
             {
                 DispatcherTimer t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
                 t.Tick += (s, e) => { t.Stop(); RunAutoTestCommand(); }; t.Start();
             }
-            else
+            else FinishAutoTest();
+        }
+
+        private void FinishAutoTest()
+        {
+            Log("AUTOTEST", "All commands done");
+            WriteTrace();
+            int rc = _autoTestFailures > 0 ? 1 : 0;
+            if (_expectedExit >= 0 && rc != _expectedExit) { Log("ERROR", $"ожидался код выхода {_expectedExit}, получен {rc}"); rc = 1; }
+            if (_exitAfterAutoTest)
             {
-                Log("AUTOTEST", "All commands done");
-                if (_exitAfterAutoTest) { DispatcherTimer t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-                    t.Tick += (s, e) => { t.Stop(); Close(); }; t.Start(); }
+                DispatcherTimer t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+                t.Tick += (s, e) => { t.Stop(); Application.Current.Shutdown(rc); };
+                t.Start();
             }
+        }
+
+        private void WriteTrace()
+        {
+            try
+            {
+                string tp = Path.Combine(_journalDir, "autotest_trace.json");
+                var obj = new
+                {
+                    do_name = App.DoName,
+                    journal = _logPath,
+                    steps = _autoTestCommands.Count,
+                    failed = _autoTestFailures,
+                    at = DateTime.Now.ToString("s"),
+                    results = _trace
+                };
+                File.WriteAllText(tp, JsonSerializer.Serialize(obj, new JsonSerializerOptions { WriteIndented = true }));
+                Log("AUTOTEST", $"трасса: {tp} | провалов: {_autoTestFailures}");
+            }
+            catch (Exception ex) { Log("ERROR", $"trace: {ex.Message}"); }
         }
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
         {
             Log("INFO", "Window loaded");
             ApplyRoundedRegion();
-            if (_autoTestCommands.Count > 0) { DispatcherTimer t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) }; t.Tick += (s, ev) => { t.Stop(); RunAutoTestCommand(); }; t.Start(); }
+            if (_autoTestCommands.Count > 0)
+            {
+                DispatcherTimer t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+                t.Tick += (s, ev) => { t.Stop(); RunAutoTestCommand(); };
+                t.Start();
+            }
         }
 
         private void Window_SizeChanged(object sender, SizeChangedEventArgs e) { ApplyRoundedRegion(); Log("INFO", $"SizeChanged: {ActualWidth}x{ActualHeight}"); }
@@ -198,6 +348,27 @@ namespace Show_Abbreviations
                 DeleteObject(hRgn);
             }
             catch (Exception ex) { Log("ERROR", $"ApplyRoundedRegion: {ex.Message}"); }
+        }
+
+        private string GetProjectRoot()
+        {
+            string exeDir = AppContext.BaseDirectory;
+            if (File.Exists(Path.Combine(exeDir, "..\\..\\..\\opencode.jsonc"))) return Path.GetFullPath(Path.Combine(exeDir, "..\\..\\..\\"));
+            if (File.Exists(Path.Combine(exeDir, "..\\opencode.jsonc"))) return Path.GetFullPath(Path.Combine(exeDir, "..\\"));
+            return Path.GetFullPath(Path.Combine(exeDir, "..\\..\\"));
+        }
+
+        private void LoadData()
+        {
+            string jp = Path.Combine(_projectRoot, "config", "abbreviations_data.json");
+            if (!File.Exists(jp)) { Log("ERROR", "abbreviations_data.json not found"); return; }
+            try
+            {
+                string json = File.ReadAllText(jp);
+                _tabsData = JsonSerializer.Deserialize<List<TabData>>(json) ?? new List<TabData>();
+                Log("INFO", $"Loaded {_tabsData.Count} tabs");
+            }
+            catch (Exception ex) { Log("ERROR", $"LoadData: {ex.Message}"); }
         }
 
         private void BuildTabs()

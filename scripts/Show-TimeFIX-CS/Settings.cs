@@ -12,6 +12,29 @@ namespace Show_TimeFIX
     {
         public string Pattern { get; set; } = "";
         public string TaskKey { get; set; } = "";
+        /// <summary>
+        /// Название задачи (настраиваемое пользователем: можно сокращать). Добавляется к
+        /// наименованию мероприятия при отображении. Пусто — в интерфейсе подставляется
+        /// название из Jira, но в настройки не записывается.
+        /// </summary>
+        public string TaskName { get; set; } = "";
+        /// <summary>
+        /// Комментарий списания по умолчанию для этой задачи (запрос пользователя 09.10.2026):
+        /// пишется в журнал работ Jira, если строка НЕ является временем мероприятия.
+        /// Для мероприятий в комментарий пишется наименование мероприятия.
+        /// </summary>
+        public string WorklogComment { get; set; } = "";
+    }
+
+    /// <summary>
+    /// Комментарий списания по умолчанию для задачи (вкладка «Соответствия»,
+    /// запрос пользователя 09.10.2026): пишется в журнал работ Jira при списании
+    /// времени, НЕ связанного с мероприятием календаря.
+    /// </summary>
+    public class TaskDefaultComment
+    {
+        public string TaskKey { get; set; } = "";
+        public string Comment { get; set; } = "";
     }
 
     /// <summary>Настройки сервиса (несекретные). Секреты — отдельно (SecretsStore).</summary>
@@ -24,6 +47,13 @@ namespace Show_TimeFIX
         public string DailyTaskKey { get; set; } = "SYBASE-18616";
         public string WorkDayStart { get; set; } = "09:30";
         public string WorkDayEnd { get; set; } = "18:30";
+        /// <summary>
+        /// Перерыв на обед в раскладке дня: 09:30–18:30 без часа обеда — это 9 ч, а нужно 8.
+        /// Обеденный интервал планировщик НЕ занимает (запрос пользователя 09.10.2026).
+        /// </summary>
+        public bool LunchEnabled { get; set; } = true;
+        public string LunchStart { get; set; } = "14:00";
+        public string LunchEnd { get; set; } = "15:00";
         public bool AskUnconfirmedEvents { get; set; } = true;
         public int SuprtSoftLimitMinutes { get; set; } = 240;
         public string DefaultMeetingTask { get; set; } = "AS-428";
@@ -39,6 +69,11 @@ namespace Show_TimeFIX
         };
         public List<string> FixedTaskKeys { get; set; } = new() { "AS-428", "AS-1892", "SYBASE-18088" };
         public List<string> RecentTaskKeys { get; set; } = new();
+        /// <summary>
+        /// Комментарии списания по умолчанию по задачам (вкладка «Соответствия»).
+        /// Приоритет выше, чем у <see cref="MappingRule.WorklogComment"/>.
+        /// </summary>
+        public List<TaskDefaultComment> TaskComments { get; set; } = new();
         /// <summary>Нерабочие даты по производственному календарю ("yyyy-MM-dd").</summary>
         public List<string> NonWorkingDates { get; set; } = new();
         /// <summary>Перенесённые рабочие дни (например, субботы), "yyyy-MM-dd".</summary>
@@ -64,6 +99,30 @@ namespace Show_TimeFIX
                     return r.TaskKey;
             }
             return null;
+        }
+        /// <summary>
+        /// Комментарий списания по умолчанию для задачи (запрос пользователя 09.10.2026).
+        /// Порядок: таблица «Комментарии списания по задачам» (TaskComments), затем первое
+        /// правило с этой задачей, где задан WorklogComment. Пусто — комментария по умолчанию нет.
+        /// Для времени мероприятий используется наименование мероприятия, а не это значение.
+        /// </summary>
+        public string ResolveDefaultComment(string? taskKey)
+        {
+            if (string.IsNullOrWhiteSpace(taskKey)) return "";
+            var k = taskKey.Trim();
+            foreach (var t in TaskComments)
+            {
+                if (string.Equals((t.TaskKey ?? "").Trim(), k, StringComparison.OrdinalIgnoreCase) &&
+                    !string.IsNullOrWhiteSpace(t.Comment))
+                    return t.Comment.Trim();
+            }
+            foreach (var r in EventTaskRules)
+            {
+                if (string.Equals((r.TaskKey ?? "").Trim(), k, StringComparison.OrdinalIgnoreCase) &&
+                    !string.IsNullOrWhiteSpace(r.WorklogComment))
+                    return r.WorklogComment.Trim();
+            }
+            return "";
         }
     }
 

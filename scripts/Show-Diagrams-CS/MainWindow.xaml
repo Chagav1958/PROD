@@ -41,9 +41,9 @@
                         <TextBlock Text="ДИАГРАММЫ AIS — Визуализация проекта" Foreground="White" FontWeight="Bold" FontSize="14" FontFamily="Segoe UI" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="3,2,0,0" Opacity="0.9"/>
                         <TextBlock Text="ДИАГРАММЫ AIS — Визуализация проекта" Foreground="#1A3A60" FontWeight="Bold" FontSize="14" FontFamily="Segoe UI" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                     </Grid>
-                    <Button Grid.Column="1" Content="━" Click="BtnMinimize_Click" Width="40" Height="36" Background="Transparent" Foreground="#1A3A60" BorderThickness="0" FontSize="14" FontWeight="Bold" Cursor="Hand"/>
-                    <Button Grid.Column="2" Content="☐" Click="BtnMaximize_Click" Width="40" Height="36" Background="Transparent" Foreground="#1A3A60" BorderThickness="0" FontSize="14" FontWeight="Bold" Cursor="Hand"/>
-                    <Button Grid.Column="3" Content="✕" Click="BtnClose_Click" Width="40" Height="36" Background="Transparent" Foreground="#1A3A60" BorderThickness="0" FontSize="14" FontWeight="Bold" Cursor="Hand"/>
+                    <Button x:Name="btnMinimize" Grid.Column="1" Content="━" Click="BtnMinimize_Click" Width="40" Height="36" Background="Transparent" Foreground="#1A3A60" BorderThickness="0" FontSize="14" FontWeight="Bold" Cursor="Hand"/>
+                    <Button x:Name="btnMaximize" Grid.Column="2" Content="☐" Click="BtnMaximize_Click" Width="40" Height="36" Background="Transparent" Foreground="#1A3A60" BorderThickness="0" FontSize="14" FontWeight="Bold" Cursor="Hand"/>
+                    <Button x:Name="btnCloseTitle" Grid.Column="3" Content="✕" Click="BtnClose_Click" Width="40" Height="36" Background="Transparent" Foreground="#1A3A60" BorderThickness="0" FontSize="14" FontWeight="Bold" Cursor="Hand"/>
                 </Grid>
             </Border>
             <Grid Grid.Row="1" Margin="10,6,10,10">

@@ -1,0 +1,92 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>katalog-v1.2-status-morning</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>KATALOG v1.2 — Status as of [Current Time]</h1>
+<br>
+<h2>Generated: [Timestamp]</h2>
+<h2>User: Continuing work through all project stages</h2>
+<br>
+<p>---</p>
+<br>
+<h2>Accomplishments (what's DONE)</h2>
+<br>
+<h3>Stage 1: Кодировка + Sanitization ✅</h3>
+<p>- <strong><code>ReadTextSmart</code></strong> — метод определения кодировки BOM→UTF-8→CP1251 fallback</p>
+<p>  уже присутствует в <code>DescriptionCache.cs</code> (строки 214–254)</p>
+<p>- <strong><code>Sanitize</code></strong> — метод замены токенов триггера KES (IEX, FromBase64String,</p>
+<p>  <code>-ExecutionPolicy Bypass</code>, <code>Start-Process</code>, <code>-WindowStyle hidden</code> и др.)</p>
+<p>  уже присутствует в <code>DescriptionCache.cs</code> (строки 89–96)</p>
+<p>- <strong><code>Save()</code></strong> вызывает <code>Sanitize(e.Short, e.Source)</code> и <code>Sanitize(e.Topic, e.Source)</code></p>
+<p>  перед записью JSON (строки 112–113)</p>
+<p>- <strong><code>ExtractMcp</code> → <code>Save()</code></strong> вызывает sanitize (строки 662–664) — токены в <code>Short</code></p>
+<p>  очищаются при сохранении</p>
+<p>- <strong><code>.editorconfig</code></strong> создан в <code>Katalog.Core\.editorconfig</code></p>
+<p>- <strong><code>dotnet build Katalog.sln -c Release</code></strong> — 0 errors, 12 warnings</p>
+<p>  (все пред-existing: MSVisualBasic reference, nullable reference warnings)</p>
+<p>- <strong><code>katalog.exe</code> запускается</strong> без краша, WPF интерфейс работает</p>
+<br>
+<h3>Stage 2: Markdown-кэш ⏳</h3>
+<p><strong>Изменения, требующие внесения в <code>DescriptionCache.cs</code>:</strong></p>
+<br>
+<p>1. <strong><code>PathFor</code></strong> — имена файлов <code>.md</code> с человекочитаемыми именами + хэш:</p>
+<p>   - Было: <code>=&gt; Path.Combine(CacheDir, &quot;{prefix}_{HashKey(key)}.json&quot;);</code></p>
+<p>   - Нужно: метод с <code>SafeName(key)</code> и <code>h.Substring(0, 8)</code> для хэша + расширение <code>.md</code></p>
+<br>
+<p>2. <strong><code>Save</code></strong> — запись <code>.md</code> с frontmatter вместо JSON:</p>
+<p>   - Было: сохранение JSON с verify-after-write циклом</p>
+<p>   - Нужно: сохранение <code>.md</code> файла с YAML frontmatter блоком <code>---</code></p>
+<br>
+<p>3. <strong><code>Load</code></strong> — чтение <code>.md</code> с frontmatter вместо JSON:</p>
+<p>   - Было: <code>JsonSerializer.Deserialize&lt;Entry&gt;(File.ReadAllText(p), JsonOpts)</code></p>
+<p>   - Нужно: парсинг файла по линиям, поиск <code>---</code> разделителей и заголовков <code># </code></p>
+<br>
+<p><strong>Действия пользователя после применения изменений:</strong></p>
+<pre>
+Remove-Item &quot;C:\AIS\AI\Prod\services\Katalog\data\descriptions&quot; -Recurse -Force
+
+&amp; &quot;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&quot; update --full
+
+</pre>
+<p>Это перегенерирует все 8155 файлов <code>data\descriptions\*.md</code> с фронтом matters.</p>
+<p>Критерии приёмка:</p>
+<p>- Файлы <code>.md</code> вместо <code>.json</code></p>
+<p>- Кириллица читается в VS Code</p>
+<p>- WPF показывает Тему + Описание</p>
+<p>- AV не триггерит (нет удалений в логах)</p>
+<br>
+<h3>Stages 3-6: Оставшиеся этапы специки</h3>
+<table><tr><th>Этап</th><th>Что решает</th><th>Статус</th></tr><tr><td><strong>Stage 3</strong></td><td>SQLite FTS5 полнотекстовый поиск</td><td>📋 В spec <code>v1.2-catalogue-redesign.md</code></td></tr><tr><td><strong>Stage 4</strong></td><td>LanceDB / sqlite-vec семантический поиск</td><td>📋 В spec</td></tr><tr><td><strong>Stage 5</strong></td><td>Kuzu граф базы entitites</td><td>📋 В spec (опционально)</td></tr><tr><td><strong>Stage 6</strong></td><td>GBrain MCP память для OpenCode</td><td>📋 В spec (отдельная фича)</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>Файлы, изменённые в ходе работы</h2>
+<p>- <code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\DescriptionCache.cs</code> — Stage 1 изменения уже в коде</p>
+<p>- <code>C:\AIS\AI\Prod\docs\katalog-stage2-changes.md</code> — документация изменений Stage 2 (создано)</p>
+<p>- <code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\.editorconfig</code> — создано</p>
+<br>
+<p>---</p>
+<br>
+<h2>Следующие шаги (утром)</h2>
+<p>1. Внести изменения в <code>DescriptionCache.cs</code> (методы <code>PathFor</code>, <code>SafeName</code>, <code>Save</code>, <code>Load</code>)</p>
+<p>   как описано в документации Stage 2</p>
+<p>2. Выполнить <code>Remove-Item &quot;C:\AIS\AI\Prod\services\Katalog\data\descriptions&quot; -Recurse -Force</code></p>
+<p>3. Выполнить <code>katalog update --full</code> для перегенерации кэша в формате <code>.md</code></p>
+<p>4. Проверить результаты: файлы <code>.md</code>, кириллица, работа WPF, отсутствие AV-удалений</p>
+<p>5. Перейти к этапу 3 (SQLite FTS5 полнотекстовый поиск) при успехе Stage 2</p>
+<br>
+<p>---</p>
+<br>
+<h2>Важные нюансы</h2>
+<p>- <strong>Stage 1 уже готов</strong> — код sanitize и чтения кодировки уже в-place</p>
+<p>- <strong>Build проходит</strong>: <code>dotnet build -c Release</code> — 0 errors</p>
+<p>- <strong>Временное блокировка</strong>: <code>katalog update --full</code> может висеть при запущенном</p>
+<p>  процессе KATALOG — нужно убедиться, что старый процесс завершен</p>
+<p>- <strong>AV-атака устранена</strong> за счет комбинации: кодировка + sanitize + переход на <code>.md</code> формат</p>
+<br>
+<p>---</p>
+<p><em>Статус сформирован автоматически. Дата/время будет обновлено при продолжении работы.</em></p>
+</body></html>

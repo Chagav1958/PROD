@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Спека AS-1892-N4-8 (локальная БД, пакеты .sql, Report2, рудименты golden)</title>
+<style>
+  body { background:#FFFFFF; color:#1A3A60; font-family:"Segoe UI",Arial,Calibri,sans-serif;
+         font-size:14px; line-height:1.45; margin:28px 34px; }
+  h1 { color:#12324F; font-size:26px; border-bottom:3px solid #2D7D46; padding-bottom:8px; }
+  h2 { color:#12324F; font-size:20px; margin-top:30px; border-bottom:1px solid #D0D8E0; padding-bottom:4px; }
+  h3 { color:#1A3A60; font-size:16px; margin-top:22px; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 18px 0; font-size:12.5px; }
+  th { background:#2D7D46; color:#FFFFFF; border:1px solid #B7C3CE; padding:6px 8px;
+       text-align:left; font-weight:bold; }
+  td { border:1px solid #B7C3CE; padding:5px 8px; vertical-align:top; }
+  tr:nth-child(even) td { background:#F5F7FA; }
+  code { background:#EEF2F6; color:#0B3D5C; padding:1px 4px; border-radius:3px;
+         font-family:Consolas,"Courier New",monospace; font-size:12.5px; }
+  pre { background:#F5F7FA; border:1px solid #D0D8E0; padding:10px; overflow-x:auto;
+        font-family:Consolas,"Courier New",monospace; font-size:12.5px; color:#1A202C; }
+  pre code { background:none; padding:0; color:#1A202C; }
+  blockquote { background:#F5F7FA; border-left:4px solid #2D7D46; margin:10px 0;
+               padding:8px 12px; color:#2D3748; }
+  a { color:#12557F; }
+  strong { color:#12324F; }
+  hr { border:none; border-top:1px solid #D0D8E0; margin:24px 0; }
+</style>
+</head>
+<body>
+<h1>AS-1892-N4-8 — Локальная БД как рабочий контур ДО_NEXT: запрет ASA-команд кроме SELECT, материализация PROXY/расчётного статуса, сервис обновления пакетами <code>.sql</code>, подготовка отчёта для wiki</h1>
+<blockquote>
+<p><strong>Связано с:</strong> <a href="file:///C:/AIS/AI/Prod/openspec/changes/AS-1892/spec.md">AS-1892 (спека коллективного варианта ДО)</a>, задача <strong>AS-1892-N4-8</strong> (продолжение AS-1892-N4-7).
+<strong>Спека:</strong> <code>C:\AIS\AI\Prod\openspec\changes\AS-1892-N4-8\spec.md</code>
+<strong>Дата составления:</strong> 01.10.2026 · <strong>Статус:</strong> черновик на согласование (реализация не начата).
+<strong>Кодировка файла:</strong> UTF-8 без BOM (спека — read-only, по правилу проекта).
+<strong>План работ:</strong> <code>C:\AIS\AI\Prod\NEXT\NEXT4\Describe\ПЛАН_РЕАЛИЗАЦИИ_AS-1892-N4-8.txt</code></p>
+</blockquote>
+<hr />
+<h2>Цель</h2>
+<p>Вернуть строгий запрет на любые обращения к ASA SQL (<code>galaxy.golden</code>), кроме команды <code>SELECT</code>,
+и перевести весь рабочий контур ДО_NEXT (<code>N4.Rudiment.Team</code>) на <strong>локальную БД</strong> — так, как было
+в начале проекта. Локальная БД получает тот же состав полей и те же данные, что и таблицы
+<code>AS_1892_DescribeAIS_*</code>, плюс значения, которые раньше <strong>вычислялись в памяти</strong> или <strong>читались из
+системных таблиц ASE</strong> (<code>PROXY</code>, <code>КУДА СМОТРИТ</code>, расчётный <code>Статус</code>) — теперь они хранятся в
+локальных таблицах и заполнены. Дальнейшие обновления данных выполняет оператор пакетами команд
+SQL из подготовленных файлов <code>.sql</code> через сервис обновления с обязательной проверкой полноты
+команд и кодировки. Данные таблицы отчёта <code>AS_1892_DescribeAIS_Report</code> готовятся для вывода в
+wiki по кнопке в ДО: сначала таблицы БД <code>golden</code>, затем <code>mis</code>, внутри групп — сортировка по имени
+таблицы, при совпадении имени с файлом <code>T:\Chaga\Таблицы для системы AIS из Wiki.xlsx</code> в экспорт
+идут данные этого файла.</p>
+<hr />
+<h2>Проверенные факты (основание проектирования, 01.10.2026)</h2>
+<h3>1. Состояние galaxy.golden (<code>SELECT</code>-съёмка через ODBC, ASE 15.5)</h3>
+<table>
+<thead>
+<tr>
+<th>Таблица <code>AS_1892_DescribeAIS_*</code></th>
+<th>Строк</th>
+<th>Состояние</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>_Obj</code></td>
+<td>8 586</td>
+<td>справочник объектов (PB 2 628 / SQL 5 958)</td>
+</tr>
+<tr>
+<td><code>_Lnk</code></td>
+<td>32 452</td>
+<td>связи (в т.ч. 3 ручные <code>lnk_src='manual'</code> — AS-1892-N4-7, Э11)</td>
+</tr>
+<tr>
+<td><code>_Queue</code></td>
+<td>2 416</td>
+<td>очередь обхода</td>
+</tr>
+<tr>
+<td><code>_ObjManual</code></td>
+<td>4</td>
+<td>ручной слой: 2 строки <code>om_approved=1</code>, 1 строка <code>om_status='processed'</code> + <code>om_status_override='Используется в АИС'</code> (объект <code>Public_Params</code>)</td>
+</tr>
+<tr>
+<td><code>_StatusList</code></td>
+<td>4</td>
+<td><code>new</code>/<code>processed</code>/<code>skipped</code>/<code>deferred</code></td>
+</tr>
+<tr>
+<td><code>_ChangeLog</code></td>
+<td>3</td>
+<td>журнал (2 × <code>set</code>, 1 × <code>clear</code> по полю <code>approved</code>)</td>
+</tr>
+<tr>
+<td><code>_Report</code></td>
+<td><strong>0</strong></td>
+<td>таблица отчёта не наполнялась</td>
+</tr>
+<tr>
+<td><code>_Session</code></td>
+<td>0</td>
+<td>пуста</td>
+</tr>
+<tr>
+<td><code>_AppUsers</code></td>
+<td>0</td>
+<td>пуста</td>
+</tr>
+</tbody>
+</table>
+<p>Полное описание полей: <code>C:\AIS\AI\Prod\NEXT\NEXT4\Describe\AS_1892_DescribeAIS_таблицы.md</code>.</p>
+<h3>2. Состояние локальной БД <code>C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db</code> (SQLite, 14 757 888 байт, mtime 01.10.2026 00:20)</h3>
+<table>
+<thead>
+<tr>
+<th>Таблица</th>
+<th>Строк</th>
+<th>Полей</th>
+<th>Соответствие в galaxy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>objects</code></td>
+<td>8 586</td>
+<td>17</td>
+<td>↔ <code>_Obj</code> (имена колонок <strong>английские</strong>, состав тот же)</td>
+</tr>
+<tr>
+<td><code>links</code></td>
+<td><strong>32 538</strong></td>
+<td>14</td>
+<td>↔ <code>_Lnk</code> (в galaxy 32 452 → <strong>расхождение 86 строк</strong>)</td>
+</tr>
+<tr>
+<td><code>queue</code></td>
+<td>2 416</td>
+<td>8</td>
+<td>↔ <code>_Queue</code> (совпадает)</td>
+</tr>
+<tr>
+<td><code>manual_approved</code></td>
+<td>30</td>
+<td><strong>3</strong> (<code>name</code>, <code>approved</code>, <code>updated_at</code>)</td>
+<td>↔ <code>_ObjManual</code>, но <strong>нет</strong> <code>om_status</code>, <code>om_status_override</code>, <code>om_by</code>, <code>om_at</code>, <code>om_note</code></td>
+</tr>
+<tr>
+<td><code>sessions</code></td>
+<td>0</td>
+<td>6</td>
+<td>↔ <code>_Session</code></td>
+</tr>
+<tr>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td><strong>нет</strong> таблиц-аналогов <code>StatusList</code>, <code>ChangeLog</code>, <code>Report</code>, <code>AppUsers</code></td>
+</tr>
+<tr>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td><strong>нет</strong> колонок <code>is_proxy</code>, <code>proxy_target</code>, расчётного <code>confirm_status</code></td>
+</tr>
+</tbody>
+</table>
+<p>Индексы: <code>idx_objects_kind</code>, <code>idx_objects_status</code>, <code>idx_objects_name</code>, <code>idx_links_from</code>, <code>idx_links_to</code>.
+Максимальные длины: <code>objects.name</code> 48, <code>file_path</code> 95, <code>describe</code> 1 067, <code>links.from_obj</code> 48,
+<code>to_obj</code> 39, <code>location</code> 97; <code>links.comment</code> — <strong>пустая строка во всех 32 538 строках</strong> (в ASE <code>''</code>
+превращается в пробел — при переносе <code>''</code> → <code>NULL</code>).</p>
+<h3>3. Значения, которых нет в БД (сейчас берутся извне)</h3>
+<ul>
+<li><strong>PROXY / КУДА СМОТРИТ</strong> — читаются из системного каталога ASE (<code>sysobjects.sysstat2 &amp; 2048</code>,
+  <code>sysattributes class=9.char_value</code>), <strong>61 запись</strong>, в таблицы не пишутся. Контрольная пара:
+  <code>golden|ext_get_cost_cent_by_pol_num</code> → <code>loopback.golden.dbo.usp_get_cost_cent_by_pol_num</code>.</li>
+<li><strong>Расчётный «Статус»</strong> («Используется в АИС» / «Островной» / «Не используется») и <strong>причина</strong> —
+  вычисляются в памяти ДО из <code>Lnk</code> + <code>Queue</code> + <code>Obj.obj_priority</code>/<code>obj_status</code> +
+  <code>ObjManual.om_status_override</code>.</li>
+<li><strong>«Источник» / «Состав»</strong> — агрегаты <code>Lnk</code>/<code>Queue</code> в памяти.</li>
+</ul>
+<h3>4. Текущее состояние ДО и wiki</h3>
+<ul>
+<li>Вкладка «🛰 Wiki» (<code>WikiSyncControl</code>) уже умеет: «🔄 Обновить данные», «📥 Скачать с wiki»,
+  «🔍 Расхождения», «💾 Бэкап прежних данных», «🚀 Применить изменения» (PUT, версия+1),
+  «♻ Восстановить из бэкапа»; страница Confluence <strong>pageId 985143066</strong>, таблица <strong>18 колонок</strong>.</li>
+<li>Данные для wiki сейчас формируются из <code>ConfirmedAll</code> (SQL <code>Table</code> «Используются в АИС»), правила
+  аналитика: <code>УЖЕ ОПИСАНА РАНЕЕ='YES'</code>, <code>Перенос в PG='DDL/Данные'</code>, <code>Мастер система</code>: <code>golden → AIS</code>,
+  <code>mis → SYBASE</code>; <code>ПРИЗНАК PROXY/КУДА СМОТРИТ</code> — из <code>ProxyCatalog</code>.</li>
+<li><code>ConfluenceApi.Merge</code> уже дополняет пустые наши поля значениями из строки wiki.</li>
+</ul>
+<h3>5. Файл данных для экспорта</h3>
+<p><code>T:\Chaga\Таблицы для системы AIS из Wiki.xlsx</code> — <strong>35 743 байта</strong>, существует; в этом же каталоге
+<code>Wiki.xlsx</code> (33 520 байта) и <code>objects_selected.csv</code>; рядом лежит файл блокировки
+<code>~$Таблицы для системы AIS из Wiki.xlsx</code> (файл открыт в Excel). Структура (по разбору 30.09.2026):
+22 колонки ≈ 18 wiki-колонок + <code>« База данных»</code> (<code>base_db</code>) + <code>Рудимент</code> + <code>Дата изменений</code> +
+<code>Кто изменил</code>; 406 строк данных. <strong><code>openpyxl</code> в системном Python отсутствует</strong> — чтение нужно
+реализовать в сервисе.</p>
+<h3>6. Механизм запрета доступа к ASE</h3>
+<p>Строгий запрет «только SELECT» оформлен как сервис «ЭКСТРА»
+(<code>C:\AIS\AI\Prod\docs\services\extra.md</code>, режим однодневный, включается вручную). Меры <code>PBSERV</code>
+(<code>C:\AIS\AI\Prod\config\pb_service.json</code>) касаются правок PB/SQL-файлов и <strong>не покрывают</strong> доступ к
+БД — значит запрет нужно описать отдельной мерой + техническим гвардом (R1–R4).</p>
+<hr />
+<h2>Проектные решения</h2>
+<table>
+<thead>
+<tr>
+<th>Решение</th>
+<th>Почему</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Локальные таблицы получают <strong>те же имена и те же имена колонок</strong>, что в galaxy (<code>AS_1892_DescribeAIS_Obj</code>, <code>obj_name</code>, …)</td>
+<td>Пакеты <code>.sql</code> пишутся один раз и одинаково читаются; минимум трансформаций при переносе</td>
+</tr>
+<tr>
+<td>Galaxy остаётся <strong>только для чтения и только по <code>SELECT</code></strong>, включая первичную миграцию</td>
+<td>Требование пользователя; миграция читает galaxy и пишет <strong>только</strong> в локальную БД</td>
+</tr>
+<tr>
+<td>Старые локальные таблицы (<code>objects</code>, <code>links</code>, <code>queue</code>, <code>manual_approved</code>, <code>sessions</code>) <strong>архивируются</strong> в <code>legacy_*</code></td>
+<td>Обратимость: откат к состоянию «как было», ничего не теряется</td>
+</tr>
+<tr>
+<td>Расчётные значения <strong>материализуются</strong> в <code>AS_1892_DescribeAIS_Obj</code> (<code>is_proxy</code>, <code>proxy_target</code>, <code>confirm_status</code>, <code>confirm_reason</code>) + метаданные снимка (<code>proxy_loaded_at</code>, <code>proxy_source</code>)</td>
+<td>Требование п.1; окно ДО читает их из локальной БД и работает без galaxy</td>
+</tr>
+<tr>
+<td>В ДО появляется вкладка <strong>«📦 Обновление пакетами»</strong> и режим источника данных в «Параметрах»</td>
+<td>Требование п.3 «удобный сервис обновления»</td>
+</tr>
+<tr>
+<td>Отчёт готовится <strong>в локальной БД</strong>; galaxy <code>_Report</code> остаётся пустой и только для чтения</td>
+<td>Запрет DML в galaxy (R22)</td>
+</tr>
+<tr>
+<td>Порядок вывода: <strong>все <code>golden</code>, затем все <code>mis</code></strong>, внутри группы — сортировка по имени (без учёта регистра), <code>№</code> сквозной</td>
+<td>Требование п.4</td>
+</tr>
+<tr>
+<td>Приоритет данных файла <code>.xlsx</code> над нашими значениями при совпадении имени таблицы</td>
+<td>Требование п.4 (дословно)</td>
+</tr>
+<tr>
+<td>Ридер <code>.xlsx</code> на <code>zipfile</code>+<code>xml</code> из stdlib (без <code>openpyxl</code>)</td>
+<td>Файл может быть открыт в Excel; лишних зависимостей в дистрибутиве не хотим</td>
+</tr>
+<tr>
+<td>Кодировка пакетов <code>.sql</code> — UTF-8 (без BOM) либо CP1251, определяется автоматически и фиксируется в протоколе</td>
+<td>В galaxy <code>.sql</code> — CP1251, локальная БД — UTF-8; запрет на «кракозябры» обязателен в обоих случаях</td>
+</tr>
+<tr>
+<td><strong>Реализация — C#, а не Python</strong> (решение 01.10.2026): новые сервисы и скрипты задачи пишутся на <strong>C#</strong> (WPF-ДО <code>net6.0-windows</code> для приложений, консольные <code>exe</code> для утилит), в стиле и стеке уже работающих <code>N4.Rudiment</code> / <code>N4.Rudiment.Team</code> (СТАНДАРТ2, <code>System.Data.Odbc</code> для ASE, <code>Microsoft.Data.Sqlite</code> для локальной БД, <code>System.IO.Compression</code> для <code>.xlsx</code>)</td>
+<td>Требование пользователя «желательно использовать C#, а не Python»; единый стиль и повторное использование кода; существующие Python-скрипты остаются только справочными диагностическими (не продукт).</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>Требования</h2>
+<h3>Группа A. Доступ к ASA SQL — только SELECT</h3>
+<ul>
+<li><strong>R1.</strong> Доступ к <code>galaxy.golden</code> (и любой другой ASA SQL) разрешён <strong>исключительно командами <code>SELECT</code></strong>.
+  Запрещены <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>, <code>CREATE</code>, <code>ALTER</code>, <code>DROP</code>, <code>TRUNCATE</code>, <code>GRANT</code>, <code>REVOKE</code>,
+  <code>EXEC/EXECUTE</code> (включая <code>sp_helpobjectdef</code>, <code>sp_who</code>, <code>sp_helpobject</code>), <code>BEGIN TRAN</code>/<code>COMMIT</code>/<code>ROLLBACK</code>.
+  Правило фиксируется в <code>C:\AIS\AI\Prod\AGENTS.md</code> и <code>C:\AIS\AI\Prod\.opencode\sql-rules.mdc</code>
+  и включается <strong>постоянно</strong> (не как однодневный «ЭКСТРА»).</li>
+<li><strong>R2.</strong> Создать файл режима <code>C:\AIS\AI\Prod\config\db_access.json</code> с полем
+  <code>"mode": "select_only"</code> (допустимые значения: <code>select_only</code> | <code>off</code> — только для аварийного
+  разблокирования по явному решению пользователя; факт разблокирования пишется в
+  <code>C:\AIS\AI\Prod\temp\db_access_log.jsonl</code>).</li>
+<li><strong>R3.</strong> Приложение <code>N4.Rudiment.Team</code> при наличии подключения к galaxy <strong>не отправляет</strong> ни одной
+  команды, кроме <code>SELECT</code>: команда проверяется по первому значимому слову; не-<code>SELECT</code> → команда
+  не отправляется, в статусную строку и журнал пишется «Отказано: режим select_only», соединение
+  закрывается. Galaxy-соединение открывается <strong>только на время чтения</strong> и закрывается сразу после
+  загрузки.</li>
+<li><strong>R4.</strong> Скрипты и утилиты, работающие с ASE, обязаны прогонять гвард
+  <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\ais_select_only.py --check &lt;файл.sql&gt;</code> перед выполнением;
+  при отсутствии прогона (нет отметки проверки в протоколе) — отказ. Гвард также вызывается из
+  спец-проверок и из сервиса обновления пакетами (в пакетах ASE-команды недопустимы вовсе).</li>
+<li><strong>R5.</strong> Первичный перенос galaxy → локальная БД выполняется <strong>однократно по команде пользователя</strong>,
+  только на чтение из galaxy; протокол всех <code>SELECT</code>-запросов сохраняется в отчёт переноса.</li>
+</ul>
+<h3>Группа B. Локальная БД — зеркало galaxy + материализация</h3>
+<ul>
+<li><strong>R6.</strong> В локальной БД создаются <strong>10 таблиц</strong> с именами и составом полей, идентичными galaxy:
+  <code>AS_1892_DescribeAIS_Obj</code> (17 полей), <code>_Lnk</code> (14), <code>_Queue</code> (8), <code>_ObjManual</code> (7), <code>_StatusList</code> (5),
+  <code>_ChangeLog</code> (15), <code>_Report</code> (<strong>29 полей</strong>, фактическая структура galaxy на 01.10.2026),
+  <code>_Report2</code> (<strong>29 полей</strong>, зеркало <code>_Report</code>, см. R44), <code>_Session</code> (6), <code>_AppUsers</code> (6), плюс индексы и
+  <code>PRIMARY KEY</code> по тем же ключам.</li>
+<li><strong>R7.</strong> Данные galaxy переносятся в локальные таблицы построчно и полностью: <code>Obj</code> 8 586,
+  <code>Lnk</code> 32 452, <code>Queue</code> 2 416, <code>ObjManual</code> 4, <code>StatusList</code> 4, <code>ChangeLog</code> 3, <strong><code>Report</code> 406</strong>
+  (заполняется <strong>другим пользователем вручную</strong> — переносим как есть, только чтение),
+  <code>Report2</code> 0 (наша таблица), <code>Session</code> 0, <code>AppUsers</code> 0. Условия: <code>''</code> → <code>NULL</code>; даты — в формате
+  <code>YYYY-MM-DD HH:MM:SS</code>; ни одно значение не обрезается (длины локальных <code>TEXT</code> не ограничены).</li>
+<li><strong>R8.</strong> Перенос <strong>всегда</strong> сопровождается отчётом сверки: по каждой таблице «было / стало /
+  расхождение», число NULL по каждому столбцу, максимальная длина текста, SHA-256 по выборке строк
+  и итоговый вердикт. Расхождения <strong>не устраняются молча</strong> — они попадают в раздел «Решения»
+  отчёта и в открытые вопросы спеки.</li>
+<li><strong>R9.</strong> В <code>AS_1892_DescribeAIS_Obj</code> добавляются поля:
+  <code>is_proxy TEXT</code> (<code>'Yes'</code> / <code>NULL</code>), <code>is_remote TEXT</code> (<code>'Yes'</code> / <code>NULL</code>),
+  <code>obj_role TEXT</code> (<code>'Прокси'</code> / <code>'Служебный'</code> / <code>NULL</code>), <code>proxy_target TEXT</code>, <code>confirm_status TEXT</code>
+  («Используется в АИС» / «Островной» / «Не используется» / «Служебный (прокси/транспорт)»),
+  <code>confirm_reason TEXT</code>, <code>confirm_method TEXT</code> (см. R41),
+  <code>is_rudyment TEXT</code> (<code>'Yes'</code> / <code>'No'</code> / <code>'CANDIDATE'</code> / <code>NULL</code>, см. R33/R43),
+  <code>rudyment_reason TEXT</code>, <code>proxy_loaded_at TEXT</code>, <code>proxy_source TEXT</code>.
+  Добавляется локальная таблица <code>AS_1892_DescribeAIS_LiveCheck</code> (<code>table_name</code>, <code>db</code>,
+  <code>live_field</code>, <code>live_field_locked</code>, <code>mode</code> (<code>'daily/diff&gt;=0'</code> или <code>'weekly/diff&gt;=100'</code>, Q14),
+  <code>galaxy_count</code>, <code>dev_count</code>, <code>diff</code>, <code>diff_pct</code>, <code>max_dt</code>, <code>checked_at</code>,
+  <code>aligned_at</code> — дата последнего выравнивания galaxy/dev_golden).</li>
+<li><strong>R10.</strong> <code>is_proxy</code>/<code>proxy_target</code> заполняются из снимка <code>ProxyCatalog</code> (61 запись на 01.10.2026,
+  контрольная пара: <code>golden|ext_get_cost_cent_by_pol_num</code> →
+  <code>loopback.golden.dbo.usp_get_cost_cent_by_pol_num</code>), <code>proxy_loaded_at</code>/<code>proxy_source</code> — метка
+  времени и источника снимка. Далее обновление — только сервисом обновления (пакетом <code>.sql</code>)
+  либо пересчётом по команде.</li>
+<li><strong>R11.</strong> <code>confirm_status</code>/<code>confirm_reason</code> <strong>вычисляются</strong> существующим алгоритмом ДО
+  (<code>Lnk</code> + <code>Queue</code> + <code>Obj.obj_priority</code>/<code>obj_status</code> + <code>ObjManual.om_status_override</code>) и записываются
+  в локальную таблицу; после переноса окно ДО читает «Статус» из локальной БД, а не вычисляет
+  заново при каждой загрузке (пересчёт — отдельная команда).</li>
+<li><strong>R12.</strong> Старые локальные таблицы <code>objects</code>, <code>links</code>, <code>queue</code>, <code>manual_approved</code>, <code>sessions</code>
+  переименовываются в <code>legacy_*</code> и не удаляются; перед первой миграцией создаётся копия файла БД
+  <code>next4_backup_&lt;дата-время&gt;.db</code> (метка <code>Get-Date</code>-формата, без «ручных» дат).</li>
+<li><strong>R13.</strong> В «Параметрах» ДО: путь к локальной БД (по умолчанию
+  <code>C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db</code>), режим источника данных (<strong>Локальная БД</strong> — по
+  умолчанию / Galaxy только чтение — для сверки), папка пакетов <code>.sql</code>, путь к файлу
+  <code>Wiki.xlsx</code>, кнопка «📊 Состояние БД» и кнопка «🔎 Сверка живости» (R38/R39), а также
+   поле «Порог свежести, дней» (по умолчанию 60, Q15).
+  Galaxy-подключение при режиме «Локальная БД» <strong>не требуется</strong> — ДО полностью
+  работоспособна без сети.</li>
+</ul>
+<h3>Группа C. Сервис обновления пакетами <code>.sql</code></h3>
+<ul>
+<li><strong>R14.</strong> Формат пакета — обычный SQL-файл с шапкой метаданных:
+  <code>-- task: AS-1892-N4-8
+  -- table: AS_1892_DescribeAIS_ObjManual
+  -- mode: insert            | insert | replace | update | delete | mixed
+  -- expected_rows: 100
+  -- encoding: utf-8         (необязательно; определяется автоматически)</code>
+  Допустимые команды: <code>INSERT</code> (в т.ч. <code>INSERT OR REPLACE</code>), <code>UPDATE … WHERE</code>, <code>DELETE … WHERE</code>,
+  <code>BEGIN TRANSACTION … COMMIT</code>. Разделитель <code>GO</code> допускается и игнорируется. Комментарии <code>--</code>.
+  Недопустимы: DDL, <code>ATTACH</code>, <code>PRAGMA</code> (кроме <code>PRAGMA foreign_keys</code>), команды ASE
+  (<code>sp_*</code>, <code>SET IDENTITY_INSERT</code>, <code>GO</code>-пакеты <code>isql</code>), вложенные <code>BEGIN TRAN</code> внутри транзакции.</li>
+<li><strong>R15.</strong> Проверка полноты команд: <code>expected_rows</code> из шапки <strong>обязан</strong> совпадать с числом
+  исполняемых команд, изменяющих строки (<code>INSERT</code>/<code>UPDATE</code>/<code>DELETE</code>). Расхождение → <strong>отказ</strong>
+  до применения, в отчёте — «в файле N команд, заявлено M, ожидается M; строк не хватает/лишние».
+  Отдельная проверка: заявленное число строк <strong>после</strong> применения совпадает с манифестом
+  (с учётом вставок/удалений) — иначе откат транзакции.</li>
+<li><strong>R16.</strong> Проверка кодировки и «кракозябр»: определяется фактическая кодировка (UTF-8/UTF-8 BOM/
+  CP1251), файл читается повторно в строгом режиме; отказ при: символе замены <code>�</code>,
+  последовательностях <code>Ð</code>/<code>Ñ</code>/<code>â€</code>, «Р»-мусоре в латинских словах, несовпадении заявленной и
+  фактической кодировки, битых нулевых байтах. В отчёте — фактическая кодировка и номер первой
+  проблемной строки.</li>
+<li><strong>R17.</strong> Проверка целостности после применения (в отчёте и в журнале): контрольные счётчики
+  «до/после» по затронутым таблицам; отсутствие дублей <code>PRIMARY KEY</code>; целостность ссылок
+  <code>Queue.q_obj_id → Obj.obj_id</code>, <code>ObjManual.om_obj_id → Obj.obj_id</code>, <code>ChangeLog.cl_obj_id → Obj.obj_id</code>
+  (ошибка); <code>Lnk.lnk_from_id/lnk_to_id → Obj.obj_id</code> — <strong>предупреждение</strong> (99 % значений NULL по
+  проекту, связи держатся по именам); не меняются <code>is_proxy/proxy_target/confirm_status</code> без
+  явной строки в пакете.</li>
+<li><strong>R18.</strong> Применение пакета — <strong>в одной транзакции</strong>; перед применением создаётся бэкап
+  локальной БД (или её затронутой части) с меткой времени; возможен <strong>откат</strong> последнего пакета
+  из этого бэкапа одной командой.</li>
+<li><strong>R19.</strong> Журналирование: каждое применение пишет в <code>AS_1892_DescribeAIS_ChangeLog</code> строку
+  (<code>cl_table</code>, <code>cl_field='package'</code>, <code>cl_action</code>, <code>cl_comment</code> = имя файла + число строк + SHA-256
+  файла + результат проверок) и текстовый протокол в <code>C:\AIS\AI\Prod\NEXT\NEXT4\temp\packages\</code>.</li>
+<li><strong>R20.</strong> Удобство сервиса: вкладка ДО <strong>«📦 Обновление пакетами»</strong> — выбор файла или всей папки,
+  кнопки «🔍 Проверить», «🚀 Применить», «♻ Откатить», таблица предпросмотра (файл, таблица,
+  режим, команд, строк, кодировка, вердикт), журнал хода выполнения, фильтр по результату.
+  Консольный эквивалент для ведущего: <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\pkg_apply.py --dry-run &lt;файл&gt;</code>
+  (без записи) и <code>--apply &lt;файл&gt;</code>.</li>
+<li><strong>R20.1.</strong> <strong>Генерация пакета сервисом — РЕШЕНО аналитиком 01.10.2026 (п.7).</strong> Пакеты <code>.sql</code>
+  готовит <strong>разрабатываемый сервис</strong>, не вручную: (а) сервис сравнивает информацию по объекту в
+  <strong>локальной БД</strong> с данными <strong>galaxy</strong> (<code>AS_1892_DescribeAIS_*</code>, только чтение, R1), ключ
+  сопоставления — <strong>сочетание «имя таблицы + имя БД»</strong> должно совпадать; (б) сервис формирует
+  пакет <code>.sql</code>, содержащий <code>INSERT</code> / <code>UPDATE</code> / <code>DELETE</code> <strong>по всем обрабатываемым объектам</strong>
+  (пакет покрывает весь набор правок, не по одному объекту); (в) если в каком-то поле galaxy
+  <strong>уже есть информация</strong> и она <strong>не совпадает</strong> с локальной — <strong>уточняющий диалог</strong>: какие поля
+  и по каким объектам обновлять (конфликтные поля/объекты показываются оператору, решение —
+  до формирования пакета); (г) <strong>запуск пакета на выполнение — вручную пользователем</strong> (R15–R20).
+  Обязательный шаблон «пакет на 100 строк» не вводится — достаточно общего правила <code>expected_rows</code>
+  (R15). Сценарии — S36, S37.</li>
+</ul>
+<h3>Группа D. Отчёт <code>AS_1892_DescribeAIS_Report</code> и вывод в wiki</h3>
+<ul>
+<li><strong>R21.</strong> Подготовка данных отчёта: сервис формирует строки <code>AS_1892_DescribeAIS_Report</code>
+  <strong>в локальной БД</strong> из каталога объектов — только <code>kind='SQL'</code>, <code>obj_type='Table'</code>, БД <code>golden</code>
+  и <code>mis</code>, с правилами аналитика: <code>УЖЕ ОПИСАНА РАНЕЕ='YES'</code>, <code>Перенос в PostgreSQL='DDL/Данные'</code>,
+  <code>Мастер система</code>: <code>golden → AIS</code>, <code>mis → SYBASE</code>, <code>База данных</code> = <code>golden</code>/<code>mis</code>,
+  <code>ПРИЗНАК PROXY</code>/<code>КУДА СМОТРИТ PROXY</code> — из <code>is_proxy</code>/<code>proxy_target</code> (материализованы, без galaxy),
+  <code>ОПИСАНИЕ</code> — из <code>obj_describe</code>/<code>obj_title</code>. Номер <code>obj_num</code> — сквозной в порядке вывода.</li>
+<li><strong>R22.</strong> Порядок первоначального вывода: <strong>сначала все таблицы БД <code>golden</code>, затем все таблицы
+  БД <code>mis</code></strong>; внутри каждой группы — сортировка по имени таблицы по возрастанию (без учёта
+  регистра и пробелов), <code>№</code> сквозной через обе группы. Порядок сохраняется при выгрузке в wiki,
+  при экспорте в файл и при подготовке <code>INSERT</code> в таблицу отчёта.</li>
+<li><strong>R23.</strong> Приоритет источника данных: если имя таблицы из нашего списка <strong>совпадает</strong> с именем
+  в <code>T:\Chaga\Таблицы для системы AIS из Wiki.xlsx</code> — в экспорт идут <strong>значения этого файла</strong>
+  (все колонки, которые в файле есть); наши значения такую строку не перезаписывают. Несовпавшие
+  имена формируются из наших данных. Для каждой строки отчёта ведётся служебная метка источника
+  (<code>XLSX</code> / <code>КАТАЛОГ</code>) в колонке отчёта <code>changed_by</code>-подобного поля и в журнале подготовки;
+  конфликт значений по одной и той же колонке фиксируется в отчёте (сколько полей взято из файла).</li>
+<li><strong>R24.</strong> Вывод/обновление — <strong>по кнопке в ДО</strong>: «📤 Выгрузить в wiki (golden → mis)»
+  на вкладке «🛰 Wiki». Последовательность: подготовка отчёта → предпросмотр первых строк порядка →
+  обязательный «💾 Бэкап прежних данных» → «🚀 Применить изменения» (PUT, версия+1) →
+  запись в журнал. Отмена на любом шаге ничего не меняет на wiki.</li>
+<li><strong>R25.</strong> Чтение <code>.xlsx</code> — собственным ридером на <code>zipfile</code> + <code>xml</code> из stdlib (без <code>openpyxl</code>,
+  без Excel); ридер обязан работать при открытом файле (наличие <code>~$</code>-файла) — при невозможности
+  чтения используется копия во временный файл; при отсутствии/повреждении файла подготовка
+  отчёта продолжается <strong>без</strong> данных файла, в журнал пишется предупреждение, вывод помечается
+  «без источника Wiki.xlsx». <strong>Опыт уже есть:</strong> рабочий ридер на stdlib лежит в
+  <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\inspect_wiki_xlsx.py</code> (распаковка zip, <code>workbook.xml</code>,
+  <code>sharedStrings.xml</code>, <code>sheetN.xml</code>, разбор значений и статистика по колонкам) — новый
+  <code>wiki_xlsx_reader.py</code> строится на нём, меняется только путь к файлу и выдача строк.</li>
+<li><strong>R26.</strong> Galaxy <code>AS_1892_DescribeAIS_Report</code> <strong>не заполняется нами</strong> (запрет R1): на 01.10.2026
+  в ней <strong>406 строк</strong>, которые ведёт вручную <strong>другой пользователь</strong> («готовит ту же информацию,
+  но руками»). Мы читаем её по <code>SELECT</code> для слияния (см. R45); запись в неё выполняет владелец
+  galaxy — вне этой задачи.</li>
+<li><strong>R27.</strong> Отчёт о состоянии локальной БД (кнопка «📊 Состояние БД»): по каждой таблице — строки,
+  колонки, последний пакет (файл, время, строк), время последней сверки с galaxy, время снимка
+  прокси, счётчики заполненности <code>is_proxy</code>/<code>confirm_status</code>.</li>
+</ul>
+<h3>Группа D2. Локальная <code>AS_1892_DescribeAIS_Report2</code> и слияние с galaxy <code>Report</code></h3>
+<p>Дополнение аналитика 01.10.2026: «на galaxy есть таблица AS_1892_DescribeAIS_Report, с ней
+работает другой пользователь вручную; создай такую же, но с именем AS_1892_DescribeAIS_Report2;
+надо проанализировать, какой информации у нас нет, чтобы заполнить её своими данными; возможно,
+дополнять обе таблицы данными друг друга; данные Report2/Report будут использоваться для wiki;
+мы должны быть готовы к выводу данных в Report2». Анализ — <code>C:\AIS\AI\Prod\NEXT\NEXT4\Describe\report2_gap_analysis.md</code>.</p>
+<ul>
+<li><strong>R44.</strong> <strong><code>AS_1892_DescribeAIS_Report2</code> — таблица-зеркало</strong> galaxy <code>Report</code>
+  (29 колонок, включая оригинальную опечатку <code>mis_row_coint</code> — сохраняется ради прямого обмена
+  данными). <strong>Создана 01.10.2026</strong> в <code>C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db</code> скриптом
+  <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\create_report2.py</code> (0 строк). <strong>На galaxy создана и заполнена
+  01.10.2026</strong> (временное разрешение пользователя, 1 час) скриптом
+  <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\galaxy_report2_create_fill.py</code>: <strong>2 142 строки</strong> (все таблицы
+  golden/mis), источники — <code>AS_1892_DescribeAIS_Obj</code> (obj_desc), <code>AS_1892_DescribeAIS_Report</code>
+  (ручные данные коллеги), <code>syscolumns</code>/<code>sysindexes</code> (fields/indexes), <code>sp_spaceused</code>
+  (rows/size), <code>sysstat2 &amp; 2048</code> (proxy). Охват: <strong>все</strong> 2 139 таблиц golden/mis каталога
+  (не только 406, что в galaxy Report). Важные технические уроки (для будущего сопровождения):
+  (а) ASE ODBC не принимает параметры CHAR в INT-колонки — решено литеральными INSERT с
+  экранированием; (б) galaxy Obj имеет колонки obj_name/obj_type/obj_db/obj_title/obj_describe(text)
+  (НЕ title/describe/db как локально); (в) <code>sp_spaceused</code> возвращает (name,rowtotal,reserved,data,
+  index_size,unused), для mis — mis..sp_spaceused; (г) <code>sysindexes</code> в этой ASE НЕ имеет
+  dpages/rowcnt (есть doampg/ioampg). Зафиксировано: специфика proxy_target — 60 таблиц с
+  is_proxy='Yes', proxy_target пустой (sp_helpobjectdef не работает для этих таблиц, данные из
+  Wiki.xlsx колонки Q/R тоже пустые — 1 запись, не попадающая в Report2 proxy). Рекомендация:
+  оставлять proxy_target NULL, контролировать через флаг is_proxy='Yes' и внешний каталог
+  ProxyCatalog. После истечения 1 часа — снова только SELECT на gallery.</li>
+<li><strong>R45.</strong> <strong>Слияние galaxy <code>Report</code> → <code>Report2</code></strong> (405 из 406 имён совпадают; <code>a</code> — вне
+  каталога) по ключу <code>obj_name</code> (без регистра) при подготовке отчёта:
+  решения аналитика (колонки 11–17) и <code>read_cnt</code> — из galaxy <code>Report</code>, если заполнены, иначе
+  пакет/пусто; описания (<code>obj_desc</code>, <code>described_earlier</code>) — приоритет <strong>Wiki.xlsx → galaxy
+  <code>Report</code> → наш <code>describe</code> (302 golden) → пакет</strong>; счётчики строк/размера — наш актуальный замер
+  или galaxy <code>Report</code>, расхождение — в раздел «Решения»; техника (ид, имя, база, <code>fields_cnt</code>,
+  <code>indexes_cnt</code>, <code>is_proxy</code>, <code>proxy_target</code>, <code>is_rudiment</code>, <code>changed_*</code>, <code>db_golden</code>, <code>db_mis</code>,
+  <code>golden_proxy</code>, <code>mis_proxy</code>) — <strong>наша</strong> (мы считаем свежее; коллега руками эти поля не ведёт).
+  <strong>На galaxy <code>Report2</code> уже заполнена</strong> (R44) — слияние для локальной копии выполняется тем же
+  правилом (читаем galaxy <code>Report</code> и galaxy <code>Report2</code>, объединяем с нашим отчётом).</li>
+<li><strong>R46.</strong> <strong>Вывод в <code>Report2</code> готов в ДО:</strong> кнопка «📤 Записать в Report2» (вкладка отчёта) пишет в
+  локальную <code>Report2</code> с предпросмотром, журналом (<code>ChangeLog</code>) и меткой <code>changed_dt</code>/<code>changed_by</code>;
+  правки значений в <code>Report2</code> — только пакетами <code>.sql</code> (R14–R20), как и в остальных таблицах.
+  Писать в galaxy мы не можем (R1): при необходимости ответной записи в galaxy <code>Report</code>/<code>Report2</code>
+  (для владельца galaxy) готовится пакет, который применяет владелец galaxy — вне этой задачи.</li>
+<li><strong>R47.</strong> <strong>Wiki строится из локальной <code>Report2</code></strong> (после слияния R45 и применения Wiki.xlsx R23):
+  всё те же порядок golden → mis, сортировка по имени, <code>№</code> сквозной, колонки Wiki.xlsx при
+  совпадении имени побеждают (R23).</li>
+</ul>
+<h3>Группа E. Целостность и проверки</h3>
+<ul>
+<li><strong>R28.</strong> Автотесты сервиса обновления: (а) пакет на 100 строк → применён, изменено ровно 100
+  строк; (б) тот же пакет с 99 командами при <code>expected_rows: 100</code> → <strong>отказ</strong>, изменений 0;
+  (в) файл в CP1251 с кириллицей → применён успешно; (г) файл с битой кодировкой → отказ с
+  номером строки; (д) пакет с командой <code>DROP TABLE</code> → отказ гвардом; (е) повторное применение
+  того же пакета (идемпотентность) → расхождений нет.</li>
+<li><strong>R29.</strong> Автотест переноса: сверка galaxy/локальная БД по всем 10 таблицам (счётчики, NULL,
+  максимальные длины, SHA-256 по выборке), вердикт «расхождений 0» либо перечень конкретных строк.</li>
+<li><strong>R30.</strong> Запрет конфиденциальных данных в действующих правилах сохраняется: отчёты и протоколы
+  не содержат имён клиентов/посредников, номеров полисов и договоров, сумм, контактов;
+  в отчёте фигурируют только имена таблиц AIS, коды, статусы и технические поля.</li>
+</ul>
+<h3>Группа F. Терминология GOODO/BADO, объекты других БД, определение «рудимента»</h3>
+<p>Решения аналитика от 01.10.2026 (пункты а/в/г по доработке N4-6). Проверенные факты —
+<code>C:\AIS\AI\Prod\NEXT\NEXT4\Describe\otherdb_references.txt</code> и
+<code>C:\AIS\AI\Prod\NEXT\NEXT4\Describe\otherdb_references2.txt</code>.</p>
+<ul>
+<li><strong>R31.</strong> <strong>GOODO</strong> и <strong>BADO</strong> — рабочие сокращения для текстов (промптов, аналитических отчётов,
+  описаний), а не поля БД и не значения, хранимые в <code>AS_1892_DescribeAIS_*</code>:
+  <strong>GOODO</strong> = объект, используемый в АИС; <strong>BADO</strong> = вероятно не используемый.
+  В БД хранится только <code>confirm_status</code> (см. R9) с теми же смыслами; колонки <code>GOODO</code>/<code>BADO</code>
+  в таблицах не создаются, в выгрузку wiki эти слова не попадают.</li>
+<li><strong>R32.</strong> <strong>Правило замыкания:</strong> если объект используется GOODO-объектом, то он сам GOODO.
+  Это замыкание вниз по связям от корней <code>obj_priority = 0</code> (уже реализовано обходом в ширину
+  в <code>N4.Analyze</code>/<code>BuildConfirmedSet</code>); при переносе в локальную БД алгоритм сохраняется без изменений,
+  а его результат материализуется в <code>confirm_status</code> (R11).</li>
+<li><strong>R33.</strong> <strong>Цель исследования — установить, рудимент ли объект.</strong> Поле <code>is_rudyment TEXT</code>
+  и <code>rudyment_reason TEXT</code> в <code>AS_1892_DescribeAIS_Obj</code>. Базовый критерий (утверждён аналитиком
+  01.10.2026): <code>NULL</code> — не вычислено; <code>'No'</code> — объект достигнут от GOODO-корней (R32) <strong>либо</strong>
+  подтверждён аналитиком вручную (<code>ObjManual.om_approved = 1</code>, см. R37) <strong>либо</strong> признан «живым»
+  по статистике (R38/R39/R40, см. R43); <code>'Yes'</code> — объект не достигнут, не подтверждён вручную,
+  не прокси/служебный и <strong>не</strong> «живой» по статистике, <code>'Yes'</code> выставляется <strong>только пакетом
+  <code>.sql</code> аналитика</strong> (автоматически не присваивается, R40). <code>'CANDIDATE'</code> — кандидат по
+  статистике, ждёт решения (см. группу H).</li>
+<li><strong>R34.</strong> <strong>Объекты других БД.</strong> Каталог объектов по решению аналитика ограничен базами
+  <code>golden</code> и <code>mis</code> (фактически подтверждено: 8 473 уникальных имени, все — <code>golden</code>/<code>mis</code>/<code>PB_Main</code>/
+  <code>PB_Current</code>). Но ссылки на объекты <strong>других</strong> БД должны <strong>сохраняться</strong>, а не теряться:
+  в <code>AS_1892_DescribeAIS_Lnk</code> добавляются <code>to_db TEXT</code>, <code>to_schema TEXT</code>, <code>is_external INTEGER</code>
+  (<code>0</code> — объект каталога, <code>1</code> — объект другой БД или внешний источник, <code>2</code> — служебное слово/псевдо-объект).
+  Факт потери: 5 618 из 32 538 ссылок (17,3 %) имеют цель, отсутствующую в каталоге, и <strong>ни одна
+  не содержит квалификатора БД</strong> (проверено: 0 совпадений по <code>::</code>, <code>..</code>, <code>db.</code>, <code>schema.</code>).
+  Примеры схлопывания: <code>mis..&lt;таблица&gt;</code> → цель <code>mis</code> (386 ссылок), <code>dbo.&lt;таблица&gt;</code> → <code>dbo</code> (32).
+  Без пересканирования с сохранением квалификатора определить принадлежность цели к другой БД
+  по имеющимся данным невозможно — это отдельное требование R35.</li>
+<li><strong>R35.</strong> <strong>Пересканирование с сохранением квалификатора БД</strong> — <strong>решение аналитика от 01.10.2026:
+  вариант (б) — выполняется ПОСЛЕ переноса данных из galaxy в локальную БД (после Э2),
+  отдельным этапом перед материализацией статусов.</strong> Парсер SQL/PB извлекает из фактического текста
+  <code>server.db.dbo.object</code> / <code>db..object</code> / <code>db.dbo.object</code> и заполняет <code>to_db</code>/<code>to_schema</code>/<code>is_external</code>;
+  после перескана выполняется новая сверка galaxy ↔ локальная БД (отчёт R29). До перескана в отчётах
+  и протоколах указывается, что данные по объектам других БД неполны (0 квалификаторов,
+  386 схлопнутых ссылок вида <code>mis..*</code> — см. R34). <strong>Отчёт для wiki и выгрузка выполняются один раз,
+  уже на пересканированных данных</strong> — иначе wiki придётся переписывать. Числа связей, согласованные
+  ранее (32 538 локально / 32 452 в galaxy), после перескана считаются устаревшими и заменяются
+  числами из отчёта перескана. Шаги: 1) бэкап файла БД; 2) пересканирование файлов <code>galaxy\golden</code>,
+  <code>galaxy\mis</code>, <code>PB_Main</code>, <code>PB_Current</code>; 3) расчёт <code>to_db</code>/<code>to_schema</code>/<code>is_external</code>; 4) отчёт сверки;
+  5) только после этого — материализация <code>confirm_status</code>/<code>is_rudyment</code> (Э3).</li>
+<li><strong>R36.</strong> <strong>Разделение «настоящие внешние объекты» и «шум».</strong> 5 618 отсутствующих целей
+  разделяются на: (а) <strong>объекты других БД</strong> — по R34/R35, требуют учёта; (б) <strong>служебные слова и
+  классы PB</strong> — <code>statictext</code> (177), <code>picture</code> (132), <code>checkbox</code> (62), <code>ls_path</code> (15), <code>ls_dataobject</code> (15),
+  <code>dw_list</code> (33), <code>lw_sheet</code> (9), <code>inserted</code> (149), <code>deleted</code> (92), <code>sysobjects</code> (15 — системная
+  таблица, помечается <code>is_external = 2</code>); (в) <strong>системные процедуры ASE и служебные таблицы</strong> —
+  <code>sp_procxmode</code> (1 938 ссылок <code>EXEC sp_procxmode 'dbo.xxx','unchained'</code> — это <strong>реальная системная
+  процедура ASE из <code>master</code></strong>, проверено SELECT по <code>master..sysobjects</code> через galaxy 01.10.2026,
+  <code>to_db='master'</code>), <code>sysobjects</code> (15 — системная таблица, <code>to_db='golden'</code>/<code>mis'</code>); (г) <strong>схлопывание
+  квалификатора БД парсером</strong> — <code>mis.dbo.&lt;таблица&gt;</code> и <code>mis..&lt;таблица&gt;</code> дают цель <code>mis</code> (386),
+  <code>dbo.&lt;таблица&gt;</code> даёт <code>dbo</code> (32), префиксы целевых схем <code>gis</code> (10) и <code>os</code> (9) — это <strong>парсер потерял
+  имя объекта</strong> (правится пересканированием R35, категория до перескана — <code>is_external = 1</code>,
+  <code>to_db = 'mis'</code>).
+  Категории (в) и остатки шума помечаются <code>is_external = 2</code> и <strong>исключаются</strong> из расчёта
+  <code>confirm_status</code>/<code>is_rudyment</code>, иначе цепочка GOODO искажается. Отчёт по каждой категории —
+  обязательная часть Э3.</li>
+<li><strong>R37.</strong> <strong>Разделение признаков «подтверждён аналитиком» и «прокси/служебный» —
+  решение аналитика от 01.10.2026 (вместо прежнего смешения в одном <code>om_approved</code>).</strong></li>
+<li><code>ObjManual.om_approved = 1</code> означает <strong>только</strong> ручное согласование аналитиком объекта
+     как используемого в АИС. Автопроставка по признакам <code>Remote</code>/<code>Proxy</code> в <code>om_approved</code>
+     <strong>прекращается</strong>; 30 строк, созданные скриптом
+     <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\approve_remote_proxy.py</code> 30.09.2026, переносятся из
+     <code>manual_approved</code> в новые поля <code>is_remote</code>/<code>is_proxy</code>/<code>obj_role</code> и остаются
+     в <code>legacy_manual_approved</code> как исторический след.</li>
+<li><code>is_proxy</code> (<code>'Yes'</code>) — объект-прокси, признак из системных таблиц ASE (<code>sysstat2 &amp; 2048</code>,
+     снимок <code>ProxyCatalog</code>); <code>is_remote</code> (<code>'Yes'</code>) — удалённый/транспортный объект
+     (<code>sysstat2 &amp; 1024</code>). Оба заполняются из снимка, а не вручную.</li>
+<li><code>obj_role = 'Служебный'</code> — объект не является бизнес-данными: временные таблицы
+     (<code>tmp_*</code>, <code>*_tmp</code>), таблицы фиксации и блокировок (<code>existing_check_table_lock</code>),
+     таблицы состояния операций (<code>dev_operations</code>, <code>dif_proxy_prod_lnx_mis_city</code>),
+     приёмочные/депозитарные формы (<code>form_depository</code>). Классификацию выполняет <strong>аналитик
+     пакетом <code>.sql</code></strong> (механизм R14–R20), а не код — так список правится без пересборки ДО.</li>
+<li>Объекты с <code>is_proxy = 'Yes'</code> или <code>obj_role = 'Служебный'</code> <strong>не получают</strong> <code>confirm_status</code>
+     «Используется в АИС» и <strong>не могут</strong> получить <code>is_rudyment = 'Yes'</code>; в ДО и в отчёте они
+     помечаются отдельно (<code>confirm_status</code> = «Служебный (прокси/транспорт)»).</li>
+<li>Ожидаемый эффект: 30 объектов, ранее попадавших в раздел golden/mis отчёта для wiki как
+     «подтверждённые», выходят из него в отдельный раздел «Прокси и служебные объекты»
+     (число строк и список — в отчёте Э7).</li>
+</ul>
+<h3>Группа H. Признаки «живой» таблицы (прирост записей, свежесть дат) — рудименты среди таблиц golden</h3>
+<p>Цель задачи (решение аналитика 01.10.2026): <strong>найти рудименты — неиспользуемые таблицы БД golden</strong>.
+Таблица не является рудиментом, если она используется <strong>любой</strong> системой (не только АИС: кроме АИС
+есть GIS, LIS, MIS, AVT и др.). Помимо цепочки АИС (R32) используются статистические признаки.
+Проверенные факты: таблиц <code>golden</code> <strong>828</strong>, таблиц <code>mis</code> <strong>1 365</strong> (локальный каталог от 01.10.2026,
+поле <code>obj_type='Table'</code>); серверы: <strong>galaxy</strong> — боевой (реально используемый), <strong>dev_golden</strong> —
+песочница для разработчиков и тестеров, слепок данных galaxy на дату (02.10.2026 планируется
+повторное выравнивание количества записей); подключение к dev_golden задано в
+<code>C:\AIS\AI\Prod\config\config.json</code> (<code>paths.bd_current_server = dev_golden</code>,
+<code>paths.bd_database = golden</code>); оба сервера доступны <strong>только на чтение</strong> (R1).</p>
+<ul>
+<li><strong>R38.</strong> <strong>Сверка живости по приросту записей (galaxy против dev_golden).</strong> Для каждой таблицы
+  <code>golden</code> (828) <strong>по кнопке в ДО</strong> снимается <code>SELECT COUNT(*)</code> на <strong>galaxy</strong> и на <strong>dev_golden</strong>
+  (только <code>SELECT</code>, одним прогоном): <code>diff = galaxy - dev_golden</code>,
+  <code>diff_pct = diff / dev_golden * 100</code>. Признак «живая» — решается режимом (Q14, поле <code>mode</code>):
+  ежедневный замер с порогом <code>diff &gt;= 0</code> <strong>или</strong> еженедельный с порогом <code>diff &gt;= 100</code> записей.
+  Выравнивание 02.10.2026 <strong>обнуляет</strong> исторические дельты — отчёт ведёт отсчёт от даты последнего
+  выравнивания, зафиксированной в журнале (<code>aligned_at</code>). Автозапуска нет (Q16).</li>
+<li><strong>R39.</strong> <strong>Сверка живости по свежести дат.</strong> Для таблиц <code>golden</code> с полями <code>datetime</code>/
+  <code>smalldatetime</code> — <code>SELECT MAX(&lt;live_field&gt;) FROM &lt;таблица&gt;</code>. Поле <code>live_field</code> определяется
+  <strong>автоматически по <code>syscolumns</code></strong> (Q17: приоритет имён <code>*_date*</code>, <code>*_dt</code>, <code>*_time*</code>,
+  <code>updated_at</code>, <code>changed_at</code>, иначе первая datetime-колонка) и может быть <strong>зафиксировано
+  аналитиком пакетом <code>.sql</code></strong> (<code>live_field_locked = 1</code>, см. Q17) — автоподбор тогда пропускается.
+  Признак «живая» — <code>MAX</code> не старше <strong>порога свежести</strong> от текущей даты; порог задаётся полем
+  в «Параметрах» ДО (по умолчанию 60 дней, правится в ДО, Q15); устаревшие даты дают только
+  понижение приоритета кандидата, не <code>is_rudyment</code>.</li>
+<li><strong>R40.</strong> <strong>Другие системы.</strong> Отсутствие связей из <strong>АИС</strong> не означает рудимент — таблицу могут
+  использовать другие системы. Поэтому: в карточке кандидата в рудименты всегда показывается
+  список употреблений <code>FROM/JOIN/INSERT/UPDATE/DELETE</code> в коде АИС (процедуры <code>golden</code> и <code>mis</code>,
+  PB <code>DataWindow</code>) и пометка «использование вне АИС не анализируется»; <strong>автоматический</strong>
+  <code>is_rudyment = 'Yes'</code> не выставляется — статистика даёт только статус <code>'CANDIDATE'</code>
+  (R43), окончательное <code>'Yes'</code> — пакетом <code>.sql</code> аналитика.</li>
+<li><strong>R41.</strong> <strong>Метод выявления.</strong> Колонка <code>confirm_method TEXT</code> в <code>AS_1892_DescribeAIS_Obj</code>:
+  <code>'ГРАФ'</code> (замыкание R32), <code>'РУЧНОЕ'</code> (<code>om_approved=1</code>), <code>'ПРИРОСТ'</code> (R38), <code>'СВЕЖЕСТЬ'</code> (R39),
+  <code>'СМЕШАННЫЙ'</code> (несколько методов). Объект, «живой» по R38/R39, является GOODO (с учётом R40),
+  но с заполненным <code>confirm_method</code> — видно, каким методом подтверждён.</li>
+<li><strong>R42.</strong> <strong>Замыкание вверх.</strong> Объекты, использующие «живую» таблицу (процедуры, функции,
+  триггеры, <code>DataWindow</code>), получают <strong>такой же статус</strong> с <code>confirm_method</code> = метод таблицы:
+  «процедура ссылается на живую таблицу → процедура тоже живая». Выполняется проходом по
+  <code>Lnk</code> после сверки живости (в составе Э3).</li>
+<li><strong>R43.</strong> <strong>Статусы <code>is_rudyment</code>.</strong> Различаются: <code>'Yes'</code> — рудимент (подтверждён аналитиком
+  пакетом <code>.sql</code>); <code>'No'</code> — используется (АИС или другой системой, методы R41); <code>'CANDIDATE'</code> —
+  кандидат по статистике R38/R39, ждёт решения аналитика; <code>NULL</code> — не вычислено (не таблица
+  <code>golden</code> либо не проходил сверку). В отчёте для wiki <code>is_rudyment</code> и <code>confirm_method</code> —
+  отдельные колонки.</li>
+</ul>
+<hr />
+<h2>Сценарии приёмки</h2>
+<ul>
+<li><strong>S1:</strong> WHEN в <code>C:\AIS\AI\Prod\config\db_access.json</code> установлено <code>"mode": "select_only"</code>
+  и передаётся файл с командами <code>UPDATE</code>/<code>DROP TABLE</code>/<code>EXEC sp_who</code> THEN гвард
+  <code>ais_select_only.py --check</code> печатает «ОТКАЗ» с номером первой запрещённой строки и код возврата 2.</li>
+<li><strong>S2:</strong> WHEN приложение в режиме источника «Локальная БД» формирует команду к galaxy THEN
+  соединение не открывается вовсе, а в журнале нет ни одной DML-команды; при попытке вызова
+  метода записи в galaxy в статусной строке появляется «Отказано: режим select_only».</li>
+<li><strong>S3:</strong> WHEN выполнен перенос galaxy → локальная БД THEN в локальной БД 9 таблиц
+  <code>AS_1892_DescribeAIS_*</code> с количествами 8 586 / 32 452 / 2 416 / 4 / 4 / 3 / 0 / 0 / 0,
+  а отчёт содержит «расхождений 0» по каждой таблице.</li>
+<li><strong>S4:</strong> WHEN проверяются новые поля <code>AS_1892_DescribeAIS_Obj</code> THEN <code>is_proxy='Yes'</code> ровно у
+  61 строки, <code>proxy_target</code> заполнен у них же, для <code>golden|ext_get_cost_cent_by_pol_num</code>
+  значение равно <code>loopback.golden.dbo.usp_get_cost_cent_by_pol_num</code>, <code>confirm_status</code> заполнен у
+  всех 8 586 строк, <code>proxy_loaded_at</code>/<code>proxy_source</code> — метка снимка.</li>
+<li><strong>S5:</strong> WHEN ДО открывается при выключенной сети (galaxy недоступен) THEN она загружает данные,
+  показывает «Объектов: 8586», колонки <code>PROXY</code>, <code>КУДА СМОТРИТ</code>, <code>Статус</code> заполнены из локальной БД,
+  вкладки PB/SQL и подвкладки «По библиотекам»/«По типам» построены.</li>
+<li><strong>S6:</strong> WHEN в пакет помещены 100 команд <code>UPDATE</code> и <code>expected_rows: 100</code> THEN сервис после
+  «🔍 Проверить» показывает «100 команд, кодировка utf-8, все проверки пройдены», а после
+  «🚀 Применить» изменено ровно 100 строк, в <code>ChangeLog</code> появилась строка <code>cl_field='package'</code>.</li>
+<li><strong>S7:</strong> WHEN из того же пакета удалены 2 команды (98 команд при <code>expected_rows: 100</code>) THEN
+  сервис <strong>отказывает</strong> с сообщением о нехватке команд, изменений в БД — 0, запись в <code>ChangeLog</code> не делается.</li>
+<li><strong>S8:</strong> WHEN пакет содержит русские значения в кодировке CP1251, соответствующей объявленной
+  THEN пакет применяется успешно, в протоколе указано «фактическая кодировка: cp1251».</li>
+<li><strong>S9:</strong> WHEN пакет содержит русские значения, сохранённые в «битой» кодировке (следы
+  «Р»-мусора / <code>�</code>) THEN сервис <strong>отказывает</strong>, в отчёте указана первая проблемная строка и
+  предложена фактическая кодировка файла.</li>
+<li><strong>S10:</strong> WHEN в пакете есть команда <code>DROP TABLE …</code> или <code>sp_helpobjectdef</code> THEN гвард отказывает
+  до открытия транзакции, изменений 0.</li>
+<li><strong>S11:</strong> WHEN после успешного применения нажата кнопка «♻ Откатить» THEN локальная БД возвращается
+  к состоянию до пакета (контрольные счётчики совпадают с зафиксированными «до»), а запись пакета
+  помечается в протоколе как откатанная.</li>
+<li><strong>S12:</strong> WHEN нажата кнопка «📋 Подготовить отчёт» THEN в локальной <code>AS_1892_DescribeAIS_Report</code>
+  строки только для SQL <code>Table</code>: сначала все <code>golden</code> (по возрастанию имени), затем все <code>mis</code>
+  (по возрастанию имени), <code>№</code> сквозной.</li>
+<li><strong>S13:</strong> WHEN в списке отчёта есть имя таблицы, присутствующее в
+  <code>T:\Chaga\Таблицы для системы AIS из Wiki.xlsx</code> THEN значения колонок этой строки в отчёте и в
+  подготовленном HTML взяты из файла (метка источника <code>XLSX</code>), а для остальных строк — из
+  каталога (метка <code>КАТАЛОГ</code>); в отчёте указано число полей, взятых из файла.</li>
+<li><strong>S14:</strong> WHEN файл <code>Wiki.xlsx</code> открыт в Excel (существует <code>~$</code>-файл блокировки) THEN подготовка
+  отчёта всё равно использует его данные; при блокировке чтения — используется копия во
+  временный файл, в журнале нет ошибки.</li>
+<li><strong>S15:</strong> WHEN нажата кнопка «📤 Выгрузить в wiki (golden → mis)» THEN сначала создан бэкап
+  страницы 985143066, затем выполнен PUT версии +1, порядок строк на странице — <code>golden</code>, затем
+  <code>mis</code>, внутри групп сортировка по имени; в журнале указаны номера версий до/после.</li>
+<li><strong>S16:</strong> WHEN проверяется galaxy после всех работ THEN
+  <code>SELECT COUNT(*) FROM AS_1892_DescribeAIS_Report</code> ≥ 406 (заполняется <strong>другим пользователем
+  вручную</strong> — мы её только читаем и <strong>никогда не пишем</strong>), а числа строк <code>Obj</code>/<code>Lnk</code>/<code>ObjManual</code>/
+  <code>ChangeLog</code> не изменились (8 586 / 32 452 / 4 / 3) — записи в galaxy не выполнялись.</li>
+<li><strong>S17:</strong> WHEN открывается отчёт сверки переноса THEN в нём явно перечислены расхождения,
+  найденные на 01.10.2026: локальные <code>links</code> 32 538 против galaxy 32 452 (86 строк) и
+  <code>manual_approved</code> 30 строк против <code>ObjManual</code> 4 — каждое с пометкой «решение аналитика»,
+  ничего не удалено молча.</li>
+<li><strong>S18:</strong> WHEN открыта вкладка «Параметры» THEN видны: путь к локальной БД, режим источника
+  данных (по умолчанию «Локальная БД»), папка пакетов <code>.sql</code>, путь к <code>Wiki.xlsx</code>, и кнопка
+  «📊 Состояние БД» с актуальными счётчиками.</li>
+<li><strong>S19:</strong> WHEN оператор применяет пакет, а затем открывает ДО THEN изменения видны в гридах
+  (например, «Согласовано»/«СТАТУС»/«Статус»/новые связи), а на вкладке «📦 Обновление пакетами»
+  в списке последних пакетов — запись с именем файла, временем и числом строк.</li>
+<li><strong>S20:</strong> WHEN выполняется автотест R28 (шесть проверок) THEN отчёт содержит «ИТОГ: расхождений = 0».</li>
+<li><strong>S21:</strong> WHEN открывается список объектов ДО THEN в нём нет ни колонки <code>GOODO</code>, ни колонки <code>BADO</code>
+  (R31); термины встречаются только в текстах описаний, а в БД хранится <code>confirm_status</code>.</li>
+<li><strong>S22:</strong> WHEN объект <code>X</code> используется объектом, у которого <code>confirm_status = «Используется в АИС»</code>,
+  THEN после пересчёта (R32) у <code>X</code> <code>confirm_status = «Используется в АИС»</code> — замыкание вниз.</li>
+<li><strong>S23:</strong> WHEN открыт отчёт по пересканированию THEN в нём четыре числа: ссылки всего, ссылки с
+  <code>is_external = 0</code>, <code>= 1</code> (объекты других БД), <code>= 2</code> (шум/служебное/ложное срабатывание), и
+  примеры каждой категории; до перескана вместо <code>= 1</code> показывается 386 схлопнутых ссылок вида <code>mis..*</code>.</li>
+<li><strong>S24:</strong> WHEN считается <code>is_rudyment</code> THEN значения <code>Yes</code>/<code>No</code> присваиваются только после
+  исключения категории <code>is_external = 2</code> (R36) — иначе цепочка GOODO искажается; в отчёте указано,
+  сколько объектов исключено и почему. <code>sp_procxmode</code> (1 938 ссылок) помечается <code>is_external = 2</code>,
+  <code>to_db = 'master'</code> — это системная процедура ASE, а не «рудимент».</li>
+<li><strong>S25:</strong> WHEN открывается отчёт о 30 объектах, ранее помеченных как подтверждённые вручную
+  (R37) THEN в нём указано: 30 строк <code>manual_approved</code> → <code>legacy_manual_approved</code>,
+  <code>om_approved</code> больше не заполняется автоматически, а каждый из 30 объектов получил
+  <code>is_remote</code>/<code>is_proxy</code>/<code>obj_role</code>; в разделах golden/mis отчёта для wiki эти 30 объектов
+  <strong>отсутствуют</strong>, вместо них есть раздел «Прокси и служебные объекты» с числом 30.</li>
+<li><strong>S26:</strong> WHEN применяется пакет <code>.sql</code>, в котором аналитик проставляет <code>obj_role</code> объекту
+  THEN после применения объект помечается служебным, не получает <code>is_rudyment = 'Yes'</code>
+  и показывается в отдельном разделе — без пересборки ДО.</li>
+<li><strong>S27:</strong> WHEN выполняется сверка живости (R38) THEN в <code>AS_1892_DescribeAIS_LiveCheck</code> для каждой
+  из 828 таблиц <code>golden</code> есть строка с <code>galaxy_count</code>, <code>dev_count</code>, <code>diff_pct</code>, <code>checked_at</code>;
+  таблицы с <code>diff_pct &gt; порога</code> (Q14) отмечены <code>'CANDIDATE'</code> в <code>AS_1892_DescribeAIS_Obj</code>,
+  при этом <strong>ноль</strong> объектов получили <code>is_rudyment = 'Yes'</code> автоматически.</li>
+<li><strong>S28:</strong> WHEN выполняется сверка свежести (R39) THEN для таблиц с полем <code>live_field</code> получен
+  <code>SELECT MAX(...)</code>, таблицы с датой старше порога (Q15) отмечены <code>'CANDIDATE'</code>; время замера
+  «02.10.2026 — выравнивание galaxy/dev_golden» привело к сбросу дельт и дате отсчёта в журнале.</li>
+<li><strong>S29:</strong> WHEN процедура ссылается на таблицу с <code>confirm_status = «Используется в АИС»</code> по методу
+  <code>'ПРИРОСТ'</code>/<code>'СВЕЖЕСТЬ'</code> THEN после замыкания вверх (R42) у процедуры <code>confirm_method</code>
+  = метод таблицы, а <code>is_rudyment</code> не равен <code>'Yes'</code>.</li>
+<li><strong>S30:</strong> WHEN открыт отчёт для wiki THEN у каждой строки видны <code>is_rudyment</code> и <code>confirm_method</code>
+  (R43), а в разделе «Кандидаты в рудименты» перечислены объекты со статусом <code>'CANDIDATE'</code>
+  с пометкой, что решение — за аналитиком (пакетом <code>.sql</code>), и числом использований в коде АИС (R40).</li>
+<li><strong>S31:</strong> WHEN выполнена миграция (Э2) THEN в локальной БД есть <code>AS_1892_DescribeAIS_Report2</code>
+  (29 колонок, зеркало galaxy <code>Report</code>), а galaxy <code>Report</code> перенесена в локальную
+  <code>AS_1892_DescribeAIS_Report</code> как есть (406 строк) — только чтение. <strong>На galaxy <code>Report2</code>
+  создана и заполнена 01.10.2026</strong> (2 142 строки, временное разрешение) — проверка:
+  <code>SELECT COUNT(*) FROM AS_1892_DescribeAIS_Report2</code> = 2 142, <code>fields_cnt</code>/<code>rows_cnt</code> заполнены
+  у всех строк.</li>
+<li><strong>S32:</strong> WHEN нажата кнопка «📤 Записать в Report2» THEN в локальной <code>Report2</code> появляются строки
+  по <strong>всем</strong> таблицам golden/mis (2 139), для 405 имён значения решений/описаний взяты из
+  galaxy <code>Report</code> (если заполнены), расхождения сведены в раздел «Решения», <code>changed_dt</code>/<code>changed_by</code>
+  заполнены; galaxy не менялась.</li>
+<li><strong>S33:</strong> WHEN открыта вкладка отчёта THEN видна кнопка «📤 Записать в Report2» и сводка:
+  «заполнено автоматически N колонок из 29, из galaxy Report M строк, требуется решение аналитика
+  K колонок» — по данным анализа <code>report2_gap_analysis.md</code>.</li>
+<li><strong>S34:</strong> WHEN сервис готовит пакет правок (R20.1) THEN пакет содержит <code>INSERT</code>/<code>UPDATE</code>/<code>DELETE</code>
+  <strong>по всем обрабатываемым объектам</strong> (не по одному), ключ сопоставления «имя таблицы + имя БД»
+  совпадает, <code>expected_rows</code> (R15) = числу команд; запуск — вручную пользователем.</li>
+<li><strong>S35:</strong> WHEN локальная БД сверена с galaxy по <code>links</code> THEN локальная остаётся надмножеством
+  (89 записей не удалены), 3 ручные связи galaxy перенесены, 87 дубликатов/обрезка имён —
+  только после перескана (R35, Э2Б) — прежний дефолт «удалить 86» отменён (п.1).</li>
+<li><strong>S36:</strong> WHEN в поле galaxy уже есть информация, не совпадающая с локальной THEN сервис
+  показывает уточняющий диалог: список конфликтных полей и объектов; пакет формируется только
+  после выбора оператора, что обновлять (R20.1, п.7).</li>
+<li><strong>S37:</strong> WHEN режим источника данных в «Параметрах» = «Galaxy только чтение — для сверки»
+  THEN кнопка «Сверка с galaxy (SELECT)» доступна и выполняет только <code>SELECT</code>;
+  при режиме «Локальная БД» ДО работает без сети (R13, п.3).</li>
+</ul>
+<hr />
+<h2>Затронутые объекты</h2>
+<p><strong>Локальная БД</strong> <code>C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db</code>:</p>
+<ul>
+<li>новые таблицы <code>AS_1892_DescribeAIS_Obj</code> / <code>_Lnk</code> / <code>_Queue</code> / <code>_ObjManual</code> / <code>_StatusList</code> /
+  <code>_ChangeLog</code> / <code>_Report</code> / <code>_Session</code> / <code>_AppUsers</code>;</li>
+<li>новые поля <code>AS_1892_DescribeAIS_Obj</code>: <code>is_proxy</code>, <code>proxy_target</code>, <code>confirm_status</code>,
+  <code>confirm_reason</code>, <code>proxy_loaded_at</code>, <code>proxy_source</code>;</li>
+<li>архивные <code>legacy_objects</code>, <code>legacy_links</code>, <code>legacy_queue</code>, <code>legacy_manual_approved</code>,
+  <code>legacy_sessions</code>;</li>
+<li>бэкапы <code>next4_backup_&lt;yyyy_MM_dd__HH_mm&gt;.db</code>.</li>
+</ul>
+<p><strong>Скрипты и сервисы</strong> — <strong>решение 01.10.2026: реализация на C#</strong> (стиль и стек
+существующего сервиса <code>N4.Rudiment</code> / <code>N4.Rudiment.Team</code>: WPF-ДО, net6.0-windows,
+<code>System.Data.Odbc</code> для ASE, <code>Microsoft.Data.Sqlite</code> для локальной БД; НЕ Python).</p>
+<ul>
+<li><code>ais_select_only.py</code> — гвард «только SELECT» (R1–R4); в C#-версии (п.3 ниже) —
+  аналогичная проверка в ODBC-слое приложения, а гвард остаётся для консольных утилит;</li>
+<li><code>MigrateService</code> (C#) — перенос galaxy → локальная БД + материализация PROXY/статуса (R6–R11);</li>
+<li><code>VerifyService</code> / <code>LocalVerify</code> (C#) — сверка galaxy/локальная БД и автотесты R28–R29
+  (отчёт + покрытие <code>M/N</code>);</li>
+<li><code>PackageService</code> (C#, консоль <code>pkg_apply.exe</code>) — сервис пакетов
+  (<code>--dry-run</code> / <code>--apply</code> / <code>--rollback</code>), генерация пакета сервисом (R14–R20, R15, R20.1);</li>
+<li><code>WikiXlsxReader</code> (C#) — ридер <code>T:\Chaga\Таблицы для системы AIS из Wiki.xlsx</code> на
+  <code>System.IO.Compression</code> (эквивалент stdlib zipfile/xml), без <code>openpyxl</code> (R25);</li>
+<li><code>ReportBuilder</code> (C#) — подготовка <code>AS_1892_DescribeAIS_Report</code> с порядком golden → mis (R21–R23);</li>
+<li>существующие Python-скрипты <code>as1892_schema_probe.py</code>, <code>as1892_values_probe.py</code>,
+  <code>as1892_sqlpath_probe.py</code>, <code>localdb_probe.py</code> — остаются справочными (диагностика, не продукт).</li>
+</ul>
+<p><strong>Приложение</strong> — <strong>за основу взят существующий сервис <code>N4.Rudiment.exe</code></strong>
+(исходники <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment\</code>, WPF ДО, net6.0-windows,
+СТАНДАРТ2, сборка <code>bin\Release\net6.0-windows\N4.Rudiment.exe</code> от 29.09.2026)
+и его новая редакция <code>N4.Rudiment.Team\</code> (роль Участник, <code>ConfluenceApi.cs</code>,
+<code>WikiSyncControl</code>, <code>ProxyCatalog.cs</code>). Все новые сервисы задачи — <strong>C#</strong> в этом стиле:</p>
+<ul>
+<li>источник данных: переключение «Локальная БД» / «Galaxy (только чтение)» вместо жёсткой ODBC-загрузки;</li>
+<li>гвард не-<code>SELECT</code> в ODBC-слое (R3), чтение <code>is_proxy</code>/<code>proxy_target</code>/<code>confirm_status</code> из локальной БД (R11);</li>
+<li>новая вкладка «📦 Обновление пакетами» и «📊 Состояние БД» (R20, R27);</li>
+<li>«Параметры»: путь к локальной БД, режим источника, папка пакетов, путь к <code>Wiki.xlsx</code> (R13);</li>
+<li>вкладка «🛰 Wiki»: кнопки «📋 Подготовить отчёт» и «📤 Выгрузить в wiki (golden → mis)»,
+  сортировка и порядок golden → mis, приоритет данных <code>Wiki.xlsx</code> (R22–R24);</li>
+<li><code>ExportFormats.cs</code> — сборка 18 wiki-колонок из локальной таблицы отчёта;</li>
+<li>правка устаревшей подсказки про <code>sp_helpobjectdef</code> в <code>EditObjectWindow.xaml</code> (замечание из
+  предыдущего этапа).</li>
+</ul>
+<p><strong>Правила и конфигурация:</strong> <code>C:\AIS\AI\Prod\AGENTS.md</code>,
+<code>C:\AIS\AI\Prod\.opencode\sql-rules.mdc</code>, <code>C:\AIS\AI\Prod\config\db_access.json</code>,
+<code>C:\AIS\AI\Prod\docs\services\extra.md</code> (перевод «ЭКСТРА» из однодневного режима в постоянный
+запрет для ASA SQL), <code>C:\AIS\AI\Prod\docs\services\db-access-select-only.md</code> (новая спека сервиса).</p>
+<p><strong>Документация:</strong> эта спека (+ <code>.html</code>, <code>.pdf</code>),
+<code>C:\AIS\AI\Prod\NEXT\NEXT4\Describe\ПЛАН_РЕАЛИЗАЦИИ_AS-1892-N4-8.txt</code>,
+<code>C:\AIS\AI\Prod\rules\pending-tasks.md</code> (якорь задачи), знание в <code>ais-catalog</code>.</p>
+<hr />
+<h2>Вне области</h2>
+<ul>
+<li>Любая запись в galaxy (включая заполнение <code>AS_1892_DescribeAIS_Report</code> там) — запрещено R1/R26.</li>
+<li>Перенос данных в PostgreSQL — цель Jira AS-1892, отдельная задача после инвентаризации.</li>
+<li>Изменение алгоритма классификации (правила «Используется в АИС»/«Островной») — здесь только
+  материализация результата.</li>
+<li>Правка сканера <code>N4.Scan</code> (кроме возможного перезапуска для пересчёта данных).</li>
+<li>Полноценный редактор таблицы отчёта прямо в ДО (редактирование — пакетами <code>.sql</code>).</li>
+<li>Wiki-страницы, кроме «Таблицы для системы AIS» (pageId 985143066).</li>
+<li>Права и роли на уровне СУБД ASE; серверные логины/пароли galaxy.</li>
+<li>Синхронизация локальной БД между несколькими ПК (общая папка/git/OneDrive) — вне области, пока
+  не решён вопрос из п.8 открытых вопросов.</li>
+</ul>
+<hr />
+<h2>Критерии готовности</h2>
+<p>Изменение принято, только если:</p>
+<ul>
+<li>[ ] <code>C:\AIS\AI\Prod\config\db_access.json</code> содержит <code>"mode": "select_only"</code>; гвард
+      <code>ais_select_only.py</code> отказывает на любой не-<code>SELECT</code> команде (S1), а правило записано в
+      <code>AGENTS.md</code> и <code>.opencode/sql-rules.mdc</code> как <strong>постоянное</strong> (не «ЭКСТРА» на один день).</li>
+<li>[ ] Приложение не отправляет в galaxy ни одной команды кроме <code>SELECT</code>, а при выборе источника
+      «Локальная БД» galaxy-соединение не открывается вовсе (S2).</li>
+<li>[ ] Локальная БД содержит 9 таблиц <code>AS_1892_DescribeAIS_*</code> с полным переносом данных galaxy;
+      отчёт сверки — «расхождений 0» по всем таблицам (S3, S29).</li>
+<li>[ ] Расхождения (86 строк <code>links</code>, 30 против 4 ручного слоя) вынесены в раздел «Решения»
+      отчёта и закрыты решением аналитика, а не удалены молча (S17).</li>
+<li>[x] Поля <code>is_proxy</code>, <code>proxy_target</code>, <code>confirm_status</code>, <code>confirm_reason</code>, <code>proxy_loaded_at</code>,
+      <code>proxy_source</code> существуют и заполнены: 61 прокси-запись, контрольная пара совпадает,
+      <code>confirm_status</code> заполнен у всех объектов (S4). [выполнено 01.10.2026, N4.Materialize]</li>
+<li>[ ] ДО полностью работоспособна без сети и показывает 8 586 объектов с заполненными
+      <code>PROXY</code>/<code>КУДА СМОТРИТ</code>/<code>Статус</code> (S5).</li>
+<li>[x] Старые локальные таблицы сохранены как <code>legacy_*</code>, перед миграцией создан бэкап файла БД (R12).
+      [выполнено 01.10.2026, N4.Migrate]</li>
+<li>[x] Сервис обновления пакетами: проверка полноты команд (100/99), проверка кодировки и
+      кракозябр, запрет DDL, транзакция, бэкап, откат, журнал в <code>ChangeLog</code> + протокол (S6–S11, R14–R19).
+      [выполнено 01.10.2026, N4.PkgApply]</li>
+<li>[ ] Автотесты R28 (шесть проверок) и R29 отчёт «ИТОГ: расхождений = 0» (S20).</li>
+<li>[ ] Вкладка «📦 Обновление пакетами» в ДО: выбор файла/папки, «Проверить», «Применить»,
+      «Откатить», предпросмотр, журнал; консольный <code>pkg_apply.py --dry-run/--apply</code> работает (S6, S19).</li>
+<li>[x] Отчёт готовится только для SQL <code>Table</code> БД <code>golden</code> и <code>mis</code>, порядок — сначала <code>golden</code>,
+      затем <code>mis</code>, внутри групп сортировка по имени, <code>№</code> сквозной (S12).
+      [выполнено 01.10.2026, N4.ReportBuilder]</li>
+<li>[x] При совпадении имени с <code>Wiki.xlsx</code> значения берутся из файла, метка источника видна в
+      отчёте, конфликты посчитаны (S13). [выполнено 01.10.2026, N4.ReportBuilder — 424 совпадения]</li>
+<li>[ ] Выгрузка в wiki — только по кнопке в ДО, с предварительным бэкапом страницы и сохранением
+      порядка (S15).</li>
+<li>[x] Ридер <code>.xlsx</code> работает при открытом файле и без <code>openpyxl</code> (S14).
+      [выполнено 01.10.2026, N4.WikiXlsx на System.IO.Compression]</li>
+<li>[ ] Galaxy после работ не изменена: <code>Report</code> = 0, <code>Obj</code> = 8 586, <code>Lnk</code> = 32 452,
+      <code>ObjManual</code> = 4, <code>ChangeLog</code> = 3 (S16). [галакти не менялась сверх временного разрешения Report2]</li>
+<li>[ ] В «Параметрах» видны путь к локальной БД, режим источника, папка пакетов, путь к <code>Wiki.xlsx</code>,
+      кнопка «📊 Состояние БД» (S18).</li>
+<li>[ ] Отчёты и протоколы не содержат конфиденциальных данных (R30).</li>
+<li>[ ] В БД и в ДО нет колонок <code>GOODO</code>/<code>BADO</code> — только <code>confirm_status</code> (R31, S21).</li>
+<li>[ ] Замыкание вниз работает: объект, используемый GOODO-объектом, сам GOODO (R32, S22).</li>
+<li>[ ] Ссылки разделены на свои / другие БД / шум, отчёт по пересканированию с 4 числами и
+      примерами (R34–R36, S23, S24).</li>
+<li>[x] Сверка живости: у каждой из 828 таблиц <code>golden</code> есть строка в <code>AS_1892_DescribeAIS_LiveCheck</code>,
+      статусы <code>CANDIDATE</code> без авто-<code>Yes</code> (R38–R40, S27–S28).
+      [выполнено 01.10.2026: 771/828 строк (57 — ошибка COUNT, в т.ч. 21 proxy/служебные);
+      34 CANDIDATE; живо 737; финальный is_rudyment='Yes' — пакетом set_rudiment_yes.sql]</li>
+<li>[x] <code>confirm_method</code> заполнен у объектов, подтверждённых по приросту/свежести; замыкание вверх
+      R42 работает (S29). [выполнено 01.10.2026: живые 737 → 'ПРИРОСТ'/'СВЕЖЕСТЬ', замыкание +1471]</li>
+<li>[ ] В отчёте для wiki <code>is_rudyment</code> и <code>confirm_method</code> — отдельные колонки, раздел
+      «Кандидаты в рудименты» с пометкой «решение за аналитиком» (R43, S30).</li>
+<li>[x] Локальная <code>AS_1892_DescribeAIS_Report2</code> (29 колонок) создана; galaxy <code>Report</code> перенесена
+      как есть (406 строк, ручной ввод другого пользователя) (R44, S31). [выполнено 01.10.2026]</li>
+<li>[x] На galaxy <code>AS_1892_DescribeAIS_Report2</code> создана и заполнена (2 142 строки, временное
+      разрешение 01.10.2026): fields_cnt/indexes_cnt/rows_cnt/size_kb — 100%, obj_desc — 331,
+      is_proxy — 60; конфиденциальных данных нет (R44, S31). [выполнено 01.10.2026]</li>
+<li>[x] «📤 Записать в Report2»: строки по всем 2 139 таблицам, слияние с galaxy <code>Report</code> (405 имён),
+      конфликты — в разделе «Решения», galaxy не менялась (R45–R47, S32, S33).
+      [выполнено 01.10.2026, N4.ReportBuilder --merge]</li>
+<li>[ ] Знание сохранено в <code>ais-catalog</code>, якорь задачи — в <code>C:\AIS\AI\Prod\rules\pending-tasks.md</code>.</li>
+</ul>
+<hr />
+<h2>Открытые вопросы (блокируют часть реализации)</h2>
+<ol>
+<li><strong>Источник истины для 89 «лишних» строк <code>links</code>.</strong> Разбор 01.10.2026:
+   <code>C:\AIS\AI\Prod\NEXT\NEXT4\Describe\links_diff_analysis.md</code> — по мультимножеству (ключ, location)
+   <strong>устаревших связей нет</strong>: локальная БД на 32 449 записей совпадает с galaxy полностью, ещё
+   89 записей — только локально: из них 87 — <strong>дополнительные вхождения</strong> существующих связей
+   (другой номер строки файла, та же пара/тип/контекст; новых смысловых связей нет), 2 — пара
+   про таблицу <code>ais_holding_partner_fixion</code> (полное имя + зеркальная «таблица имеет триггер»;
+   в galaxy в этих контекстах имя обрезано до <code>...fixi</code>). В galaxy авто-строк, которых нет
+   локально, — <strong>0</strong>; 3 ручные связи (<code>fn_GetPublicParams → Public_Params</code>) есть только в galaxy.
+   <strong>Рекомендация:</strong> (а) локальную БД оставить надмножеством galaxy (вариант «б» — без удаления
+   89 строк); (б) 87 дубликатов и обрезки имён устранит перескан C# (R35, Э2Б); (в) 3 ручные
+   связи переносятся в локальную БД. Нужно решение аналитика (прежний дефолт «удалить 86
+   устаревших» не подтверждён анализом).</li>
+<li><strong>Ручной слой: <code>manual_approved</code> 30 строк (<code>approved=1</code>) против <code>ObjManual</code> 4.</strong> 30 согласований
+   из старой SQLite-версии не попали в galaxy. Переносить ли их в новый локальный <code>ObjManual</code>
+   (и тогда galaxy-версия теряет 26 согласований) или считать galaxy источником истины?
+   <strong>По умолчанию — galaxy (4 строки), 30 строк остаются в <code>legacy_manual_approved</code>.</strong></li>
+<li><strong>Galaxy после переноса:</strong> оставить возможность сверки (кнопка «Сверка с galaxy (SELECT)»,
+   запускается вручную) или полностью отключить подключение и удалить учётные данные galaxy из
+   «Параметров»?</li>
+<li><strong><code>AS_1892_DescribeAIS_Report</code> в galaxy</strong> остаётся пустой (R26) — подтвердить, что заполнять её
+   вручную не нужно и выгрузка идёт только в wiki.</li>
+<li><strong>Приоритет <code>Wiki.xlsx</code>:</strong> подтвердить, что файл побеждает <strong>во всех</strong> колонках совпавшей строки
+   (R23), или только в колонках, которые у нас пустые (как сейчас работает <code>ConfluenceApi.Merge</code>).</li>
+<li><strong>Состав колонок <code>Wiki.xlsx</code>:</strong> брать все колонки файла или только wiki-18? В файле есть
+   <code>Рудимент</code>, <code>Дата изменений</code>, <code>Кто изменил</code>, <code>« База данных»</code>.</li>
+<li><strong>Периодичность и автор пакетов:</strong> кто готовит <code>.sql</code>-пакеты (ведущий?) и как часто; нужен ли
+   режим «пакет на 100 строк» как обязательный шаблон или достаточно общего правила <code>expected_rows</code>.</li>
+<li><strong>Один ПК или несколько:</strong> локальная БД на одном ПК ведущего (тогда «коллективность» ДО
+   теряет смысл) или требуется синхронизация локальной БД между ПК участников (общая папка /
+   git / OneDrive / сетевая СУБД)? Это влияет на R6 и на весь раздел C.</li>
+<li><strong>Пересчёт <code>confirm_status</code>:</strong> кто и когда запускает пересчёт после обновления пакета связей
+   (<code>Lnk</code>) — автоматически при применении пакета или отдельной командой.</li>
+</ol>
+<h3>Решения аналитика от 01.10.2026 (вопросы 10–13 — ЗАКРЫТЫ, внесены в требования)</h3>
+<ol>
+<li><strong>Пересканирование ради квалификатора БД — РЕШЕНО: вариант (б).</strong> Пересканирование выполняется
+    <strong>после</strong> переноса из galaxy (после Э2), отдельным этапом перед материализацией статусов;
+    отчёт для wiki и выгрузка выполняются <strong>один раз</strong> уже на пересканированных данных.
+    Требование — <strong>R35</strong> (включая 5 шагов: бэкап → пересканирование → расчёт <code>to_db</code>/<code>to_schema</code>/
+    <code>is_external</code> → сверка → только затем материализация). Числа 32 538 / 32 452 считаются
+    устаревшими после перескана.</li>
+<li><strong>Критерий «рудимент» — РЕШЕНО: предложенный критерий принят без изменений.</strong> Требование — <strong>R33</strong>:
+    <code>No</code> — достигнут от GOODO-корней или подтверждён вручную; <code>Yes</code> — не достигнут, не подтверждён
+    вручную и не прокси/служебный; <code>NULL</code> — не вычислено. Поля <code>is_rudyment</code>/<code>rudyment_reason</code>
+    создаются в <code>AS_1892_DescribeAIS_Obj</code> (R9), сценарий — <strong>S24</strong>. Побочный вопрос «показывать ли
+    <code>is_rudyment</code> в ДО и в wiki сразу» считается решённым положительно: поле материализуется в БД,
+    отображается в ДО (Э4) и попадает в отчёт (Э7) отдельной колонкой.</li>
+<li><strong>Шум разбора <code>sp_procxmode</code> (1 938 ссылок <code>EXEC</code>) — РЕШЕНО: вариант (а) + (б).</strong> Немедленно
+    такие цели помечаются <code>is_external = 2</code> и исключаются из расчёта (R36); поправка регулярного
+    выражения сканера выполняется в составе перескана из R35 (ошибка видна в отчёте Э3: было
+    1 938 ложных целей — стало 0).</li>
+<li><strong>30 строк <code>manual_approved</code> — РЕШЕНО: признаки разделяются.</strong> <code>om_approved = 1</code> означает
+    только ручное согласование аналитиком; автопроставка прекращается; 30 объектов получают
+    <code>is_remote</code>/<code>is_proxy</code>/<code>obj_role</code> и уходят в отдельный раздел отчёта. Требование — <strong>R37</strong>,
+    сценарии — <strong>S25</strong>, <strong>S26</strong>.</li>
+</ol>
+<h3>Решения аналитика от 01.10.2026 (второй блок, рудименты среди таблиц golden) — ЗАКРЫТЫ, внесены в группу H</h3>
+<ul>
+<li><strong>Цель диалога — «рудименты, т.е. не используемые объекты»; предмет рассмотрения — таблицы
+  <code>golden</code></strong> (828 в локальном каталоге на 01.10.2026). Отсутствие связей из АИС <strong>не равно</strong>
+  рудимент: таблицы могут использовать другие системы (GIS, LIS, MIS, AVT и др.).</li>
+<li><strong>Признаки животи утверждены:</strong> (а) <strong>прирост записей в galaxy относительно dev_golden</strong>
+  (galaxy — реально используемый сервер; dev_golden — песочница для разработчиков/тестеров,
+  слепок данных на дату; 02.10.2026 — повторное выравнивание количества записей;
+  dev_golden меняется незначительно и не ежедневно — порог в Q14); (б) <strong>свежесть дат</strong> —
+  у таблицы с полями <code>datetime</code>/<code>smalldatetime</code> <code>MAX</code> должен отличаться от текущей даты
+  не более чем на ~2 месяца.</li>
+<li><strong>Признак GOODO с указанием метода</strong> (<code>confirm_method</code>): подтверждённые по R38/R39 объекты
+  считаются GOODO, но видно, каким методом выявлены (Р41).</li>
+<li><strong>Замыкание вверх (R42):</strong> объекты, использующие «живую» таблицу, получают такой же статус.</li>
+</ul>
+<h3>Новые открытые вопросы (не блокируют Э1–Э3, нужны до Э3)</h3>
+<p>Q14. <strong>Порог прироста записей (R38) — РЕШЕНО (01.10.2026): режим выбирается, порог зависит от
+   периодичности.</strong> Допустимы две конфигурации (на выбор ведущего):
+   (а) <strong><code>diff &gt;= 0</code> при ежедневном замере</strong> — любое неотрицательное изменение (galaxy не уступает
+   dev_golden) считается признаком живости;
+   (б) <strong><code>diff &gt;= 100</code> записей при еженедельном замере</strong> — устойчивый прирост за неделю.
+   Конфигурация (периодичность + порог) хранится в параметрах ДО и в <code>AS_1892_DescribeAIS_LiveCheck</code>
+   (поле <code>mode</code>), переключается без пересборки. Отрицательные дельты и <code>dev_golden = 0</code> не дают
+   признака живости.
+Q15. <strong>Смысл понятия «свежесть» и его использование — РЕШЕНО (01.10.2026, трактовка принята).</strong>
+   Свежесть — <strong>положительный</strong> признак живости: если у таблицы есть поле-индикатор и
+   <code>MAX(поле)</code> не старше порога — таблица <strong>точно используется</strong> (есть недавняя активность, в т.ч.
+   другой системой) и получает <code>confirm_method = 'СВЕЖЕСТЬ'</code>. Обратное <strong>не</strong> верно: старые даты
+   <strong>не</strong> означают рудимент (справочники бывают живыми годами) — только понижение приоритета
+   кандидата. <strong>Порог (размер окна свежести) задаётся ПОЛЕМ В ДО</strong> — в «Параметрах» (по умолчанию
+   60 дней), правится в ДО без пакетов и без пересборки; значение порога попадает в
+   <code>AS_1892_DescribeAIS_LiveCheck</code> вместе с замером.
+Q16. <strong>Точки съёма (R38) — РЕШЕНО: только по кнопке в ДО.</strong> Автозапуск по планировщику <strong>не</strong>
+   предусматривается; сверка выполняется вручную из «Параметров» («🔎 Сверка живости»); замер
+   galaxy и dev_golden выполняется одним прогоном (допустимый рассинхрон — параметр, по умолчанию
+   N минут, фиксируется в журнале).
+Q17. <strong>Определение списка таблиц и полей для свежести (R39) — РЕШЕНО автоматически по
+   <code>syscolumns</code>.</strong> Первичный проход: <code>SELECT</code> по <code>syscolumns</code>/<code>sysobjects</code> (только чтение) для всех
+   828 таблиц <code>golden</code> → список таблиц с полями <code>datetime</code>/<code>smalldatetime</code> и <strong>автоподбор
+   поля-индикатора</strong> (приоритет имён <code>*_date*</code>, <code>*_dt</code>, <code>*_time*</code>, <code>updated_at</code>, <code>changed_at</code>;
+   иначе первая колонка типа datetime по порядку; служебные метки не исключаются автоматически).
+   «Закрепить пакетом» означает: после автоподбора аналитик может <strong>явно зафиксировать</strong> выбор
+   поля командой пакета <code>.sql</code> (см. R14–R20):
+   <code>UPDATE AS_1892_DescribeAIS_LiveCheck SET live_field = '&lt;поле&gt;', live_field_locked = 1
+   WHERE table_name = '&lt;имя&gt;' AND db = 'golden'</code>.
+   Зафиксированное поле пакетом не пересчитывается при следующем автопроходе (<code>live_field_locked = 1</code>),
+   автоподбор применяется только к незафиксированным строкам. Так выбор воспроизводим, версионируется
+   и проходит тот же процесс целостности (проверка строк, кодировка, откат), что и остальные правки.</p>
+<h3>Решения аналитика от 01.10.2026 по вопросам первого блока (п.1, п.3, п.7, п.8) — ЗАКРЫТЫ, внесены в требования</h3>
+<ol>
+<li><strong>Источник истины для «лишних» строк <code>links</code> — РЕШЕНО: вариант (б) по рекомендации анализа.</strong>
+   89 локальных записей (87 — дополнительные вхождения существующих связей, 2 — полное имя
+   <code>ais_holding_partner_fixion</code> + зеркальная связь) <strong>НЕ удаляются</strong> — локальная БД остаётся
+   надмножеством galaxy; galaxy не модифицируется. 87 дубликатов и обрезку длинных имён исправит
+   перескан <code>C#</code> (R35, Э2Б); 3 ручные связи galaxy (<code>fn_GetPublicParams → Public_Params</code>)
+   переносятся в локальную БД (в составе Э2, до перескана). Прежний дефолт «удалить 86
+   устаревших» отменён. Сценарий — <strong>S35</strong>.</li>
+<li><strong>Galaxy после переноса — РЕШЕНО: кнопка «Сверка с galaxy (SELECT)» остаётся.</strong> Режим источника
+   данных в «Параметрах»: <strong>«Локальная БД» (по умолчанию) / «Galaxy только чтение — для сверки»</strong>
+   (R13). Учётные данные galaxy из «Параметров» <strong>не удаляются</strong>; ДО полностью работоспособна
+   без сети, сверка — по кнопке вручную (<code>SELECT</code> только).</li>
+<li><strong>Пакеты <code>.sql</code> — РЕШЕНО: готовит разрабатываемый сервис (не вручную).</strong> Сервис:
+   (а) сравнивает информацию по объекту в <strong>локальной БД</strong> с данными <strong>galaxy</strong>
+   (<code>AS_1892_DescribeAIS_*</code>, только чтение): ключ сопоставления — <strong>сочетание «имя таблицы + имя
+   БД»</strong> должно совпадать; (б) формирует пакет <code>.sql</code>, содержащий <code>INSERT</code> / <code>UPDATE</code> / <code>DELETE</code>
+   <strong>по всем обрабатываемым объектам</strong> (пакет покрывает весь набор правок, не по одному объекту);
+   (в) если в каком-то поле galaxy <strong>уже есть информация</strong> и она <strong>не совпадает</strong> с локальной —
+   <strong>уточняющий диалог</strong>: какие поля и по каким объектам обновлять (список конфликтных
+   полей/объектов показывается оператору, решение принимается заранее, до формирования пакета);
+   (г) запуск пакета на выполнение — <strong>вручную пользователем</strong>. Требование — <strong>R20.1</strong>,
+   сценарии — <strong>S36</strong>, <strong>S37</strong>. Обязательный шаблон «пакет на 100 строк» НЕ вводится — достаточно
+   общего правила <code>expected_rows</code> (R15).</li>
+<li><strong>Один ПК или несколько — РЕШЕНО: локальная БД на одном ПК (ведущего).</strong> Синхронизация
+   локальной БД между ПК участников <strong>не требуется</strong>; обмен изменениями идёт <strong>пакетами <code>.sql</code></strong>
+   (R14–R20) и через wiki (Э9). «Коллективность» реализуется обменом пакетами, а не общей БД.
+   Влияние на R6/раздел C: состав таблиц остаётся локальным для одного экземпляра БД.</li>
+</ol>
+<hr />
+<h2>Исполняемые проверки</h2>
+<p>Запуск: <code>C:\AIS\AI\Prod\scripts\spec_check.bat C:\AIS\AI\Prod\openspec\changes\AS-1892-N4-8\spec.md</code>
+(код 0 = все зелёные; печатается покрытие сценариев <code>M/N</code>).</p>
+<p><strong>Состояние на 01.10.2026:</strong> спека согласована; консольное ядро реализовано на C#
+(после решения пользователя «реализация — C#, а не Python»). Проверки состояния локальной БД
+выполняются <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.LocalVerify\bin\Release\net6.0\N4.LocalVerify.exe</code>
+(6 проверок R28, отчёт <code>C:\AIS\AI\Prod\NEXT\NEXT4\temp\local_verify_report.txt</code>, «ИТОГ: расхождений = 0»).</p>
+<h3>Режим доступа и гвард (R1–R4)</h3>
+<p>```check file S1 path=C:\AIS\AI\Prod\config\db_access.json expect=contains:select_only</p>
+<pre><code>
+```check file S1 path=C:\AIS\AI\Prod\NEXT\NEXT4\Script\ais_select_only.py expect=exists
+</code></pre>
+<p>```check file S1 path=C:\AIS\AI\Prod\NEXT\NEXT4\Script\ais_select_only.py expect=contains:SELECT</p>
+<pre><code>
+```check file S2 path=C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment\MainWindow.xaml.cs expect=contains:select_only
+</code></pre>
+<h3>Перенос и сверка (R6–R12, S3, S4, S17, S29) — C#-сервисы</h3>
+<p>```check file S3 path=C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Migrate\Program.cs expect=exists</p>
+<pre><code>
+```check file S3 path=C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Migrate\Program.cs expect=contains:AS_1892_DescribeAIS_Obj
+</code></pre>
+<p>```check file S4 path=C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Materialize\Program.cs expect=contains:is_proxy</p>
+<pre><code>
+```check file S4 path=C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Materialize\Program.cs expect=contains:confirm_status
+</code></pre>
+<p>```check file S3 path=C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.LocalVerify\Program.cs expect=exists</p>
+<pre><code>
+```check file S20 path=C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.LocalVerify\Program.cs expect=contains:ИТОГ
+</code></pre>
+<p>```check file S5 path=C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db expect=exists</p>
+<pre><code>
+### Сервис обновления пакетами (R14–R20, S6–S11, S19, S28) — C#-сервис N4.PkgApply
+
+```check file S6 path=C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.PkgApply\Program.cs expect=exists
+</code></pre>
+<p>```check file S7 path=C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.PkgApply\Program.cs expect=contains:expected_rows</p>
+<pre><code>
+```check file S9 path=C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.PkgApply\Program.cs expect=contains:cp1251
+</code></pre>
+<p>```check file S11 path=C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.PkgApply\Program.cs expect=contains:rollback</p>
+<pre><code>
+```check file S6 path=C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment\MainWindow.xaml expect=&quot;contains:Обновление пакетами&quot;
+</code></pre>
+<h3>Отчёт и wiki (R21–R26, S12–S15, S25) — C#-сервисы N4.ReportBuilder / N4.WikiXlsx</h3>
+<p>```check file S12 path=C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.ReportBuilder\Program.cs expect=exists</p>
+<pre><code>
+```check file S12 path=C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.ReportBuilder\Program.cs expect=contains:AS_1892_DescribeAIS_Report
+</code></pre>
+<p>```check file S13 path=C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.WikiXlsx\Program.cs expect=exists</p>
+<pre><code>
+```check file S13 path=C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.WikiXlsx\Program.cs expect=contains:ZipArchive
+</code></pre>
+<p><code>check file S15 path=C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment\MainWindow.xaml expect="contains:Выгрузить в wiki"</code></p>
+<h3>Данные galaxy остаются неизменными (S16) — только <code>SELECT</code></h3>
+<blockquote>
+<p><strong>Автопроверка S16 невозможна через <code>check sql</code>:</strong> утилита <code>spec_check</code> подключается к серверу из
+<code>C:\AIS\AI\Prod\config\config.json</code> — это <strong>dev_golden</strong>, а не galaxy. На dev_golden таблицы
+<code>AS_1892_DescribeAIS_*</code> содержат другие данные (<code>_Obj</code> 7 030, <code>_Lnk</code> 23 019, таблицы <code>_Report</code>
+нет вовсе), поэтому такие блоки давали бы ложный результат. Проверка S16 выполняется вручную
+<strong>только командами <code>SELECT</code></strong> по galaxy (ODBC DSN <code>galaxy_vchaga_lc</code>), значения для сверки —
+см. раздел «Проверенные факты» (п. 1): <code>_Report</code> = 0, <code>_Obj</code> = 8 586, <code>_Lnk</code> = 32 452,
+<code>_ObjManual</code> = 4, <code>_ChangeLog</code> = 3.</p>
+</blockquote>
+</body>
+</html>

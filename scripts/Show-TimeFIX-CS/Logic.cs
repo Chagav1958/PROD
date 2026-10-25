@@ -48,6 +48,22 @@ namespace Show_TimeFIX
             int i = subject.IndexOf(':');
             return i >= 0 ? subject.Substring(i + 1).Trim() : subject;
         }
+
+        /// <summary>Убирает ведущие префиксы пересылки/ответа (FW:/FWD:/RE:) — возможно многократно.</summary>
+        public static string StripForwardPrefix(string? subject)
+        {
+            if (string.IsNullOrEmpty(subject)) return subject ?? "";
+            var t = subject.Trim();
+            bool changed = true;
+            while (changed)
+            {
+                changed = false;
+                foreach (var p in new[] { "fw:", "fwd:", "re:" })
+                    if (t.StartsWith(p, StringComparison.OrdinalIgnoreCase))
+                    { t = t.Substring(p.Length).TrimStart(); changed = true; }
+            }
+            return t;
+        }
     }
 
     /// <summary>Раскладка пересекающихся интервалов «бок о бок».</summary>
@@ -103,7 +119,7 @@ namespace Show_TimeFIX
             => entries.Sum(e => (int)(e.End - e.Start).TotalMinutes);
 
         public static List<string> Validate(IList<(DateTime Start, DateTime End)> entries,
-            int expectedMinutes = FullDayMinutes)
+            int expectedMinutes = FullDayMinutes, int stepMinutes = 15)
         {
             var issues = new List<string>();
             var sorted = entries.OrderBy(e => e.Start).ToList();
@@ -114,8 +130,8 @@ namespace Show_TimeFIX
             {
                 if (e.End <= e.Start)
                     issues.Add($"Некорректная длительность: {e.Start:HH:mm}-{e.End:HH:mm}");
-                else if (!TimeUtil.IsMultipleOf(e.Start) || !TimeUtil.IsMultipleOf(e.End))
-                    issues.Add($"Не кратно 30 мин: {e.Start:HH:mm}-{e.End:HH:mm}");
+                else if (!TimeUtil.IsMultipleOf(e.Start, stepMinutes) || !TimeUtil.IsMultipleOf(e.End, stepMinutes))
+                    issues.Add($"Не кратно {stepMinutes} мин: {e.Start:HH:mm}-{e.End:HH:mm}");
             }
             int total = TotalMinutes(sorted);
             if (total != expectedMinutes)

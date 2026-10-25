@@ -19,7 +19,7 @@
 |--------------|--------|----------|
 | `MORDAS1` | SYNTAX-19371-MORDA | МОРДА (STANDART1) — главное окно мониторинга. Sync-версия: ПБ, ОП, ДО «Обработка», ДО «Экспорт». Файлы: `bin/Prod-GUI.bat`, `bin/Prod-GUI.ps1` |
 | `MORDAS1L` | SYNTAX-19371-MORDA | Алиас STANDART1 (launcher): `bin/Prod-GUI_STANDART1.bat`, `bin/Prod-GUI_STANDART1.ps1`. Используется для быстрого переключения на STANDART1 |
-| `PRODBTN` | SYNTAX-19371-MORDA | ПРОД (ProdObr) — диалог «Обработка»: операции PB/SQL (текущая/история). Вызывается командой `ПРОДОБР` из МОРДА. Файлы: `bin/Show-ProdObr.bat`, `scripts/Show-ProdObr-GUI.ps1` |
+| `PRODBTN` | SYNTAX-19371-MORDA | ПРОД (ProdObr) — диалог «Обработка»: операции PB/SQL (текущая/история). Вызывается командой `ПРОДОБР` из МОРДА. Файлы: `bin/Show-ProdObr.bat`, `scripts/Show-ProdObr-GUI.py` |
 
 ### Задача: SYNTAX-19371-MORDA2 (МОРДА2 — STANDART2, async)
 
@@ -44,8 +44,8 @@
 
 | Короткое имя | Задача | Описание |
 |--------------|--------|----------|
-| `TASKPLN` | TASKPLAN-001 | TaskPlan GUI — ДО планировщика задач с 4 вкладками: «Список задач», «Управление», «Тесты», «Импорт из TASK». Файл: `scripts/Show-TaskPlanGUI.ps1` |
-| `TASKPL` | TASKPLAN-001 | TaskPlan Launcher — скрытый лаунчер Show-TaskPlanGUI.ps1. Файл: `scripts/Show-TaskPlan.ps1` |
+| `TASKPLN` | TASKPLAN-001 | TaskPlan GUI — ДО планировщика задач с 4 вкладками: «Список задач», «Управление», «Тесты», «Импорт из TASK». Файл: `scripts/Show-TaskPlanGUI.pyw` |
+| `TASKPL` | TASKPLAN-001 | TaskPlan Launcher — скрытый лаунчер Show-TaskPlanGUI.pyw. Файл: `scripts/Show-TaskPlan.pyw` |
 
 ### Сервисные ДО (без привязки к задаче)
 

@@ -1,0 +1,418 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>katalog-stage3-resume</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>KATALOG v1.2 — состояние работ (14.10.2026)</h1>
+<br>
+<p>Файл состояния для любой новой сессии. Обновляется после каждого этапа.</p>
+<br>
+<h2>Статус по этапам плана пользователя</h2>
+<br>
+<table><tr><th>#</th><th>Этап</th><th>Статус</th></tr><tr><td>1</td><td>Исправить <code>Db.cs</code> (компиляция + рантайм), боевой прогон</td><td><strong>ГОТОВО</strong></td></tr><tr><td>2</td><td>Stage 3 &#171;доиграть&#187;: API поиска + команда <code>katalog search</code></td><td><strong>ГОТОВО — проверено на реальной БД</strong></td></tr><tr><td>3</td><td>Stage 4 — semantic / sqlite-vec</td><td><strong>ГОТОВО — 41 074/41 074 вектора, сборка 0 ошибок, смоук 9/9, замеры сделаны</strong> (<code>embed</code> + <code>--semantic</code> + <code>--hybrid</code>)</td></tr><tr><td>4</td><td>Stage 5 — Kuzu graph</td><td><strong>ГОТОВО — 146 557 узлов, 329 282 ребра, 60,6 МБ; build/stats/demo/neighbors/path/query прогнаны. Перенесён с Python на C# (P/Invoke), 15.10.2026 — знание id=482</strong></td></tr><tr><td>5</td><td>Stage 6 — GBrain MCP память для OpenCode</td><td><strong>ГОТОВО — GBrain 0.60.243.0 установлен на Windows, мозг PGLite создан (conservative, writeback off), запись в opencode.jsonc, MCP smoke-check: initialize + 151 инструмент + recall; 15.10.2026 — знание opencode-mcp id=159. Осталось: перезапуск OpenCode → привязка инструментов в новой сессии</strong></td></tr><tr><td>6</td><td>Документация (md + html + pdf)</td><td><strong>ГОТОВО — <code>C:\AIS\AI\Prod\docs\katalog-v1.2-polnaya-dokumentaciya.md</code> (+ .html, .pdf), 15.10.2026</strong></td></tr><tr><td>7</td><td>Судьба <code>C:\AIS\AI\Prod\temp\katalog_smoke\</code></td><td><strong>ЗАКРЫТО — папка удалена (96 файлов артефактов сборки), 15.10.2026</strong></td></tr><tr><td>8</td><td>KATALOG-CONTEXT (поиск контекста)</td><td><strong>ГОТОВО — команда <code>katalog context</code>, спека <code>C:\AIS\AI\Prod\openspec\changes\KATALOG-CONTEXT\spec.md</code>, 16.10.2026</strong></td></tr></table>
+<br>
+<h2>Что сделано</h2>
+<br>
+<p>1. <strong>Stage 1</strong> — кодировка и sanitize в <code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\DescriptionCache.cs</code>.</p>
+<p>2. <strong>Stage 2</strong> — 13579 <code>.md</code>-файлов в <code>C:\AIS\AI\Prod\services\Katalog\data\descriptions\</code>.</p>
+<p>3. <strong>Баг-фикс <code>Db.cs</code></strong> (знание <code>opencode-mcp</code> id=155): лишняя кавычка в verbatim-строке</p>
+<p>   <code>cmd.CommandText = @&quot;…&quot;</code> (ошибки <code>CS1002</code>/<code>CS1010</code>) и <code>Migrate()</code>, вызывавший</p>
+<p>   <code>EnsureColumn(&quot;doc_group&quot;, …)</code> до создания таблицы (<code>no such table</code>). Дубликаты FTS5-таблиц</p>
+<p>   и триггеров удалены, нерабочий SQL sqlite-vec убран (пакета <code>sqlite-vec</code> в <code>.csproj</code> нет).</p>
+<p>4. <strong>Смоук-тест</strong> <code>C:\AIS\AI\Prod\temp\katalog_smoke\</code> — 9 проверок OK</p>
+<p>   (папка удалена 15.10.2026 по решению оператора).</p>
+<p>5. <strong>Сборка</strong> <code>dotnet build C:\AIS\AI\Prod\services\Katalog\Katalog.sln -c Release</code> → 0 ошибок.</p>
+<p>6. <strong>Боевой прогон</strong> <code>katalog update</code> → <code>C:\AIS\AI\Prod\services\Katalog\data\catalog.db</code></p>
+<p>   (102 МБ), 213236 файлов, <code>katalog stats</code>: 28103 документов, 242 сервиса, кракозябр 0.</p>
+<p>   FTS наполнен: <code>entity_fts</code> 57, <code>doc_fts</code> 91475, <code>service_fts</code> 5.</p>
+<p>7. <strong>Stage 3 — поиск</strong> (знание <code>ais-catalog</code> id=465): см. раздел ниже.</p>
+<p>8. <strong>Исправлены два замечания Stage 3</strong> (знание <code>ais-catalog</code> id=466): см. раздел ниже.</p>
+<p>9. <strong>Stage 6 — GBrain MCP-память OpenCode</strong> (знание <code>opencode-mcp</code> id=159): см. раздел ниже.</p>
+<p>10. <strong>KATALOG-CONTEXT — поиск контекста</strong> (спека <code>C:\AIS\AI\Prod\openspec\changes\KATALOG-CONTEXT\spec.md</code>):</p>
+<p>    команда <code>katalog context</code> с двумя режимами (<code>--docs</code> / <code>--all</code>), строгий поиск</p>
+<p>    (<code>--exact</code>, <code>--path</code>), сборка 0 ошибок, S1–S7 зелёные, документация в тройном формате.</p>
+<br>
+<h2>Исправления 14.10.2026 — замечания A и B</h2>
+<br>
+<h3>A. Каталог индексировал собственный производный кэш</h3>
+<br>
+<p>Файлы <code>C:\AIS\AI\Prod\services\Katalog\data\descriptions\*.md</code> (свой кэш описаний)</p>
+<p>попадали в обход <code>Scanner.WalkDir</code> → в <code>doc_fts</code> → в выдачу как дубли оригиналов</p>
+<p>(один заголовок до 4 раз: оригинал + путь в <code>data\descriptions</code>). Найдено <strong>24126</strong> строк.</p>
+<br>
+<p>- <strong>Код:</strong> в <code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\Scanner.cs</code> добавлен метод</p>
+<p>  <code>IsOwnCacheDir(string path)</code> — сравнение <code>Path.GetFullPath(path)</code> с</p>
+<p>  <code>Path.GetFullPath(DescriptionCache.CacheDir)</code> (<code>OrdinalIgnoreCase</code>, после <code>TrimEnd</code></p>
+<p>  разделителей). В <code>WalkDir</code> перед рекурсией: <code>if (IsOwnCacheDir(sub)) continue;</code>.</p>
+<p>  <strong>Проверка по точному пути, а не по имени в <code>ExcludedDirs</code></strong> — папка <code>descriptions</code></p>
+<p>  может быть у обычного проекта, и тогда потерялась бы его документация.</p>
+<p>- <strong>Данные:</strong> разовым <code>UPDATE doc SET is_noise=1, area=&#39;Noise&#39;, archive_reason=...</code></p>
+<p>  по <code>full_path LIKE &#39;%\services\Katalog\data\descriptions\%&#39;</code> помечено 24126 строк</p>
+<p>  (осталось 0 &#171;актуальных&#187;). Временные Python-скрипты удалены.</p>
+<br>
+<h3>B. Архив не отсекался поиском, хотя `--all` заявлен как «архив и шум»</h3>
+<br>
+<p>Причина — <strong>не в классификации, а в фильтре поиска</strong>:</p>
+<br>
+<p>1. <code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\CatalogRules.cs</code>,</p>
+<p>   <code>DefaultArchiveSegments</code> (стр. 71-78) содержит <code>&quot;temp&quot;</code>, <code>&quot;log&quot;</code>, <code>&quot;logs&quot;</code>;</p>
+<p>2. правило <code>segments.Any(s =&gt; ArchiveSegments.Contains(s))</code> (стр. 351) стоит</p>
+<p>   <strong>раньше</strong> правила <code>.txt → Noise</code> (стр. 367);</p>
+<p>3. поэтому <code>NEXT4\temp\reanalyze_log.txt</code> — это <code>area=&#39;Archive&#39;</code>, а не Noise.</p>
+<br>
+<p><strong>Ключевой факт о данных:</strong> у архивных документов фактически <code>is_current = 1</code></p>
+<p>при <code>is_archived = 1</code>. Фильтр <code>is_current = 1 AND is_noise = 0</code> их пропускал.</p>
+<br>
+<p>- <strong>Код:</strong> в <code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\Db.cs</code> (<code>QueryDocs</code>,</p>
+<p>  ~стр. 1447) фильтр стал</p>
+<p>  <code>WHERE d.is_current = 1 AND d.is_noise = 0 AND d.is_archived = 0</code>.</p>
+<br>
+<h3>Результаты проверки</h3>
+<br>
+<table><tr><th>Проверка</th><th>Было</th><th>Стало</th></tr><tr><td><code>search &#39;инкрементальное сканирование&#39;</code></td><td>8 находок (4 дубля кэша + архив)</td><td><strong>1</strong> оригинал, 9 мс</td></tr><tr><td><code>search &#39;reanalyze&#39;</code></td><td>3 (архивные temp-логи)</td><td><strong>&#171;Совпадений нет&#187;</strong></td></tr><tr><td><code>search &#39;reanalyze&#39; --all</code></td><td>5</td><td>5 (архив и шум доступны)</td></tr><tr><td>Сборка</td><td>—</td><td>0 ошибок</td></tr><tr><td>Смоук-тест</td><td>—</td><td>9/9</td></tr></table>
+<br>
+<h3>Правило на будущее</h3>
+<br>
+<p>Для <code>doc</code> три логические зоны: <strong>актуально</strong> = <code>is_current=1 AND is_noise=0 AND is_archived=0</code>,</p>
+<p><strong>шум</strong> = <code>is_noise=1</code>, <strong>архив</strong> = <code>is_archived=1</code>. **Никогда не фильтровать только по</p>
+<p><code>is_current</code>** — он не исключает архив. Также: порядок правил в <code>CatalogRules.Classify</code></p>
+<p>значим, &#171;временный лог <code>.txt</code> в папке <code>temp</code>&#187; — это Archive, а не Noise.</p>
+<br>
+<h3>Замечание про `status` — ЗАКРЫТО 15.10.2026</h3>
+<br>
+<p>В таблице <code>mcp_server</code> базы <code>C:\AIS\AI\Prod\services\Katalog\data\catalog.db</code> проставлен</p>
+<p><code>active</code> у реально работающих серверов (id 6 Orchestrator, 8 sybase-docs/Prod, 10 wiki);</p>
+<p>у нерабочего PB-LSP (<code>server.py</code> не найден) и архивного Prod_clean оставлен <code>unknown</code>.</p>
+<p>Автоматическое вычисление статуса при сканировании — отложено на v1.3</p>
+<p>(<code>Scanner.cs</code> по-прежнему пишет заглушку <code>Status = &quot;unknown&quot;</code>).</p>
+<br>
+<h2>Stage 3 — что реализовано</h2>
+<br>
+<p><strong><code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\Db.cs</code></strong> (вставлено перед <code>Dispose()</code>):</p>
+<br>
+<p>- <code>FtsAttempts(query)</code> — разбор запроса на слова (только буквы/цифры, длина ≥ 2), каждое слово</p>
+<p>  закавычено как фраза (защита от <code>AND</code>/<code>OR</code>/<code>NOT</code>/<code>NEAR</code> и символов <code>:</code> <code>^</code> <code>*</code> <code>-</code>);</p>
+<p>  варианты <code>prefAnd</code>, <code>prefOr</code>, <code>exactOr</code>, <code>exactAnd</code> — берётся первый, давший находки.</p>
+<p>  <code>Prefixed(w)</code>: слово короче 4 букв — точное; иначе отсекается 3 символа (для 4–5 букв — 1)</p>
+<p>  и добавляется <code>*</code> — компенсирует отсутствие морфологии в FTS5.</p>
+<p>- <code>Search(query, limit = 20, scope = &quot;all&quot;, includeNoise = false)</code> — публичный вход.</p>
+<p>- <code>SearchOnce</code> — области <code>all|doc|entity|service</code>, сортировка <code>OrderBy(Score).ThenBy(Title).Take(limit)</code>.</p>
+<p>- <code>QueryDocs</code> / <code>QueryEntities</code> / <code>QueryServices</code> — FTS в подзапросе</p>
+<p>  (`SELECT rowid AS rid, snippet(tbl, N, &#39;&#171;&#39;,&#39;&#187;&#39;,&#39;…&#39;,16) AS snip, bm25(tbl) AS sc</p>
+<p>  FROM tbl WHERE tbl MATCH $q<code>), затем </code>JOIN<code> по </code>id = rid`.</p>
+<p>  Фильтры: <code>doc</code> — <code>is_current=1 AND is_noise=0</code>; <code>entity</code> — <code>is_current=1</code>; <code>mcp_server</code> — без фильтра.</p>
+<p>  Имя сервиса — <code>LEFT JOIN entity e ON e.id = m.entity_id</code>.</p>
+<p>- <code>Shorten(text, 200)</code>; класс <code>SearchHit</code>: <code>Scope</code>, <code>Id</code>, <code>Key</code>, <code>Title</code>, <code>Path</code>, <code>Snippet</code>, <code>Score</code>.</p>
+<br>
+<p><strong><code>C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\Program.cs</code></strong>:</p>
+<br>
+<p>- <code>&quot;search&quot; =&gt; Search(args),</code> в <code>switch</code>; строка помощи в <code>Usage()</code>.</p>
+<p>- <code>Search(string[] args)</code>: <code>&lt;запрос...&gt;</code>, <code>--limit N</code> (0 или &gt; 200 → 20),</p>
+<p>  <code>--in doc|entity|service|all</code>, <code>--all</code> (включая архив и шум).</p>
+<br>
+<h3>Результаты проверки (все зелёные)</h3>
+<br>
+<table><tr><th>Проверка</th><th>Результат</th></tr><tr><td>Сборка</td><td>0 ошибок</td></tr><tr><td>Смоук-тест</td><td>9/9</td></tr><tr><td><code>search &#39;инкрементальное сканирование&#39; --limit 8</code></td><td>8 находок за <strong>10 мс</strong>, релевантное сверху</td></tr><tr><td>Синтаксис <code>&quot;стем&quot;*</code> в FTS5</td><td><strong>валиден</strong> (риск из прошлой записи снят)</td></tr><tr><td>Направление <code>bm25</code></td><td>ASC = лучший сверху, подтверждено</td></tr><tr><td>Фильтр шума</td><td>работает: <code>reanalyze</code> → 3 без <code>--all</code>, 5 с <code>--all</code></td></tr><tr><td><code>--in service &#39;stdio&#39;</code></td><td>5 сервисов с именами и путями <code>.mcp.json</code></td></tr><tr><td><code>--in entity &#39;prod&#39;</code></td><td>5 сущностей</td></tr><tr><td>Пустой запрос <code>zzzzz qqqqq</code></td><td>корректная подсказка, код 0</td></tr></table>
+<br>
+<h3>Выявленные замечания — ЗАКРЫТЫ 14.10.2026</h3>
+<br>
+<p>См. раздел &#171;Исправления 14.10.2026&#187; выше (знание <code>ais-catalog</code> id=466).</p>
+<p>Осталось только замечание про <code>status = &#39;unknown&#39;</code> у сервисов.</p>
+<br>
+<h2>Этап 3: Stage 4 (semantic / sqlite-vec) — ЗАВЕРШЁН 14.10.2026</h2>
+<br>
+<p>Сводное знание: <code>ais-catalog</code> <strong>id=472</strong> (полный текст этапа: код, замеры, ловушки,</p>
+<p>карта воздействия, точка возобновления).</p>
+<br>
+<p>Реализуемость <strong>доказана фактическим прогоном</strong> в тестовом проекте</p>
+<p><code>C:\AIS\AI\Prod\temp\stage4_recon\</code> (знание <code>ais-catalog</code> id=467), затем код перенесён</p>
+<p>в <code>Katalog.Core</code> и проверен на реальной БД (знание <code>ais-catalog</code> id=469).</p>
+<br>
+<h3>Что подтверждено</h3>
+<br>
+<table><tr><th>Вопрос</th><th>Ответ</th></tr><tr><td>Есть ли пакет <code>sqlite-vec</code> для .NET</td><td><strong>Да</strong>, <code>sqlite-vec</code> 0.1.7-alpha.2.1 (asg017, MIT, 221 тыс. загрузок), dependency: none</td></tr><tr><td>Где нативная библиотека</td><td><code>runtimes\win-x64\native\vec0.dll</code> (278 КБ) — <strong>не</strong> в корне сборки</td></tr><tr><td>Загрузка в <code>Microsoft.Data.Sqlite</code> 6.0</td><td><code>EnableExtensions(true)</code> + <code>LoadExtension(path, null)</code> — авто-точка входа работает</td></tr><tr><td>Работает ли <code>vec0</code></td><td><code>vec_version() = v0.1.7-alpha.2.1</code>, KNN, <code>vec_f32</code>, <code>vec_distance_cosine/L2</code></td></tr><tr><td>Работает ли fp16 на CPU</td><td><strong>ДА</strong> — гипотеза о неработоспособности опровергнута</td></tr><tr><td>Токенизатор</td><td><code>Tokenizers.DotNet</code> 1.4.1 + <code>runtime.win-x64</code> — <code>Encode(text)</code> возвращает <strong><code>UInt32[]</code></strong> (числовые id)</td></tr><tr><td>Модель эмбеддингов</td><td><code>Xenova/paraphrase-multilingual-MiniLM-L12-v2</code>, 384 изм., скачана (367 МБ)</td></tr></table>
+<br>
+<h3>Два критичных нюанса API (ловушки)</h3>
+<br>
+<p>1. **В <code>Microsoft.Data.Sqlite</code> 6.0 <code>EnableExtensions</code> и <code>LoadExtension</code> — это МЕТОДЫ, а не</p>
+<p>   свойства** (свойство появилось в 7.0). Пишется <code>conn.EnableExtensions(true)</code>, иначе</p>
+<p>   ошибка <code>CS1656: &#171;группа методов&#187;</code>. <code>LoadExtension</code> принимает только <code>(file, proc)</code>.</p>
+<p>2. <strong>В <code>vec0</code> любая не-векторная колонка объявляется явно</strong>:</p>
+<p>   <code>CREATE VIRTUAL TABLE emb USING vec0(embedding float[384], id integer primary key);</code></p>
+<p>   Без объявления <code>id</code> вставка падает с &#171;table emb has no column named id&#187;.</p>
+<p>3. <code>Tokenizers.DotNet.Tokenizer.Encode(text)</code> → <strong><code>UInt32[]</code></strong>, а не список строк</p>
+<p>   (<code>.Count</code> → <code>CS1659</code>; у массива только <code>.Length</code>).</p>
+<p>4. В Xenova-экспорте <strong>нет готового <code>sentence_embedding</code></strong> — только</p>
+<p>   <code>last_hidden_state [-1,-1,384]</code>, нужен mean-pooling. Макс. длина — 128 токенов.</p>
+<br>
+<h3>Замеры на реальной модели (mean-pooling, CPU)</h3>
+<br>
+<table><tr><th>Модель</th><th>Скорость</th><th>41 074 док.</th><th>Релевантный</th><th>Нерелевантный</th></tr><tr><td><code>model_int8.onnx</code> (113 МБ)</td><td><strong>4,3 мс/док.</strong></td><td><strong>~3 мин</strong></td><td>0,6006</td><td>0,3245</td></tr><tr><td><code>model_fp16.onnx</code> (224 МБ)</td><td>23,3 мс/док.</td><td>~16 мин</td><td>0,6197</td><td>0,2815</td></tr></table>
+<br>
+<p>fp16 выбирает пользователь: чуть лучшее разделение (0,338 против 0,276) при в 5,4 раза</p>
+<p>большей скорости. Разовая операция — приемлемо.</p>
+<br>
+<p>KNN на реальных 384-мерных векторах корректен: запрос &#171;инкрементальное сканирование</p>
+<p>каталога&#187; → сначала <code>id=3</code> (&#171;Инкрементальное сканирование пересчитывает только</p>
+<p>изменённые файлы&#187;, distance 2,979), затем <code>id=1</code> (&#171;Каталог индексирует документы…&#187;, 3,277).</p>
+<br>
+<h3>Замер корпуса (меняет объём работы)</h3>
+<br>
+<p>- актуальных <code>doc</code> — <strong>41 074</strong>, из них <code>area=&#39;Reference&#39;</code> (внешние справочники) — <strong>38 391 (93,5%)</strong>;</p>
+<p>- реальной документации проекта — <strong>2 683</strong>, с текстом &gt;40 символов — 1 273;</p>
+<p>- средний объём текста на документ — <strong>47 символов</strong>;</p>
+<p>- корпус на <strong>79,6% кириллический</strong> (поэтому английская <code>all-MiniLM-L6-v2</code> отклонена);</p>
+<p>- текущих сущностей — 42.</p>
+<br>
+<h3>Решение пользователя (14.10.2026)</h3>
+<br>
+<p>- модель — <strong>мультиязычная fp16</strong>;</p>
+<p>- эмбеддить — <strong>все актуальные 41 074</strong> документа.</p>
+<br>
+<h3>Реализация (код написан, сборка 0 ошибок, проверено на реальной БД)</h3>
+<br>
+<table><tr><th>Файл</th><th>Что сделано</th></tr><tr><td><code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\Katalog.Core.csproj</code></td><td>подключены <code>sqlite-vec</code> 0.1.7-alpha.2.1, <code>Microsoft.ML.OnnxRuntime</code> 1.17.0, <code>Tokenizers.DotNet</code> 1.4.1, <code>Tokenizers.DotNet.runtime.win-x64</code> 1.4.1</td></tr><tr><td><code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\KatalogConfig.cs</code></td><td><code>ModelDir</code> / <code>ModelPath</code> (fp16, fallback int8) / <code>TokenizerPath</code> / <code>EmbeddingDimensions=384</code> / <code>MaxTokens=128</code></td></tr><tr><td><code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\Embedder.cs</code></td><td><code>TryLoad</code>, <code>Embed(string) -&gt; float[384]</code>, <code>ToJson</code>, <code>Cosine</code>, <code>Describe</code>, <code>CheckAvailability</code>; обёртка исключений</td></tr><tr><td><code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\Db.cs</code></td><td><code>EnsureVec</code> (проба <code>vec_version()</code> → <code>LoadExtension</code>), <code>BeginBatch</code>/<code>EndBatch</code>, <code>EmbeddingCount</code>, <code>CountCurrentDocs</code>, <code>GetDocsToEmbed(force)</code>, <code>UpsertEmbedding</code>, <code>PruneEmbeddings</code>, <code>SearchSemantic</code>, <code>TextHash</code> (SHA-256), класс <code>DocEmbedTask</code></td></tr><tr><td><code>C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\Program.cs</code></td><td>команда <code>katalog embed [--full] [--limit N]</code> и флаг <code>katalog search --semantic</code>; обе в <code>Usage()</code></td></tr></table>
+<br>
+<p><strong>Схема таблицы</strong> (вспомогательная колонка <code>text_hash</code> — ради инкрементальности):</p>
+<br>
+<pre>
+CREATE VIRTUAL TABLE IF NOT EXISTS doc_embedding USING vec0(
+
+  embedding float[384], doc_id integer primary key, text_hash TEXT);
+
+</pre>
+<br>
+<p><strong>Алгоритм <code>katalog embed</code>:</strong> один <code>SELECT</code> по актуальным документам (<code>LEFT JOIN</code> к</p>
+<p><code>doc_embedding</code> → записанный <code>text_hash</code>) → сравнение <code>SHA-256</code> в памяти → там, где</p>
+<p>хеш разошёлся или записи нет, <code>Embed(text)</code> → пакетная транзакция → <code>DELETE</code> + <code>INSERT</code></p>
+<p>(<code>vec0</code> не принимает <code>INSERT OR REPLACE</code>) → <code>PruneEmbeddings</code> (убирает векторы</p>
+<p>удалённых/ушедших в архив/шум документов).</p>
+<br>
+<h3>Пять ловушек vec0, найденных при написании кода (знания id=469 и id=471)</h3>
+<br>
+<p>1. <strong>Пулинг соединений Microsoft.Data.Sqlite 6.0</strong> — главная. <code>Dispose()</code> возвращает</p>
+<p>   handle в пул, и возвратный handle <strong>уже содержит</strong> расширение; повторный</p>
+<p>   <code>LoadExtension</code> падает с <code>error during initialization</code> (чередование OK→FAIL→OK).</p>
+<p>   Решение — <code>EnsureVec</code>: сначала <code>SELECT vec_version()</code>, и только при отказе явная</p>
+<p>   загрузка. Проверено во всех сценариях: последовательные соединения, два</p>
+<p>   одновременных, <code>Pooling=false</code>, переоткрытие файла БД.</p>
+<p>2. <strong>У <code>vec0</code> нет колонки <code>rowid</code></strong> (в отличие от <code>fts5</code>) — в подзапросе берётся <code>doc_id</code>.</p>
+<p>3. <strong><code>distance</code> — скрытая колонка</strong>: вне условия <code>MATCH</code> возвращает <code>NULL</code>.</p>
+<p>4. <strong><code>INSERT OR REPLACE</code> не поддерживается</strong> → <code>DELETE</code> + <code>INSERT</code>.</p>
+<p>5. <strong>Проба <code>vec_version()</code> требует СОБСТВЕННОМУ <code>catch</code></strong>: её отказ <code>no such function</code> —</p>
+<p>   норма, и если гасить его внешним <code>catch</code>, то <code>LoadExtension</code> не вызывается вовсе</p>
+<p>   (это поймано на фактическом прогоне после переноса кода в <code>Db.cs</code>).</p>
+<br>
+<p><strong>Правило на будущее:</strong> расширение SQLite грузится на каждое соединение отдельно —</p>
+<p>поэтому <code>EnsureVec</code> вызывается перед ЛЮБОЙ vec0-операцией, а не один раз в конструкторе.</p>
+<p><code>Init()</code> расширения не трогает — так <code>Db.Init()</code> остаётся работоспособной без <code>vec0.dll</code>.</p>
+<br>
+<h3>Итоги прогона на реальной БД (14.10.2026)</h3>
+<br>
+<table><tr><th>Проверка</th><th>Результат</th></tr><tr><td>Сборка <code>Katalog.sln</code></td><td><strong>0 ошибок</strong></td></tr><tr><td>Смоук <code>katalog_smoke</code></td><td><strong>9/9</strong> (регрессии Stage 3 нет)</td></tr><tr><td><code>katalog embed --limit 50</code></td><td>50 векторов записано, 38 мс/док</td></tr><tr><td>Повторный <code>--limit 50</code></td><td>&#171;требует эмбеддинга: 41024&#187; = 41074 − 50 → <strong>инкрементальность подтверждена</strong></td></tr><tr><td>Полный <code>katalog embed</code></td><td><strong>41074 из 41074 за 18,7 мин</strong> (27 мс/док, 0 ошибок, prune 0)</td></tr><tr><td>Повторный <code>katalog embed</code></td><td>&#171;требует эмбеддинга: 0 → Индекс актуален&#187;</td></tr><tr><td><code>search --semantic</code> (пустой индекс)</td><td>корректная подсказка &#171;сначала выполните: katalog embed&#187;</td></tr><tr><td><code>search --semantic --limit 5</code></td><td>5 документов, 107–131 мс</td></tr><tr><td><code>search --semantic --all</code></td><td>путь без фильтра актуальности работает</td></tr><tr><td><code>search --hybrid --limit 5</code></td><td>RRF-слияние, 157 мс (FTS 15 + вектор 15)</td></tr></table>
+<br>
+<p><strong>Сравнение качества одного запроса &#171;как добавить новый сервис в проект&#187;:</strong></p>
+<br>
+<p>- FTS5 (<code>search &#39;добавить сервис&#39; --in doc</code>) — мимо сути: &#171;Добавление серий бланков</p>
+<p>  ОСАГО&#187;, &#171;Сервис печати отчётов pfc_n_cst_dwsrv_report&#187; (совпадение слов);</p>
+<p>- <code>--semantic</code> — по смыслу: СПЕКА по документации сервисов, <code>openspec\changes\katalog-mcp\spec.md</code></p>
+<p>  (&#171;подсказка для создания нового сервиса&#187;), план документации сервиса;</p>
+<p>- <code>--hybrid</code> — сверху документ, найденный обоими способами (rrf 0.02858 против 0.01639</p>
+<p>  у одиночного №1), ниже — и FTS-совпадения, и семантические кандидаты.</p>
+<br>
+<h3>Модель на диске</h3>
+<br>
+<p><code>C:\AIS\AI\Prod\services\Katalog\data\models\paraphrase-multilingual-MiniLM-L12-v2\</code></p>
+<br>
+<h2>Этап 4: Stage 5 (Kuzu graph) — ЗАВЕРШЁН 14.10.2026</h2>
+<br>
+<p><strong>Реализация — C# (перенесено с Python 15.10.2026, знание id=482).</strong></p>
+<p>Официального .NET-SDK Kuzu нет, NuGet-биндинги <code>Ladybug</code> 0.3.1 собраны под</p>
+<p>net8.0/net10.0, а в проекте только .NET 6.0 → выбран **P/Invoke на официальный</p>
+<p>C API**: архив <code>libkuzu-windows-x86_64.zip</code> (v0.11.3) = <code>kuzu.h</code> (167 функций) +</p>
+<p><code>kuzu_shared.dll</code> (13,2 МБ); все 24 нужных символа реально экспортируются</p>
+<p>(проверено разведкой ctypes).</p>
+<br>
+<p><strong>Код (подкоманда <code>katalog graph</code>):</strong></p>
+<br>
+<table><tr><th>Файл</th><th>Назначение</th></tr><tr><td><code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\Graph\KuzuNative.cs</code></td><td>P/Invoke-слой, 24 функции C API</td></tr><tr><td><code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\Graph\KuzuSession.cs</code></td><td>открытие базы, запрос, отрисовка значений</td></tr><tr><td><code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\Graph\GraphBuild.cs</code></td><td>SQLite → CSV → схема → COPY → verify</td></tr><tr><td><code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\Graph\GraphCommands.cs</code></td><td>stats / demo / neighbors / path / query</td></tr><tr><td><code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\native\kuzu.h</code>, <code>...\native\kuzu_shared.dll</code></td><td>нативные артефакты Kuzu 0.11.3</td></tr></table>
+<br>
+<p><strong>Эталон для сверки (Python, оставлен):</strong> <code>C:\AIS\AI\Prod\services\Katalog\scripts\katalog_graph.py</code></p>
+<p>— C# даёт те же счётчики до единицы.</p>
+<br>
+<p><strong>Команды:</strong> <code>katalog graph build</code> &#183; <code>stats</code> &#183; <code>demo</code> &#183; <code>neighbors &lt;doc_id&gt;</code> &#183;</p>
+<p><code>path &lt;doc_a&gt; &lt;doc_b&gt;</code> &#183; <code>query &quot;&lt;cypher&gt;&quot;</code> (READ-ONLY).</p>
+<br>
+<p><strong>Хранение:</strong></p>
+<br>
+<table><tr><th>Что</th><th>Путь</th></tr><tr><td>Источник (SQLite)</td><td><code>C:\AIS\AI\Prod\services\Katalog\data\catalog.db</code></td></tr><tr><td>Граф (Kuzu)</td><td><code>C:\AIS\AI\Prod\services\Katalog\data\catalog.kuzu</code></td></tr><tr><td>CSV-обмен</td><td><code>C:\AIS\AI\Prod\services\Katalog\data\graph_csv\</code></td></tr></table>
+<br>
+<p><strong>Схема графа (6 типов узлов, 9 типов рёбер):</strong></p>
+<br>
+<pre>
+(Doc) -[BELONGS_TO]-&gt; (Entity) -[HAS_ARTIFACT]-&gt; (Artifact)
+
+(Entity) -[HOSTS]-&gt; (McpServer)      (Entity) -[ROOT_DIR]-&gt; (Dir)
+
+(Doc) -[IN_GROUP]-&gt; (DocGroup) -[CURRENT_VERSION]-&gt; (Doc)
+
+(Doc) -[DOC_LINK]-&gt; (Doc)                     (из doc_link, 728 связей)
+
+(Doc) -[LOCATED_IN]-&gt; (Dir) -[PARENT_DIR]-&gt; (Dir)
+
+</pre>
+<br>
+<p><strong>Итоги прогона:</strong></p>
+<br>
+<table><tr><th>Проверка</th><th>Результат</th></tr><tr><td><code>build</code></td><td><strong>BUILD OK</strong>, verify-after-write: все 15 таблиц сошлись</td></tr><tr><td><code>stats</code></td><td><strong>146 557 узлов / 329 282 ребра / 60,7 МБ</strong></td></tr><tr><td><code>demo</code> (4 запроса)</td><td>топ каталогов, топ сущностей (PB 30478), цепочки <code>doc_link</code>, версии</td></tr><tr><td><code>neighbors 240</code></td><td>документ → Entity <code>Common</code> → 2 каталога до корня → группа 43589</td></tr><tr><td><code>path 117270 117315</code></td><td><strong>hops = 2</strong>, узлы пути названы читаемо</td></tr><tr><td><code>query</code> + <code>DELETE</code></td><td>отклонено: &#171;запрос не READ-ONLY, запрещённые слова: DELETE&#187;</td></tr></table>
+<br>
+<p><strong>Две ловушки Kuzu 0.11.3, пойманные фактическим прогоном:</strong></p>
+<br>
+<p>1. <strong>База хранится ОДНИМ ФАЙЛОМ</strong> (<code>catalog.kuzu</code>, 60,7 МБ), а не каталогом.</p>
+<p>   <code>os.path.isdir</code> возвращает <code>False</code> → ломались очистка перед пересборкой, подсчёт</p>
+<p>   размера (&#171;0 Б&#187;) и проверка &#171;граф построен&#187;. Правильно: проверять <code>os.path.exists</code>,</p>
+<p>   удалять файл через <code>os.remove</code>, каталог — через <code>shutil.rmtree</code>.</p>
+<p>   Подтверждено дважды: тестовая база <code>stage5_kuzu_test</code> после <code>rmtree</code> оказалась файлом.</p>
+<p>2. <strong><code>doc_link.parent_group_id</code> / <code>child_group_id</code> содержат id ДОКУМЕНТОВ, а не групп</strong></p>
+<p>   — несмотря на имена колонок. Доказательство: все 728 значений есть в <code>doc.id</code>;</p>
+<p>   значения 82602/82600 больше 52690 строк <code>doc_group</code>, то есть не могут быть id групп</p>
+<p>   (пересечение 60 штук — случайное совпадение номеров). Первая сборка дала</p>
+<p>   <code>CHILD_GROUP = 59</code> вместо 728 и связывала неповторные группы — исправлено на</p>
+<p>   <code>DOC_LINK (Doc -&gt; Doc)</code>, после чего все 728 связей на месте.</p>
+<br>
+<p><strong>Три бага переноса на C# (15.10.2026, полный разбор в знании id=482):</strong></p>
+<br>
+<p>1. <code>ObjectDisposedException: Cannot write to a closed TextWriter</code> — <code>Csv.Close()</code></p>
+<p>   освобождал <code>StreamWriter</code>, а <code>using</code> в конце блока вызывал <code>Dispose()</code> →</p>
+<p>   повторный <code>Flush()</code>. Исправлено флагом <code>_closed</code> (<code>Dispose()</code> стал идемпотентным).</p>
+<p>2. <strong><code>IN_GROUP = 0</code></strong> вместо 91475 — ключ словаря <code>doc_group</code> собран как</p>
+<p>   <code>(id, dockey)</code> вместо <code>(entity_id, dockey)</code>: на стороне документа ключ правильный,</p>
+<p>   поэтому совпадений не было вовсе, а не было частично неверных.</p>
+<p>3. <code>KuzuSession.Open</code> требовал существующий файл, а <code>graph build</code> сначала его</p>
+<p>   удаляет и пересобирает → падал сразу после удаления. Проверка <code>File.Exists</code></p>
+<p>   оставлена только для режима чтения (на запись Kuzu создаёт файл сам).</p>
+<br>
+<p><strong>API Kuzu, подтверждённый разведкой:</strong> <code>CREATE NODE/REL TABLE</code>,</p>
+<p><code>COPY ... FROM &#39;&lt;file.csv&gt;&#39; (HEADER=true)</code> (в CSV рёбер первые 2 колонки = from/to,</p>
+<p>имена заголовков не важны; пути — только прямыми слэшами), <code>MATCH</code>/обходы,</p>
+<p><code>MATCH p=(a)-[:REL<em> SHORTEST]-&gt;(b)</code> + <code>UNWIND nodes(p)</code>, <code>CALL table_info(&#39;X&#39;) RETURN </em></code>,</p>
+<p><code>CALL show_tables() RETURN *</code>, <code>kuzu.Database(path, read_only=True)</code> (запись → RuntimeError),</p>
+<p><code>res.get_column_names()</code>.</p>
+<br>
+<p><strong>Слои защиты от записи:</strong> (1) фильтр запрещённых слов в <code>assert_readonly</code>;</p>
+<p>(2) открытие базы в режиме <code>read_only=True</code>.</p>
+<br>
+<p><strong>Кириллица:</strong> <code>sys.stdout.reconfigure(encoding=&quot;utf-8&quot;, errors=&quot;replace&quot;)</code> в начале</p>
+<p><code>main()</code> — иначе консоль cp1251 гасит русские названия документов.</p>
+<br>
+<h2>Стартовые команды</h2>
+<br>
+<pre>
+dotnet build C:\AIS\AI\Prod\services\Katalog\Katalog.sln -c Release
+
+powershell -NoLogo -Command &quot;&amp; &#39;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&#39; search &#39;инкрементальное сканирование&#39; --limit 8&quot;
+
+powershell -NoLogo -Command &quot;&amp; &#39;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&#39; search &#39;как обновить каталог&#39; --semantic --limit 5&quot;
+
+powershell -NoLogo -Command &quot;&amp; &#39;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&#39; embed&quot;
+
+powershell -NoLogo -Command &quot;&amp; &#39;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&#39; help&quot;
+
+
+
+powershell -NoLogo -Command &quot;&amp; &#39;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&#39; graph build&quot;
+
+powershell -NoLogo -Command &quot;&amp; &#39;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&#39; graph stats&quot;
+
+powershell -NoLogo -Command &quot;&amp; &#39;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&#39; graph demo&quot;
+
+powershell -NoLogo -Command &quot;&amp; &#39;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&#39; graph neighbors 240&quot;
+
+powershell -NoLogo -Command &quot;&amp; &#39;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&#39; graph query &#39;MATCH (d:Doc)-[:LOCATED_IN]-&gt;(dir:Dir) WHERE d.is_current = true AND d.is_noise = false AND d.is_archived = false RETURN dir.path, count(*) AS n ORDER BY n DESC LIMIT 5&#39;&quot;
+
+</pre>
+<br>
+<h2>Правила окружения</h2>
+<br>
+<p>- Инструменты — только C# или Python; создание <code>.ps1</code> запрещено (антивирус удаляет скрипты).</p>
+<p>- Проверка содержимого файлов — только через Read tool (PowerShell гасит кириллицу).</p>
+<p>- После исправления бага — знание в MCP (<code>ais-catalog_save_knowledge</code>).</p>
+<p>- bash tool (shell) съедает <code>$_</code> и переменные вида <code>$k</code> внутри <code>powershell -Command</code> —</p>
+<p>  писать команды без переменных, длинные пути повторять явно.</p>
+<p>- Информационные файлы задачи — <code>C:\AIS\1 Release\&lt;задача&gt;\Describe\</code>, исполняемые —</p>
+<p>  <code>C:\AIS\AI\Prod\&lt;задача&gt;\Script\</code>.</p>
+<br>
+<h2>Stage 6 — GBrain MCP-память OpenCode (15.10.2026, знание `opencode-mcp` id=159)</h2>
+<br>
+<p><strong>Что установлено (всё в рабочем состоянии):</strong></p>
+<br>
+<table><tr><th>Компонент</th><th>Где</th><th>Версия</th></tr><tr><td>Bun</td><td><code>C:\AIS\AI\Prod\bin\bun\bun.exe</code> (в user PATH)</td><td>1.4.3</td></tr><tr><td>GBrain CLI</td><td><code>C:\Users\vchaga\.bun\bin\gbrain.exe</code> (в user PATH)</td><td>0.60.243.0</td></tr><tr><td>Мозг (PGLite)</td><td><code>C:\Users\vchaga\.gbrain\brain.pglite</code> (<code>GBRAIN_HOME=C:\Users\vchaga</code>)</td><td>schema v247</td></tr><tr><td>Контент</td><td><code>C:\Users\vchaga\.gbrain\content\9da92c10-c354-4873-a674-3db1fc137076\default</code></td><td>0 pages</td></tr><tr><td>Регистрация MCP</td><td><code>C:\Users\vchaga\.config\opencode\opencode.jsonc</code>, блок <code>mcp.servers.gbrain</code> (<code>type: local</code>, <code>serve --surface full</code>, startup timeout 60 с)</td><td>12-й сервер</td></tr></table>
+<br>
+<p><strong>Режимы (выбор оператора 15.10.2026):</strong> <code>search.mode = conservative</code> (4K токенов, 10 кусков; матрица</p>
+<p>стоимости показана дословно по гайду), <code>memory.auto_writeback = off</code> (автосохранение фактов из бесед</p>
+<p>выключено). Семантика НЕ настроена (<code>--no-embedding</code>, keyless) — только keyword-поиск; деградации</p>
+<p><code>degraded_recall</code> / <code>NO_ENTITY</code> / &#171;duplicate detection degraded&#187; — норма, не баг.</p>
+<br>
+<p><strong>Проверки (пройдены):</strong> remember #1 и #2 (provenance <code>install-check</code>) → <code>recall</code> в <strong>новом</strong> CLI-процессе</p>
+<p>(<code>total=2</code>, персистентность подтверждена) → настоящий MCP smoke-check stdio JSON-RPC (python subprocess):</p>
+<p><code>initialize</code> → gbrain 0.60.243.0; <code>tools/list</code> → <strong>151 инструмент</strong>; <code>tools/call recall</code> → ответ 3919 байт.</p>
+<br>
+<p><strong>Ловушки установки (все зафиксированы в знании id=159):</strong></p>
+<p>- <code>gbrain.exe</code> — bun-обёртка: в PATH нужны <strong>оба</strong> каталога (<code>Prod\bin\bun</code> + <code>~\.bun\bin</code>), иначе</p>
+<p>  <code>serve</code> умирает молча сразу после старта (stderr &#171;bun is not installed in %PATH%&#187;, EOF на stdout).</p>
+<p>  Поэтому обязателен полный перезапуск OpenCode: конфиг и PATH читаются при старте сессии.</p>
+<p>- <code>gbrain doctor --only harness_wiring</code> читает <strong>только</strong> <code>opencode.json</code> и не умеет в <code>opencode.jsonc</code></p>
+<p>  (<code>harness-wiring.ts:131</code>) → warn &#171;registration_unverified&#187; при ручной записи в jsonc — ограничение</p>
+<p>  самой проверки, а не поломка регистрации (OpenCode мержит оба файла).</p>
+<p>- <code>gbrain bootstrap hooks --harness opencode --no-hooks</code> здесь неприменим — падает с</p>
+<p>  &#171;not an agent workspace (agent.json absent)&#187; (требует agent workspace полного личного агента).</p>
+<p>- bun блокировал postinstall gbrain → закрыто командой <code>bun pm trust gbrain</code> из каталога</p>
+<p>  глобальной установки <code>C:\Users\vchaga\.bun\install\global</code>.</p>
+<p>- PGLite = один процесс на базу: второй живой <code>gbrain serve</code> (второе окно OpenCode) или CLI-команда</p>
+<p>  во время работы serve падают на локе (исключения <code>sync</code>, <code>sweep --once</code>).</p>
+<p>- В окружении есть <code>ANTHROPIC_API_KEY</code> — init его видит и настраивает expansion/chat &#171;key-aware&#187;,</p>
+<p>  ничего не записывая в config; в conservative режиме expansion выключен.</p>
+<br>
+<p><strong>Оставшийся шаг приёмки:</strong> перезапустить OpenCode → в новой сессии проверить привязку инструментов</p>
+<p>gbrain (recall маркера &#171;gbrain install check&#187;) → <code>gbrain forget 1</code> по согласию оператора.</p>
+<br>
+<h2>Команда продолжения</h2>
+<br>
+<p><strong>&#171;продолжить KATALOG&#187;</strong> — <strong>v1.2 ЗАВЕРШЁН ПОЛНОСТЬЮ 15.10.2026 + KATALOG-CONTEXT 16.10.2026</strong>:</p>
+<p>все 6 этапов ГОТОВЫ (Stage 1-2 кодировка/.md-кэш, Stage 3 FTS5, Stage 4 sqlite-vec + гибрид,</p>
+<p>Stage 5 граф Kuzu на C#, Stage 6 GBrain 0.60.243.0), документация в тройном формате</p>
+<p>(<code>C:\AIS\AI\Prod\docs\katalog-v1.2-polnaya-dokumentaciya.md</code> + .html + .pdf),</p>
+<p><code>C:\AIS\AI\Prod\temp\katalog_smoke\</code> удалена, <code>status</code> MCP-серверов заполнен.</p>
+<p><strong>KATALOG-CONTEXT (16.10.2026):</strong> команда <code>katalog context</code> с режимами <code>--docs</code>/<code>--all</code>,</p>
+<p>строгий поиск <code>--exact</code>/<code>--path</code>, S1–S7 зелёные, автоприёмка 4/4, документация обновлена.</p>
+<p>Единственный хвост — подтверждение привязки gbrain после перезапуска OpenCode</p>
+<p>(в новой сессии: recall маркера &#171;gbrain install check&#187; → <code>gbrain forget 1</code> по согласию</p>
+<p>оператора). Отложено на v1.3: автовычисление <code>status</code>, семантика GBrain, мониторинг ФС.</p>
+<br>
+<h2>Знания MCP</h2>
+<br>
+<p>- <code>opencode-mcp</code> id <strong>155</strong> — баг-фикс <code>Db.cs</code>.</p>
+<p>- <code>ais-catalog</code> id <strong>463</strong>, <strong>464</strong> — устаревшие точки возобновления.</p>
+<p>- <code>ais-catalog</code> id <strong>465</strong> — итог Stage 3 (актуальная сводная запись).</p>
+<p>- <code>ais-catalog</code> id <strong>466</strong> — исправления замечаний A (кэш <code>descriptions</code>) и B (<code>is_archived</code></p>
+<p>  в фильтре поиска); содержит правило &#171;не фильтровать doc только по <code>is_current</code>&#187;.</p>
+<p>- <code>ais-catalog</code> id <strong>467</strong> — полная разведка Stage 4 (пакеты, модель, замеры, корпус).</p>
+<p>- <code>ais-catalog</code> id <strong>469</strong> — 7 проверенных на практике операций <code>vec0</code> + ловушка пулинга</p>
+<p>  соединений Microsoft.Data.Sqlite 6.0.</p>
+<p>- <code>ais-catalog</code> id <strong>471</strong> — баг &#171;проба <code>vec_version()</code> без собственного <code>catch</code> гасит</p>
+<p>  <code>LoadExtension</code>&#187;: корневая причина, исправление, правило для расширений SQLite.</p>
+<p>- <code>ais-catalog</code> id <strong>472</strong> — <strong>сводная запись Stage 4</strong> (код, замеры, 5 ловушек vec0,</p>
+<p>  карта воздействия, точка возобновления). Основная запись этапа.</p>
+<p>- <code>ais-catalog</code> id <strong>475</strong> — Stage 5 на Python (<code>katalog_graph.py</code>): схема графа</p>
+<p>  (6 типов узлов, 9 типов рёбер), счётчики, две ловушки Kuzu 0.11.3.</p>
+<p>- <code>ais-catalog</code> id <strong>482</strong> — <strong>сводная запись Stage 5 на C#</strong> (P/Invoke на C API,</p>
+<p>  3 бага переноса, ловушки C API Kuzu для C#, точка возобновления). Основная запись этапа.</p>
+<p>- <code>opencode-mcp</code> id <strong>159</strong> — <strong>сводная запись Stage 6 (GBrain MCP)</strong>: установка на Windows</p>
+<p>  (Bun 1.4.3 + GBrain 0.60.243.0, PGLite, conservative, writeback off), ручная регистрация</p>
+<p>  в <code>opencode.jsonc</code>, 6 ловушек (bun-обёртка требует bun в PATH, doctor читает только</p>
+<p>  <code>opencode.json</code>, bootstrap требует agent workspace, блокировка postinstall, лок PGLite,</p>
+<p>  <code>ANTHROPIC_API_KEY</code> в окружении), проверки remember/recall/JSON-RPC, точка возобновления.</p>
+<br>
+</body></html>

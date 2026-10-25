@@ -1,12 +1,25 @@
 <Window x:Class="N4.Rudiment.Team.ConflictsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:std2="clr-namespace:N4.Standard2"
         Title="⚠ Противоречия: Согласовано + Используется в АИС"
-        Width="980" Height="520" WindowStartupLocation="CenterOwner" Background="#F5F7FA">
+        Width="980" Height="520" WindowStartupLocation="CenterOwner"
+        WindowStyle="None" AllowsTransparency="False" Topmost="False" ShowInTaskbar="True"
+        Background="#E8ECF0" ResizeMode="CanResize"
+        FontFamily="Segoe UI">
+    <Border CornerRadius="18" Background="#E8ECF0" BorderBrush="#1A3A60" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="40"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <std2:Std2TitleBar Grid.Row="0" Subtitle="Противоречия"/>
+            <Border Grid.Row="1" CornerRadius="0,0,16,16" ClipToBounds="True">
+
     <DockPanel Margin="8">
-        <Border DockPanel.Dock="Top" Background="#1A3A60" Padding="8" CornerRadius="4">
+        <Border DockPanel.Dock="Top" Background="#D8E2EC" Padding="8" CornerRadius="4">
             <TextBlock x:Name="TitleText" Text="Противоречия: статус «Согласовано» (рудимент) + «Используется в АИС»"
-                       Foreground="White" FontSize="15" FontWeight="Bold"/>
+                       Foreground="#1A3A60" FontSize="15" FontWeight="Bold"/>
         </Border>
 
         <Border DockPanel.Dock="Top" Background="#E8EDF3" Padding="6" BorderBrush="#D0D8E0" BorderThickness="0,0,0,1">
@@ -46,4 +59,8 @@
             </DataGrid.Columns>
         </DataGrid>
     </DockPanel>
+
+            </Border>
+        </Grid>
+    </Border>
 </Window>

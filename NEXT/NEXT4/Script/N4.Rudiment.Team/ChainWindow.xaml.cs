@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -24,6 +26,11 @@ namespace N4.Rudiment.Team
                            Action<string> editObject = null)
         {
             InitializeComponent();
+            // СТАНДАРТ2 §4.1: овальные края безрамочного НЕпрозрачного окна —
+            // CreateRoundRectRgn + SetWindowRgn (регион окна) и отключение рамки DWM
+            // (DWMWA_NCRENDERING_POLICY = DWMNCRP_DISABLED). Повторный вызов безопасен.
+            N4.Standard2.Std2Chrome.Apply(this);
+
             _confirmedSetRef = confirmedSet;
             _objName = objName;
             _incoming = incoming ?? new List<SourcesWindow.SourceItem>();
@@ -56,6 +63,40 @@ namespace N4.Rudiment.Team
         {
             try { _editObject?.Invoke(_objName); }
             catch (Exception ex) { MessageBox.Show($"Ошибка редактирования:\n{ex.Message}", "Цепочка", MessageBoxButton.OK, MessageBoxImage.Error); }
+        }
+
+        // Контекст таблицы: строгое совпадение имени по БД/wiki/Jira/коду (N4.Next4Tools.exe context).
+        void ContextTable_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var exe = @"C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Next4Tools\bin\Release\net6.0\N4.Next4Tools.exe";
+                if (!System.IO.File.Exists(exe))
+                {
+                    MessageBox.Show("Не найден N4.Next4Tools.exe:\n" + exe, "Контекст таблицы", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                var dir = System.IO.Path.Combine(@"C:\AIS\AI\Prod\NEXT\NEXT4\temp", "context");
+                System.IO.Directory.CreateDirectory(dir);
+                var invalid = System.IO.Path.GetInvalidFileNameChars();
+                var safe = new string(_objName.Select(c => invalid.Contains(c) ? '_' : c).ToArray());
+                var outFile = System.IO.Path.Combine(dir, "КОНТЕКСТ_" + safe + ".txt");
+                var psi = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true };
+                psi.ArgumentList.Add("context");
+                psi.ArgumentList.Add(_objName);
+                psi.ArgumentList.Add("--out");
+                psi.ArgumentList.Add(outFile);
+                var p = Process.Start(psi);
+                if (p != null) p.WaitForExit(180000);
+                if (System.IO.File.Exists(outFile))
+                    Process.Start(new ProcessStartInfo(outFile) { UseShellExecute = true });
+                else
+                    MessageBox.Show("Не удалось сформировать контекст для " + _objName, "Контекст таблицы", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка: " + ex.Message, "Контекст таблицы", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         // Двойной клик по строке вкладки «Источник» или «Состав» — цепочка для указанного объекта.

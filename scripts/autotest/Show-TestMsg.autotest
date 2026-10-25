@@ -1,0 +1,23 @@
+# Show-TestMsg — сценарий автотеста (СТАНДАРТ3, GOVT-02 §4)
+# Запуск: Show-TestMsg.exe --autotest "<этот файл>"
+# Этап 1: открытие
+log проверка открытия
+assert_log INFO=Window constructed
+assert_log INFO=Loaded 3 rows
+assert_visible btnOk
+assert_visible btnCancel
+assert_visible cmbField
+assert_rows 3
+# Этап 2: новая функциональность
+set_text значение
+assert_text txtField=значение
+set_pwd секрет
+assert_file C:\AIS\AI\Prod\scripts\Show-TestMsg.exe
+click ok
+wait 700
+assert_log CLICK=ok
+# Этап 3: регрессия (базовые функции не сломаны)
+resize 640,520
+assert_visible pb1
+assert_visible pb2
+assert_exit 0

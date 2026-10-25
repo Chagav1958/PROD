@@ -20,3 +20,12 @@ NEXT/NEXT4/Script/N4.Rudiment.Team/MainWindow.xaml
 # Ложные срабатывания пре-коммит-хука 07.10.2026: сопоставления команд и база описаний каталога
 config/katalog.rules.json
 docs/katalog.json
+
+# Setup-Secrets / сервисные манифесты: version.json содержит SHA-256 хеши файлов (64 hex)
+# — ложное срабатывание сканера секретов (25.10.2026, VISUALHUB-UI/GITHUB)
+scripts/SetupSecrets/version.json
+**/version.json
+
+# OpenCodeRecovery/known-good: manifest.json содержит SHA-256 хеши файлов (64 hex)
+# — ложное срабатывание сканера (25.10.2026)
+scripts/OpenCodeRecovery/known-good/manifest.json

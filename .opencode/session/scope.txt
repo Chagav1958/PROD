@@ -1,6 +1,9 @@
-C:\AIS\AI\Prod\bin
+C:\AIS\AI\Prod
+C:\AIS\AI\Service
+C:\AIS\AI\mcp-proxy
+C:\Users\vchaga\Desktop\AI
 C:\Users\vchaga\Desktop\ПРОД
-C:\AIS\AI\Prod\temp
-C:\AIS\AI\Prod\rules
-C:\AIS\AI\Prod\AGENTS.md
-C:\AIS\1 Release\SYBASE-19922\
+C:\Users\vchaga\.config\opencode
+C:\Users\vchaga\.cursor
+C:\Users\vchaga\.claude
+C:\Users\vchaga\.claude.json

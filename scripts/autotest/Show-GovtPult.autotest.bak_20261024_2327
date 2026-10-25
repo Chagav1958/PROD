@@ -1,0 +1,84 @@
+# Show-GovtPult — сценарий автотеста (СТАНДАРТ3, GOVT-02 §4)
+# Запуск: Show-GovtPult.exe --autotest "<этот файл>"
+# Этап 1: открытие (шапка, табы, статус-бар)
+log проверка открытия
+assert_log INFO=window_loaded
+assert_visible BtnMin
+assert_visible BtnMax
+assert_visible BtnClose
+assert_visible MainTabs
+assert_visible TxtStatus
+# Этап 2: новая функциональность (вкладка «Мои задания», поле ввода)
+select_tab 10
+wait 300
+assert_visible TxtRemark
+assert_visible BtnAddTask
+assert_visible BtnRefresh
+assert_visible BtnStartProcessing
+click BtnRefresh
+wait 300
+set_text TxtRemark=Тест автотеста
+assert_text TxtRemark=Тест автотеста
+# Замечание 1 (23.10.2026): текст замечания в таблице «Мои задания» можно выделять и копировать
+assert_task_cell_copy
+# Замечание 4 (23.10.2026): текущая строка — светло-голубая, выделение мышью — чуть темнее (СТАНДАРТ2 §8)
+assert_table_colors
+# Замечание 14 (24.10.2026): в таблицах выделяются несколько полей в разных строках и копируются;
+# любой информационный текст — копируемый
+assert_grid_copy
+assert_grid_cells_copy
+assert_fields_copy
+# Этап 2б: окно документов — таб 0 (GOVT): «Стандарты GOVT» (docs)
+select_tab 0
+wait 300
+run_action 0 0
+wait 3500
+# Замечание 8 (23.10.2026): окно документов больше не дочернее — Owner не назначается
+assert_owned_windows 0
+# Замечание 9: собственная шапка СТАНДАРТ2 (3D-заголовок), а не системная рамка
+assert_any_element TxtTitle
+# Замечание 4: сплиттер между левой и правой панелями
+assert_any_element SplitDocs
+# Замечание 5: поиск контекста для обоих окон + строгий поиск (checkbox)
+assert_any_element TxtSearchDocs
+assert_any_element ChkStrictDocs
+assert_any_element TxtSearchDoc
+assert_any_element ChkStrictDoc
+assert_any_element TxtSearchInfo
+# Замечание 2: видны только табы с реально существующими файлами форматов
+assert_doc_tabs
+assert_doc_rules
+# Замечание 1 (доп., 23.10.2026): окно документов физически скруглено (регион окна), а не только рамка Border
+assert_doc_rounded
+# Замечание 2 (доп., 23.10.2026): контекст поиска из левой панели заменяет старый контекст правой
+assert_doc_mirror
+# Замечание 3 (доп., 23.10.2026): поиск в левой панели идёт по всему тексту документа
+assert_doc_leftsearch
+wait 1500
+# Замечание 3: содержимое выбранного таба загружено сразу, без действий пользователя
+assert_doc_instant
+# Замечание 5: поиск по тексту документа (md-таб) и поиск по перечню документов
+doc_tab md
+wait 2500
+doc_search_title
+wait 1500
+assert_doc_search Найдено
+doc_filter Стандарт
+wait 300
+assert_doc_filter 1
+doc_filter ЫЫЫЫ
+wait 300
+assert_doc_filter 0
+doc_filter
+wait 300
+assert_doc_filter 5
+# Этап 2в: окно-таблица (table) — остаётся дочерним окном пульта
+run_action 0 1
+wait 800
+assert_owned_windows 1
+# Этап 3: регрессия (базовые функции не сломаны)
+resize 1120,760
+move 120,120
+assert_visible MainTabs
+assert_file C:\AIS\AI\Prod\scripts\Show-GovtPult-CS\bin\Release\net6.0-windows\Show-GovtPult.exe
+assert_exit 0

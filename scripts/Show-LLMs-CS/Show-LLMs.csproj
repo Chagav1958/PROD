@@ -17,4 +17,11 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="6.0.16" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Переопределяем глобальную переменную DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
+         (она стоит в HKCU\Environment и ломает WPF: CultureInfo("en") падает,
+         FontCache.MajorLanguages не инициализируется). Явно отключаем invariant-режим
+         только для этого приложения, не трогая глобальную настройку. -->
+    <RuntimeHostConfigurationOption Include="System.Globalization.Invariant" Value="false" />
+  </ItemGroup>
 </Project>

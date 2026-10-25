@@ -1,4 +1,4 @@
-﻿# Проект AIS Release Preparation — Главный том документации
+# Проект AIS Release Preparation — Главный том документации
 
 > **Версия:** 1.1 от 23.09.2026
 > **Назначение:** единая точка входа в документацию проекта. Содержит указатели на все сервисы, объекты, правила, MCP-сервера, плагины и подсистемы.
@@ -27,8 +27,8 @@
 |--------|------|-----------|-------------|
 | **МОРДА2** (СТАНДАРТ2) | `bin\Prod-GUI_STANDART2.ps1` | Главное окно подготовки релизов (19 операций) | [morda2.html](services/morda2.html) + [.pdf](services/morda2.pdf) |
 | **DLLM** | `scripts\Show-LLMs.exe` | Диалоговое окно управления LLM-моделями (C#, данные из `config\llm_models.json`) | [dllm.md](services/dllm.md) |
-| **TaskPlan** | `scripts\Show-TaskPlanGUI.ps1` | Планировщик задач с WPF-интерфейсом | `services/taskplan.md` (планируется) |
-| **ПРОДОБР** | `scripts\Show-ProdObr-GUI.ps1` | Мониторинг обработки задач с прогресс-барами | `services/prodobr.md` (планируется) |
+| **TaskPlan** | `scripts\Show-TaskPlanGUI.pyw` | Планировщик задач с WPF-интерфейсом | `services/taskplan.md` (планируется) |
+| **ПРОДОБР** | `scripts\Show-ProdObr-GUI.py` | Мониторинг обработки задач с прогресс-барами | `services/prodobr.md` (планируется) |
 | **ObjectInfo** | `bin\Show-ObjectInfo.bat` | Справочник объектов PB/SQL с зависимостями | `services/objinfo.md` (планируется) |
 
 ### 2.2. Сервисы выгрузки

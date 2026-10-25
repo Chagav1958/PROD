@@ -145,6 +145,10 @@
                     </Rectangle>
                     <!-- глянцевый блик сверху (объём) -->
                     <Rectangle Height="4" VerticalAlignment="Top" Margin="2,1,2,0" RadiusX="2" RadiusY="2" Fill="#3FFFFFFF"/>
+                    <!-- нет данных о лимите — полоса серая с меткой «н/д» -->
+                    <TextBlock Text="н/д" FontSize="9" Foreground="#80606060"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{Binding QuotaUnknown, Converter={StaticResource BoolToVis}}"/>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -235,9 +239,28 @@
                                         </DataGridTemplateColumn.Header>
                                     </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="PB" Binding="{Binding PbRating}" Width="34" ElementStyle="{StaticResource CellCenter}"/>
-                                    <DataGridTextColumn Header="SQL" Binding="{Binding SqlRating}" Width="34" ElementStyle="{StaticResource CellCenter}"/>
-                                    <DataGridTextColumn Header="PROD" Binding="{Binding ProdUsage}" Width="42" ElementStyle="{StaticResource CellCenter}"/>
-                                    <DataGridTextColumn Header="Цена" Binding="{Binding Price}" Width="100"/>
+                                    <DataGridTemplateColumn Header="Цена ($/1M)" Width="120" SortMemberPath="PriceText">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding PriceText}" VerticalAlignment="Center" ToolTip="{Binding PriceTooltip}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Запрос ($)" Width="150" SortMemberPath="RequestCostNeutral">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding RequestCostDisplay}" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="{Binding RequestCostTooltip}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Остаток" Width="150" SortMemberPath="QuotaUsedPercent" CellTemplate="{StaticResource QuotaBarTemplate}"/>
+                                    <DataGridTemplateColumn Header="Эффект." Width="170" SortMemberPath="Efficiency">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding EfficiencyDisplay}" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="{Binding EfficiencyTooltip}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="Лимиты" Binding="{Binding Limit}" Width="110"/>
                                     <DataGridTextColumn Header="Мощность" Binding="{Binding Intelligence}" Width="220"/>
                                     <DataGridTextColumn Header="Рассуждение" Binding="{Binding Reasoning}" Width="110"/>
@@ -250,7 +273,13 @@
                                     <DataGridTextColumn Header="Статус" Binding="{Binding Available}" Width="105"/>
                                     <DataGridTextColumn Header="Проверено" Binding="{Binding LastTested}" Width="95"/>
                                     <DataGridTextColumn Header="Причина" Binding="{Binding Reason}" Width="320"/>
-                                    <DataGridTemplateColumn x:Name="colQuotaAv" Header="Остаток" Width="150" SortMemberPath="QuotaUsedPercent" CellTemplate="{StaticResource QuotaBarTemplate}"/>
+                                    <DataGridTemplateColumn Header="Режимы" Width="135" SortMemberPath="Modes">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Modes}" VerticalAlignment="Center" ToolTip="{Binding ModesTooltip}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
                                     <DataGridTemplateColumn x:Name="colAccountAv" Header="Аккаунт" Width="170" SortMemberPath="Account">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate><TextBox Style="{StaticResource CellCopy}" Text="{Binding Account, Mode=OneWay}" ToolTip="{Binding Account}"/></DataTemplate>
@@ -304,9 +333,28 @@
                                         </DataGridTemplateColumn.Header>
                                     </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="PB" Binding="{Binding PbRating}" Width="34" ElementStyle="{StaticResource CellCenter}"/>
-                                    <DataGridTextColumn Header="SQL" Binding="{Binding SqlRating}" Width="34" ElementStyle="{StaticResource CellCenter}"/>
-                                    <DataGridTextColumn Header="PROD" Binding="{Binding ProdUsage}" Width="42" ElementStyle="{StaticResource CellCenter}"/>
-                                    <DataGridTextColumn Header="Цена" Binding="{Binding Price}" Width="100"/>
+                                    <DataGridTemplateColumn Header="Цена ($/1M)" Width="120" SortMemberPath="PriceText">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding PriceText}" VerticalAlignment="Center" ToolTip="{Binding PriceTooltip}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Запрос ($)" Width="150" SortMemberPath="RequestCostNeutral">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding RequestCostDisplay}" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="{Binding RequestCostTooltip}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Остаток" Width="150" SortMemberPath="QuotaUsedPercent" CellTemplate="{StaticResource QuotaBarTemplate}"/>
+                                    <DataGridTemplateColumn Header="Эффект." Width="170" SortMemberPath="Efficiency">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding EfficiencyDisplay}" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="{Binding EfficiencyTooltip}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="Лимиты" Binding="{Binding Limit}" Width="110"/>
                                     <DataGridTextColumn Header="Мощность" Binding="{Binding Intelligence}" Width="220"/>
                                     <DataGridTextColumn Header="Рассуждение" Binding="{Binding Reasoning}" Width="110"/>
@@ -319,7 +367,13 @@
                                     <DataGridTextColumn Header="Статус" Binding="{Binding Available}" Width="105"/>
                                     <DataGridTextColumn Header="Проверено" Binding="{Binding LastTested}" Width="95"/>
                                     <DataGridTextColumn Header="Причина" Binding="{Binding Reason}" Width="320"/>
-                                    <DataGridTemplateColumn x:Name="colQuotaAll" Header="Остаток" Width="150" SortMemberPath="QuotaUsedPercent" CellTemplate="{StaticResource QuotaBarTemplate}"/>
+                                    <DataGridTemplateColumn Header="Режимы" Width="135" SortMemberPath="Modes">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Modes}" VerticalAlignment="Center" ToolTip="{Binding ModesTooltip}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
                                     <DataGridTemplateColumn x:Name="colAccountAll" Header="Аккаунт" Width="170" SortMemberPath="Account">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate><TextBox Style="{StaticResource CellCopy}" Text="{Binding Account, Mode=OneWay}" ToolTip="{Binding Account}"/></DataTemplate>

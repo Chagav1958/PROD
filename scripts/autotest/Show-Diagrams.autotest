@@ -1,0 +1,28 @@
+# Show-Diagrams — сценарий автотеста (СТАНДАРТ3, GOVT-02 §4)
+# Запуск: Show-Diagrams.exe --autotest "<этот файл>"
+# Этап 1: открытие
+log проверка открытия
+assert_log INFO=Window constructed
+assert_log INFO=Built 6 tabs
+assert_visible txtSearch
+assert_visible tabControl
+assert_visible btnRefresh
+assert_visible btnOpenFolder
+assert_visible btnClose
+assert_visible btnMinimize
+assert_visible btnMaximize
+assert_visible btnCloseTitle
+assert_rows 6
+# Этап 2: новая функциональность (поиск и обновление)
+set_search module
+wait 500
+assert_text txtSearch=module
+click refresh
+wait 500
+assert_log CLICK=refresh
+assert_log SEARCH=filter='module'
+# Этап 3: регрессия (базовые функции не сломаны)
+resize 800,600
+assert_visible btnRefresh
+assert_file C:\AIS\AI\Prod\scripts\Show-Diagrams.exe
+assert_exit 0

@@ -28,6 +28,11 @@ namespace N4.Rudiment.Team
         public UpdateWindow(string taskFile)
         {
             InitializeComponent();
+            // СТАНДАРТ2 §4.1: овальные края безрамочного НЕпрозрачного окна —
+            // CreateRoundRectRgn + SetWindowRgn (регион окна) и отключение рамки DWM
+            // (DWMWA_NCRENDERING_POLICY = DWMNCRP_DISABLED). Повторный вызов безопасен.
+            N4.Standard2.Std2Chrome.Apply(this);
+
             _taskFile = taskFile;
             StepsList.ItemsSource = _steps;
             Loaded += async (s, e) => await RunAsync();

@@ -1,2 +1,10 @@
 @echo off
-start "" powershell -NoLogo -ExecutionPolicy RemoteSigned -File "%~dp0Prod-GUI.ps1" %*
+rem GOVT-13: C# MORDA (СТАНДАРТ3) вместо Prod-GUI.ps1
+rem Журнал: C:\AIS\AI\Prod\logs\do\МОРДА\ (через do_common)
+set "EXE=C:\AIS\AI\Prod\bin\MORDA2_CSharp\MORDA2.exe"
+if not exist "%EXE%" (
+    echo Не найден %EXE%
+    pause
+    exit /b 1
+)
+start "" "%EXE%" --morda1 %*

@@ -1,0 +1,546 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>katalog-v1.2-polnaya-dokumentaciya</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>KATALOG v1.2 — полная документация</h1>
+<br>
+<p><strong>Дата:</strong> 15.10.2026</p>
+<p><strong>Проект:</strong> <code>C:\AIS\AI\Prod\services\Katalog</code></p>
+<p><strong>Технология:</strong> C# / .NET 6.0 (WPF + CLI), SQLite (Microsoft.Data.Sqlite 6.0.0), sqlite-vec, ONNX Runtime, Kuzu 0.11.3</p>
+<p><strong>Статус:</strong> все 6 этапов плана v1.2 <strong>ГОТОВЫ</strong>; проект принят, эксплуатируется</p>
+<br>
+<p>Документ объединяет всю документацию KATALOG v1.2: назначение, архитектуру, все шесть</p>
+<p>этапов плана, команды, хранилище, известные ловушки и регламент эксплуатации.</p>
+<p>Файл состояния для рабочих сессий:</p>
+<p><a href="file:///C:/AIS/AI/Prod/docs/katalog-stage3-resume.md"><code>C:\AIS\AI\Prod\docs\katalog-stage3-resume.md</code></a>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>1. Обзор</h2>
+<br>
+<p>KATALOG — автоматический каталог всех проектов, документации и сервисов в <code>C:\AIS\AI</code></p>
+<p>с оценкой состояния и рекомендациями по наведению порядка. Сканирует файловую систему,</p>
+<p>классифицирует сущности (проекты, сервисы, MCP-серверы, документация, архив, временное),</p>
+<p>извлекает заголовки и описания из самих файлов, предоставляет поиск и граф связей.</p>
+<br>
+<p><strong>История версий:</strong></p>
+<br>
+<table><tr><th>Версия</th><th>Что сделано</th></tr><tr><td>v1.0</td><td>Базовый каталог: сканирование, классификация, WPF-интерфейс, CLI, экспорт HTML/JSON/MD</td></tr><tr><td>v1.1</td><td>Защита от антивирусной атаки (снапшоты, наблюдатель KES, триггер-токены)</td></tr><tr><td><strong>v1.2</strong></td><td><strong>Шесть этапов: кодировка+sanitize, .md-кэш, полнотекстовый поиск FTS5, семантический поиск sqlite-vec, граф Kuzu на C#, GBrain MCP-память</strong></td></tr></table>
+<br>
+<p><strong>Причина v1.2:</strong> антивирус (Kaspersky Endpoint Security 12.10) удалял JSON-кэш</p>
+<p><code>data\descriptions\</code> по содержимому (детект <code>HEUR:Trojan.PowerShell.Obfus.b</code>): хеш-имена</p>
+<p>файлов + массовая запись + команды в тексте описаний = &#171;файлы с контекстом&#187; под удаление.</p>
+<p>Решение — этапы 1–2 (кодировка, sanitize, Markdown-формат), устойчивость данных дополнена</p>
+<p>снапшотами (R6) и наблюдателем KES (R7/R8).</p>
+<br>
+<p><strong>Архитектура:</strong></p>
+<br>
+<pre>
+C:\AIS\AI\Prod\services\Katalog\
+
+├── Katalog.sln
+
+├── Katalog.Core\       — библиотека (Scanner, Db, Assessor, Exporter, CatalogService,
+
+│                         DescriptionCache, Embedder, Graph\* — Kuzu на C#)
+
+├── Katalog.Cli\        — консольный CLI (katalog.exe)
+
+├── Katalog.App\        — WPF-приложение (Katalog.exe)
+
+├── scripts\            — katalog_graph.py (Python-эталон Stage 5 для сверки)
+
+└── data\               — catalog.db (SQLite), catalog.kuzu (граф), descriptions\,
+
+                          models\, graph_csv\, overrides.json
+
+</pre>
+<br>
+<p>---</p>
+<br>
+<h2>2. Сводная таблица этапов v1.2</h2>
+<br>
+<table><tr><th>№</th><th>Этап</th><th>Итог</th><th>Дата</th></tr><tr><td>1</td><td>Кодировка + sanitize (<code>DescriptionCache.cs</code>)</td><td><strong>ГОТОВО</strong> — AV-атака устранена, сборка 0 ошибок</td><td>13.10.2026</td></tr><tr><td>2</td><td>.md-кэш описаний с YAML frontmatter</td><td><strong>ГОТОВО</strong> — 13 579 файлов <code>.md</code>, кракозябр 0</td><td>13.10.2026</td></tr><tr><td>3</td><td>Полнотекстовый поиск SQLite FTS5 (<code>katalog search</code>)</td><td><strong>ГОТОВО</strong> — проверено на реальной БД, 10 мс на запрос</td><td>14.10.2026</td></tr><tr><td>4</td><td>Семантический поиск sqlite-vec + гибрид RRF (<code>embed</code>, <code>--semantic</code>, <code>--hybrid</code>)</td><td><strong>ГОТОВО</strong> — 41 074 вектора, мультиязычная fp16-модель</td><td>14.10.2026</td></tr><tr><td>5</td><td>Граф связей Kuzu на C# (P/Invoke)</td><td><strong>ГОТОВО</strong> — 146 557 узлов, 329 282 ребра, 60,6 МБ</td><td>14–15.10.2026</td></tr><tr><td>6</td><td>GBrain MCP-память OpenCode</td><td><strong>ГОТОВО</strong> — GBrain 0.60.243.0, мозг PGLite, 151 инструмент MCP</td><td>15.10.2026</td></tr><tr><td>—</td><td>Документация (этот документ, md+html+pdf)</td><td><strong>ГОТОВО</strong></td><td>15.10.2026</td></tr><tr><td>—</td><td>Смоук-папка <code>C:\AIS\AI\Prod\temp\katalog_smoke\</code></td><td><strong>удалена</strong> (96 файлов артефактов сборки, 15.10.2026)</td><td>15.10.2026</td></tr><tr><td>—</td><td><code>status</code> MCP-серверов в <code>catalog.db</code></td><td><strong>проставлен <code>active</code></strong> для работающих (Orchestrator, sybase-docs, wiki)</td><td>15.10.2026</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>3. Этап 1 — кодировка и sanitize</h2>
+<br>
+<p><strong>Файл:</strong> <code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\DescriptionCache.cs</code></p>
+<br>
+<p><strong>Решённые проблемы:</strong></p>
+<br>
+<p>1. <strong>Кодировка.</strong> <code>ReadTextSmart</code> определяет кодировку файла последовательно:</p>
+<p>   BOM → UTF-8 → CP1251 (fallback). Файлы без BOM на CP1251 (например</p>
+<p>   <code>C:\AIS\AI\MCP_EWS\AGENTS.md</code>) больше не читаются как UTF-8 → нет двойной</p>
+<p>   кодировки → нет &#171;битых&#187; JSON-файлов, детектируемых антивирусом.</p>
+<p>2. <strong>Триггер-токены KES.</strong> <code>Sanitize()</code> заменяет исполняемые конструкции</p>
+<p>   (<code>IEX</code>, <code>FromBase64String</code>, <code>-ExecutionPolicy Bypass</code>, <code>Start-Process</code>,</p>
+<p>   <code>-WindowStyle hidden</code> и др.) на безопасный плейсхолдер &#171;см. исходник&#187;.</p>
+<p>   Список триггеров — единый, общий для C# и Python:</p>
+<p>   <code>C:\AIS\AI\Prod\config\trigger_tokens.txt</code>. <code>Sanitize</code> вызывается в <code>Save()</code></p>
+<p>   для <code>Short</code> и <code>Topic</code>, а также в <code>ExtractMcp</code> — в кэше не хранятся команды</p>
+<p>   запуска MCP-серверов (читаются из <code>.mcp.json</code> на лету в UI).</p>
+<p>3. <strong><code>.editorconfig</code></strong> создан в <code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\.editorconfig</code></p>
+<p>   (<code>charset = utf-8</code>, <code>insert_final_newline = true</code>).</p>
+<br>
+<p><strong>Приёмка:</strong> сборка <code>Katalog.sln</code> — 0 ошибок; <code>katalog update --full</code> — файлы кэша</p>
+<p>≤ 600 байт, кракозябр 0; антивирус больше не триггерит на <code>data\descriptions\</code>.</p>
+<br>
+<p><strong>Аудит триггеров:</strong> <code>python C:\AIS\AI\Prod\scripts\trigger-audit.py</code> (сухой прогон),</p>
+<p><code>--write</code> (перезапись). Последний полный прогон: 8 237 файлов, остаток триггеров <strong>0</strong>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>4. Этап 2 — .md-кэш с YAML frontmatter</h2>
+<br>
+<p><strong>Файл:</strong> тот же <code>DescriptionCache.cs</code></p>
+<br>
+<p><strong>Что изменено:</strong></p>
+<br>
+<table><tr><th>Метод</th><th>Было</th><th>Стало</th></tr><tr><td><code>PathFor</code></td><td><code>{prefix}_{HashKey(key)}.json</code></td><td>человекочитаемое имя <code>{prefix}_{SafeName(key)}_{хэш8}.md</code></td></tr><tr><td><code>SafeName</code></td><td>отсутствовал</td><td>очистка имени от недопустимых символов Windows, обрезка до 80 символов</td></tr><tr><td><code>Save</code></td><td>JSON-запись</td><td>Markdown: YAML frontmatter (<code>---</code> … <code>---</code>: key, source, updated_at) + заголовок <code># Title</code> + тело описания</td></tr><tr><td><code>Load</code></td><td>JSON-чтение</td><td>парсинг frontmatter по разделителям <code>---</code>, тема из <code># Заголовок</code>, тело — оставшиеся строки</td></tr></table>
+<br>
+<p><strong>Результат:</strong> 13 579 файлов <code>C:\AIS\AI\Prod\services\Katalog\data\descriptions\*.md</code></p>
+<p>— это <strong>производный кэш</strong>, восстанавливаемый командой <code>katalog update</code> (инкрементально)</p>
+<p>или <code>katalog update --full</code> (автоснапшот → очистка → полная регенерация). Потеря файлов</p>
+<p>кэша не критична (устойчивость данных R4).</p>
+<br>
+<p>---</p>
+<br>
+<h2>5. Этап 3 — полнотекстовый поиск FTS5</h2>
+<br>
+<p><strong>Файлы:</strong></p>
+<p><code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\Db.cs</code>,</p>
+<p><code>C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\Program.cs</code></p>
+<br>
+<p><strong>Схема:</strong> автономные FTS5-таблицы <code>entity_fts</code>, <code>doc_fts</code>, <code>service_fts</code> с</p>
+<p>триггерами синхронизации. Поиск — подзапрос с <code>bm25</code>-скорингом и <code>snippet</code>,</p>
+<p>затем <code>JOIN</code> по <code>id</code>:</p>
+<br>
+<pre>
+SELECT rowid AS rid, snippet(doc_fts, N, &#39;&#171;&#39;, &#39;&#187;&#39;, &#39;…&#39;, 16) AS snip,
+
+       bm25(doc_fts) AS sc FROM doc_fts WHERE doc_fts MATCH $q
+
+</pre>
+<br>
+<p><strong>Публичный API:</strong> <code>Db.Search(query, limit = 20, scope = &quot;all&quot;, includeNoise = false)</code></p>
+<p>→ класс <code>SearchHit</code> (<code>Scope</code>, <code>Id</code>, <code>Key</code>, <code>Title</code>, <code>Path</code>, <code>Snippet</code>, <code>Score</code>).</p>
+<br>
+<p><strong>Разбор запроса (<code>FtsAttempts</code>):</strong> слова (только буквы/цифры, длина ≥ 2) закавычены</p>
+<p>как фразы — защита от <code>AND</code>/<code>OR</code>/<code>NOT</code>/<code>NEAR</code> и символов <code>:</code> <code>^</code> <code>*</code> <code>-</code>. Варианты</p>
+<p>поиска <code>prefAnd</code>, <code>prefOr</code>, <code>exactOr</code>, <code>exactAnd</code> — берётся первый, давший находки.</p>
+<p>Префиксная компенсация отсутствия морфологии в FTS5: слово короче 4 букв — точное,</p>
+<p>иначе отсекается 3 символа и добавляется <code><em></code> (&#171;сканирования&#187; → &#171;сканирова&#187;</em>).</p>
+<br>
+<p><strong>Фильтр актуальности (правило <code>doc</code>, обязательное!):</strong></p>
+<br>
+<table><tr><th>Зона</th><th>Условие</th></tr><tr><td>Актуально</td><td><code>is_current = 1 AND is_noise = 0 AND is_archived = 0</code></td></tr><tr><td>Шум</td><td><code>is_noise = 1</code></td></tr><tr><td>Архив</td><td><code>is_archived = 1</code></td></tr></table>
+<br>
+<p><strong>Никогда не фильтровать только по <code>is_current</code></strong> — у архивных документов</p>
+<p><code>is_current = 1</code> при <code>is_archived = 1</code> (баг пойман 14.10.2026, знание <code>ais-catalog</code> id=466).</p>
+<br>
+<p><strong>Исправленные замечания этапа:</strong></p>
+<br>
+<p>- <strong>Замечание A:</strong> каталог индексировал собственный кэш <code>data\descriptions\</code> (24 126 дублей).</p>
+<p>  В <code>Scanner.cs</code> добавлен <code>IsOwnCacheDir</code> — проверка по <strong>полному пути</strong> к</p>
+<p>  <code>DescriptionCache.CacheDir</code>, а не по имени папки в <code>ExcludedDirs</code> (папка <code>descriptions</code></p>
+<p>  может быть и у обычного проекта).</p>
+<p>- <strong>Замечание B:</strong> архив не отсекался поиском. В <code>Db.cs</code> (<code>QueryDocs</code>) фильтр расширен</p>
+<p>  до <code>is_current = 1 AND is_noise = 0 AND is_archived = 0</code>.</p>
+<br>
+<p><strong>Замеры:</strong> запрос &#171;инкрементальное сканирование&#187; — 1 оригинал за 10 мс (ранее 8 находок</p>
+<p>с дублями); <code>reanalyze</code> — &#171;Совпадений нет&#187; (архивные temp-логи отсечены), с <code>--all</code> — 5.</p>
+<br>
+<p>---</p>
+<br>
+<h2>6. Этап 4 — семантический поиск sqlite-vec + гибрид RRF</h2>
+<br>
+<p><strong>Файлы:</strong></p>
+<p><code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\Katalog.Core.csproj</code>,</p>
+<p><code>...\Katalog.Core\KatalogConfig.cs</code>, <code>...\Katalog.Core\Embedder.cs</code>,</p>
+<p><code>...\Katalog.Core\Db.cs</code>, <code>...\Katalog.Cli\Program.cs</code></p>
+<br>
+<p><strong>Стек:</strong> <code>sqlite-vec</code> 0.1.7-alpha.2.1 (нативная <code>vec0.dll</code> из <code>runtimes\win-x64\native\</code>),</p>
+<p><code>Microsoft.ML.OnnxRuntime</code> 1.17.0, <code>Tokenizers.DotNet</code> 1.4.1 (+ runtime win-x64).</p>
+<br>
+<p><strong>Модель:</strong> мультиязычная <code>Xenova/paraphrase-multilingual-MiniLM-L12-v2</code>, 384 измерения,</p>
+<p>fp16 (выбор оператора 14.10.2026; корпус на 79,6% кириллический). Модель лежит в</p>
+<p><code>C:\AIS\AI\Prod\services\Katalog\data\models\paraphrase-multilingual-MiniLM-L12-v2\</code>.</p>
+<br>
+<p><strong>Схема:</strong></p>
+<br>
+<pre>
+CREATE VIRTUAL TABLE IF NOT EXISTS doc_embedding USING vec0(
+
+  embedding float[384], doc_id integer primary key, text_hash TEXT);
+
+</pre>
+<br>
+<p><strong>Алгоритм <code>katalog embed</code>:</strong> один <code>SELECT</code> по актуальным документам (<code>LEFT JOIN</code> к</p>
+<p><code>doc_embedding</code> по записанному <code>text_hash</code>) → сравнение SHA-256 в памяти → только там,</p>
+<p>где хеш разошёлся или записи нет — <code>Embed(text)</code> (mean-pooling последнего слоя,</p>
+<p>обрезка 128 токенов) → пакетная транзакция → <code>DELETE</code> + <code>INSERT</code> → <code>PruneEmbeddings</code></p>
+<p>(убирает векторы удалённых/архивных/шумовых документов). Инкрементальность подтверждена:</p>
+<p>повторный запуск — &#171;Индекс актуален&#187;.</p>
+<br>
+<p><strong>Гибрид <code>--hybrid</code>:</strong> RRF-слияние выдачи FTS5 (15) и KNN (15); документ, найденный</p>
+<p>обоими способами, получает приоритет.</p>
+<br>
+<p><strong>Итоги прогона:</strong> 41 074 из 41 074 документов за 18,7 минут (fp16, CPU); <code>--semantic</code> —</p>
+<p>5 документов за 107–131 мс; <code>--hybrid</code> — 157 мс. Сравнение качества: на запрос &#171;как</p>
+<p>добавить новый сервис в проект&#187; FTS5 отдаёт совпадения слов по существу мимо, <code>--semantic</code> —</p>
+<p>спеку по документации сервисов и openspec-подсказку.</p>
+<br>
+<p><strong>Пять ловушек vec0 (все пойманы фактическим прогоном, знания id=469/471/472):</strong></p>
+<br>
+<p>1. <strong>Пулинг соединений Microsoft.Data.Sqlite 6.0</strong> — <code>Dispose()</code> возвращает handle</p>
+<p>   в пул уже с загруженным расширением; повторный <code>LoadExtension</code> падает</p>
+<p>   (&#171;error during initialization&#187;). Решение — <code>EnsureVec</code>: сначала <code>SELECT vec_version()</code>,</p>
+<p>   и только при отказе явная загрузка расширения.</p>
+<p>2. У <code>vec0</code> <strong>нет колонки <code>rowid</code></strong> (в отличие от fts5) — в подзапросе берётся <code>doc_id</code>.</p>
+<p>3. <strong><code>distance</code> — скрытая колонка:</strong> вне условия <code>MATCH</code> возвращает <code>NULL</code>.</p>
+<p>4. <strong><code>INSERT OR REPLACE</code> не поддерживается</strong> → только <code>DELETE</code> + <code>INSERT</code>.</p>
+<p>5. <strong>Проба <code>vec_version()</code> требует собственного <code>catch</code></strong> — её отказ &#171;no such function&#187;</p>
+<p>   норма; если гасить его внешним <code>catch</code>, <code>LoadExtension</code> не вызывается вовсе.</p>
+<br>
+<p><strong>Правило:</strong> расширение SQLite грузится на каждое соединение отдельно — <code>EnsureVec</code></p>
+<p>вызывается перед ЛЮБОЙ vec0-операцией, а не один раз в конструкторе.</p>
+<br>
+<p><strong>Дополнительные ловушки API:</strong></p>
+<br>
+<p>- в <code>Microsoft.Data.Sqlite</code> 6.0 <code>EnableExtensions</code> и <code>LoadExtension</code> — это <strong>методы</strong></p>
+<p>  (свойство появилось в 7.0): <code>conn.EnableExtensions(true)</code>;</p>
+<p>- в <code>vec0</code> любая не-векторная колонка объявляется <strong>явно</strong> в <code>CREATE VIRTUAL TABLE</code>;</p>
+<p>- <code>Tokenizers.DotNet.Tokenizer.Encode(text)</code> возвращает <strong><code>UInt32[]</code></strong> (<code>.Length</code>,</p>
+<p>  не <code>.Count</code>);</p>
+<p>- в Xenova-экспорте нет готового <code>sentence_embedding</code> — только <code>last_hidden_state</code>,</p>
+<p>  нужен mean-pooling.</p>
+<br>
+<p>---</p>
+<br>
+<h2>7. Этап 5 — граф связей Kuzu на C#</h2>
+<br>
+<p><strong>Реализация на C#</strong> (перенос с Python 15.10.2026, знание <code>ais-catalog</code> id=482).</p>
+<p>Официального .NET-SDK Kuzu нет, NuGet-биндинги собраны под net8/net10, в проекте</p>
+<p>только .NET 6.0 → выбран <strong>P/Invoke на официальный C API</strong> Kuzu 0.11.3</p>
+<p>(<code>kuzu.h</code> — 167 функций, <code>kuzu_shared.dll</code> 13,2 МБ; 24 нужных символа экспортируются).</p>
+<br>
+<p><strong>Код (подкоманда <code>katalog graph</code>):</strong></p>
+<br>
+<table><tr><th>Файл</th><th>Назначение</th></tr><tr><td><code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\Graph\KuzuNative.cs</code></td><td>P/Invoke-слой, 24 функции C API</td></tr><tr><td><code>...\Katalog.Core\Graph\KuzuSession.cs</code></td><td>открытие базы, запрос, отрисовка значений</td></tr><tr><td><code>...\Katalog.Core\Graph\GraphBuild.cs</code></td><td>SQLite → CSV → схема → COPY → verify</td></tr><tr><td><code>...\Katalog.Core\Graph\GraphCommands.cs</code></td><td>stats / demo / neighbors / path / query</td></tr><tr><td><code>...\Katalog.Core\native\kuzu.h</code>, <code>...\native\kuzu_shared.dll</code></td><td>нативные артефакты Kuzu 0.11.3</td></tr></table>
+<br>
+<p><strong>Эталон для сверки (Python, оставлен):</strong></p>
+<p><code>C:\AIS\AI\Prod\services\Katalog\scripts\katalog_graph.py</code> — C# даёт те же счётчики</p>
+<p>до единицы.</p>
+<br>
+<p><strong>Схема графа (6 типов узлов, 9 типов рёбер):</strong></p>
+<br>
+<pre>
+(Doc) -[BELONGS_TO]-&gt; (Entity) -[HAS_ARTIFACT]-&gt; (Artifact)
+
+(Entity) -[HOSTS]-&gt; (McpServer)      (Entity) -[ROOT_DIR]-&gt; (Dir)
+
+(Doc) -[IN_GROUP]-&gt; (DocGroup) -[CURRENT_VERSION]-&gt; (Doc)
+
+(Doc) -[DOC_LINK]-&gt; (Doc)                     (из doc_link, 728 связей)
+
+(Doc) -[LOCATED_IN]-&gt; (Dir) -[PARENT_DIR]-&gt; (Dir)
+
+</pre>
+<br>
+<p><strong>Хранение:</strong></p>
+<br>
+<table><tr><th>Что</th><th>Путь</th></tr><tr><td>Источник (SQLite)</td><td><code>C:\AIS\AI\Prod\services\Katalog\data\catalog.db</code></td></tr><tr><td>Граф (Kuzu)</td><td><code>C:\AIS\AI\Prod\services\Katalog\data\catalog.kuzu</code></td></tr><tr><td>CSV-обмен</td><td><code>C:\AIS\AI\Prod\services\Katalog\data\graph_csv\</code></td></tr></table>
+<br>
+<p><strong>Итоги:</strong> <code>graph build</code> — BUILD OK, verify-after-write: все 15 таблиц сошлись;</p>
+<p><code>graph stats</code> — <strong>146 557 узлов / 329 282 ребра / 60,6 МБ</strong>; <code>neighbors</code>, <code>path</code> (hops=2),</p>
+<p><code>query</code> (READ-ONLY) работают; попытка <code>DELETE</code> в <code>query</code> отклоняется фильтром</p>
+<p>запрещённых слов + база открывается в режиме чтения (два слоя защиты от записи).</p>
+<br>
+<p><strong>Ловушки Kuzu 0.11.3 (пойманы фактическим прогоном):</strong></p>
+<br>
+<p>1. <strong>База хранится ОДНИМ ФАЙЛОМ</strong> (<code>catalog.kuzu</code>), а не каталогом — проверка</p>
+<p>   &#171;граф построен&#187; через <code>os.path.isdir</code> ломается; правильно <code>File.Exists</code>/<code>os.path.exists</code>,</p>
+<p>   удаление файла — <code>os.remove</code>.</p>
+<p>2. <strong><code>doc_link.parent_group_id</code> / <code>child_group_id</code> содержат id ДОКУМЕНТОВ, а не групп</strong></p>
+<p>   — несмотря на имена колонок (доказано: все 728 значений есть в <code>doc.id</code>).</p>
+<p>   Связь построена как <code>DOC_LINK (Doc -&gt; Doc)</code>.</p>
+<br>
+<p><strong>Три бага переноса на C# (закрыты 15.10.2026):</strong></p>
+<br>
+<p>1. <code>ObjectDisposedException</code> в CSV-писателе — <code>Close()</code> + повторный <code>Dispose()</code> из</p>
+<p>   <code>using</code>; исправлено флагом идемпотентности.</p>
+<p>2. <code>IN_GROUP = 0</code> — ключ словаря <code>doc_group</code> собран как <code>(id, dockey)</code> вместо</p>
+<p>   <code>(entity_id, dockey)</code>: совпадений не было вовсе (не было частично неверных).</p>
+<p>3. <code>KuzuSession.Open</code> требовал существующий файл, а <code>graph build</code> сначала удаляет</p>
+<p>   его и пересобирает → проверка <code>File.Exists</code> оставлена только для режима чтения.</p>
+<br>
+<p>---</p>
+<br>
+<h2>8. Этап 6 — GBrain MCP-память OpenCode</h2>
+<br>
+<p><strong>Что это:</strong> GBrain — персистентная память агента (remember / recall) для OpenCode</p>
+<p>через MCP. Установлен на Windows 15.10.2026 (знание <code>opencode-mcp</code> id=159).</p>
+<br>
+<p><strong>Установленные компоненты:</strong></p>
+<br>
+<table><tr><th>Компонент</th><th>Где</th><th>Версия</th></tr><tr><td>Bun</td><td><code>C:\AIS\AI\Prod\bin\bun\bun.exe</code> (в user PATH)</td><td>1.4.3</td></tr><tr><td>GBrain CLI</td><td><code>C:\Users\vchaga\.bun\bin\gbrain.exe</code> (в user PATH)</td><td>0.60.243.0</td></tr><tr><td>Мозг (PGLite)</td><td><code>C:\Users\vchaga\.gbrain\brain.pglite</code> (<code>GBRAIN_HOME=C:\Users\vchaga</code>)</td><td>schema v247</td></tr><tr><td>Контент</td><td><code>C:\Users\vchaga\.gbrain\content\9da92c10-c354-4873-a674-3db1fc137076\default</code></td><td>0 pages</td></tr><tr><td>Регистрация MCP</td><td><code>C:\Users\vchaga\.config\opencode\opencode.jsonc</code>, блок <code>mcp.servers.gbrain</code></td><td>12-й сервер</td></tr></table>
+<br>
+<p><strong>Режимы (выбор оператора 15.10.2026):</strong> <code>search.mode = conservative</code> (4K токенов,</p>
+<p>10 кусков), <code>memory.auto_writeback = off</code> (автосохранение фактов из бесед выключено).</p>
+<p>Семантика не настроена (<code>--no-embedding</code>) — только keyword-поиск.</p>
+<br>
+<p><strong>Проверки (пройдены):</strong> remember → recall в новом CLI-процессе (персистентность</p>
+<p>подтверждена) → настоящий MCP smoke-check stdio JSON-RPC: <code>initialize</code> → gbrain</p>
+<p>0.60.243.0; <code>tools/list</code> → <strong>151 инструмент</strong>; <code>tools/call recall</code> → ответ 3919 байт.</p>
+<br>
+<p><strong>Ловушки установки (все в знании id=159):</strong></p>
+<br>
+<p>- <code>gbrain.exe</code> — bun-обёртка: в PATH нужны <strong>оба</strong> каталога (<code>Prod\bin\bun</code> +</p>
+<p>  <code>~\.bun\bin</code>), иначе <code>serve</code> умирает молча сразу после старта</p>
+<p>  (stderr &#171;bun is not installed in %PATH%&#187;, EOF на stdout).</p>
+<p>- <code>gbrain doctor --only harness_wiring</code> читает <strong>только</strong> <code>opencode.json</code> и не умеет</p>
+<p>  в <code>opencode.jsonc</code> → warn &#171;registration_unverified&#187; при ручной записи в jsonc —</p>
+<p>  ограничение самой проверки, не поломка регистрации (OpenCode мержит оба файла).</p>
+<p>- <code>gbrain bootstrap hooks --harness opencode</code> здесь неприменим — падает с</p>
+<p>  &#171;not an agent workspace (agent.json absent)&#187;. Регистрация сделана прямой записью</p>
+<p>  в <code>opencode.jsonc</code>.</p>
+<p>- bun блокировал postinstall → закрыто <code>bun pm trust gbrain</code>.</p>
+<p>- <strong>PGLite = один процесс на базу:</strong> второй живой <code>gbrain serve</code> (второе окно OpenCode)</p>
+<p>  или CLI-команда во время работы serve падают на локе.</p>
+<p>- В окружении есть <code>ANTHROPIC_API_KEY</code> — init его видит и настраивает expansion/chat</p>
+<p>  &#171;key-aware&#187;, ничего не записывая в config; в conservative режиме expansion выключен.</p>
+<p>- Keyless-деградации (<code>degraded_recall</code>, <code>NO_ENTITY</code>, &#171;duplicate detection degraded&#187;) —</p>
+<p>  норма, не баг.</p>
+<br>
+<p><strong>Приёмка:</strong> перезапуск OpenCode → привязка инструментов gbrain в новой сессии →</p>
+<p>recall маркера &#171;gbrain install check&#187; → <code>gbrain forget 1</code> по согласию оператора.</p>
+<br>
+<p>---</p>
+<br>
+<h2>9. Команды CLI (полная таблица)</h2>
+<br>
+<p>CLI: <code>C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe</code></p>
+<br>
+<table><tr><th>Команда</th><th>Описание</th></tr><tr><td><code>katalog update [--full]</code></td><td>Пересканировать <code>C:\AIS\AI</code> (инкрементально; <code>--full</code> — автоснапшот, очистка БД, полная регенерация)</td></tr><tr><td><code>katalog list [--kind &lt;тип&gt;]</code></td><td>Список сущностей (Project, Service, McpServer, Docs, Raw, Archive, Temp)</td></tr><tr><td><code>katalog recommend</code></td><td>Рекомендации по наведению порядка</td></tr><tr><td>`katalog export [--html\</td><td>--json\</td><td>--md]`</td><td>Экспорт каталога (по умолчанию — все три формата)</td></tr><tr><td><code>katalog stats</code></td><td>Метрики: актуальные/архивные/шумовые документы, группы, контроль кракозябр</td></tr><tr><td><code>katalog reindex</code></td><td>Пересчёт классификации и групп без обхода ФС (1–2 сек)</td></tr><tr><td><code>katalog explain &lt;путь&gt;</code></td><td>Почему файл попал в такую-то область (с учётом содержимого)</td></tr><tr><td><code>katalog mojibake [--flagged]</code></td><td>Отчёт по &#171;кракозябрам&#187; + самотест детектора</td></tr><tr><td><code>katalog docheading &lt;путь&gt;</code></td><td>Заголовок и описание из самого файла (md/html/txt/pdf/CHM)</td></tr><tr><td><code>katalog docfacts &lt;путь&gt;</code></td><td>Команды запуска и упомянутые файлы из текста документа</td></tr><tr><td><code>katalog redesc [--limit N] [--fmt md,html]</code></td><td>Перечитать заголовки/описания документов из файлов</td></tr><tr><td>**`katalog search &lt;запрос&gt; [--limit N] [--in doc\</td><td>entity\</td><td>service\</td><td>all] [--all]`**</td><td><strong>FTS5-поиск (Stage 3); <code>--all</code> включает архив и шум</strong></td></tr><tr><td><strong><code>katalog embed [--full] [--limit N]</code></strong></td><td><strong>Семантические векторы (Stage 4), инкрементально по SHA-256</strong></td></tr><tr><td><strong><code>katalog search &lt;запрос&gt; --semantic [--limit N] [--all]</code></strong></td><td><strong>Поиск по смыслу (KNN, sqlite-vec)</strong></td></tr><tr><td><strong><code>katalog search &lt;запрос&gt; --hybrid [--limit N]</code></strong></td><td><strong>Гибрид FTS5 + KNN (RRF-слияние)</strong></td></tr><tr><td><strong><code>katalog graph build</code></strong></td><td><strong>Построить граф Kuzu из SQLite (Stage 5), verify-after-write</strong></td></tr><tr><td><strong><code>katalog graph stats</code></strong></td><td><strong>Счётчики узлов/рёбер/размера</strong></td></tr><tr><td><strong><code>katalog graph demo</code></strong></td><td><strong>Демонстрационные обходы (топ каталогов, сущностей, цепочки doc_link, версии)</strong></td></tr><tr><td><strong><code>katalog graph neighbors &lt;doc_id&gt;</code></strong></td><td><strong>Соседи документа в графе</strong></td></tr><tr><td><strong><code>katalog graph path &lt;doc_a&gt; &lt;doc_b&gt;</code></strong></td><td><strong>Кратчайший путь между документами</strong></td></tr><tr><td><strong><code>katalog graph query &quot;&lt;cypher&gt;&quot;</code></strong></td><td><strong>Cypher-запрос (READ-ONLY, два слоя защиты от записи)</strong></td></tr><tr><td>**`katalog context &lt;запрос&gt; [--docs\</td><td>--all] [--limit N] [--exact [&lt;фраза&gt;]] [--path &lt;путь&gt;]`**</td><td><strong>Поиск контекста: документация из индекса и/или живой поиск по коду/текстам ФС; <code>--exact</code> — строгий дословный поиск; <code>--path</code> — ограничение области</strong></td></tr></table>
+<br>
+<p><strong>Переменные окружения:</strong> <code>KATALOG_ROOT</code> (по умолчанию <code>C:\AIS\AI</code>), <code>KATALOG_DATA</code></p>
+<p>(<code>C:\AIS\AI\Prod\services\Katalog\data</code>), <code>KATALOG_OUTPUT</code> (<code>C:\AIS\AI\Prod\docs</code>).</p>
+<br>
+<p><strong>Правила:</strong> <code>C:\AIS\AI\Prod\config\katalog.rules.json</code> — архив/шум/справочники.</p>
+<p>Порядок правил в <code>CatalogRules.Classify</code> значим: &#171;временный лог <code>.txt</code> в папке <code>temp</code>&#187; —</p>
+<p>это Archive, а не Noise.</p>
+<br>
+<p><strong>Примеры запуска:</strong></p>
+<br>
+<pre>
+dotnet build C:\AIS\AI\Prod\services\Katalog\Katalog.sln -c Release
+
+powershell -NoLogo -Command &quot;&amp; &#39;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&#39; search &#39;инкрементальное сканирование&#39; --limit 8&quot;
+
+powershell -NoLogo -Command &quot;&amp; &#39;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&#39; search &#39;как добавить сервис&#39; --semantic --limit 5&quot;
+
+powershell -NoLogo -Command &quot;&amp; &#39;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&#39; embed&quot;
+
+powershell -NoLogo -Command &quot;&amp; &#39;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&#39; graph stats&quot;
+
+</pre>
+<br>
+<p>---</p>
+<br>
+<h2>9-а. Поиск контекста (команда context, спека KATALOG-CONTEXT)</h2>
+<br>
+<p>Сервис поиска контекста подбирает релевантные фрагменты — документы, код,</p>
+<p>тексты — по запросу LLM-агента или разработчика. Два источника:</p>
+<br>
+<p>1. <strong>Документация</strong> (<code>--docs</code>, по умолчанию) — индекс <code>catalog.db</code> (FTS5, bm25,</p>
+<p>   snippet): md/html/htm/txt/pdf/docx/xlsx/chm.</p>
+<p>2. <strong>Код и вообще всё</strong> (<code>--all</code>) — документация из индекса + живой обход</p>
+<p>   <code>C:\AIS\AI</code> по кодовым расширениям (<code>.cs</code>, <code>.py</code>, <code>.sql</code>, <code>.bat</code>, <code>.json</code>,</p>
+<p>   <code>.ps1</code>, <code>.pb</code>, <code>.sr*</code> и др.). В индексе кода нет — поэтому живой обход;</p>
+<p>   исключения обхода те же, что у сканера (<code>bin</code>, <code>obj</code>, <code>node_modules</code>,</p>
+<p>   <code>.venv</code>, архивы/журналы, кэш <code>data\descriptions</code>); файлы читаются через</p>
+<p>   <code>ReadTextSmart</code> (определение кодировки, лимит 1 МБ).</p>
+<br>
+<p>Опции строгого поиска (можно вместе):</p>
+<br>
+<p>- <code>--exact &quot;&lt;фраза&gt;&quot;</code> — дословное вхождение фразы без морфологии, префиксов</p>
+<p>  и гибрида (регистр не важен). <code>--exact</code> без значения — строгим становится</p>
+<p>  сам запрос из свободных слов.</p>
+<p>- <code>--path &lt;путь&gt;</code> — строгое ограничение области: в режиме <code>docs</code> — фильтр по</p>
+<p>  префиксу пути документа, в режиме <code>all</code> — обход только указанной папки</p>
+<p>  (или файла). Несуществующий путь — ошибка, код возврата 1.</p>
+<br>
+<p>Примеры:</p>
+<br>
+<pre>
+&amp; &#39;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&#39; context &quot;инкрементальное сканирование&quot; --limit 5
+
+&amp; &#39;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&#39; context &quot;ReadTextSmart&quot; --all --limit 10
+
+&amp; &#39;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&#39; context --exact &quot;EnsureVec(out string error)&quot; --all
+
+&amp; &#39;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&#39; context &quot;поиск&quot; --path C:\AIS\AI\Prod\services\Katalog
+
+</pre>
+<br>
+<p>Выдача: для индекса — заголовок, полный путь, snippet; для файлов — имя файла</p>
+<p>с номером строки, полный путь и строка с контекстом &#177;2 строки (совпадение</p>
+<p>выделено &#171;кавычками&#187;). <code>--limit</code> ограничивает находки по каждому источнику</p>
+<p>(по умолчанию 20, максимум 200), не более 3 совпадений на один файл.</p>
+<br>
+<p>---</p>
+<br>
+<h2>9-б. Домены (KATALOG-DOMAINS)</h2>
+<br>
+<p>Доменное разграничение делит единый каталог на четыре логических домена.</p>
+<p>Домен определяется по пути файла (<code>DomainSegments</code> в</p>
+<p><code>C:\AIS\AI\Prod\config\katalog.rules.json</code>) и хранится в колонке <code>domain</code></p>
+<p>таблиц <code>entity</code>, <code>doc</code>, <code>artifact</code>, <code>mcp_server</code> (схема БД, версия 3;</p>
+<p>миграция выполняется автоматически в <code>Db.Init()</code> и идемпотентна).</p>
+<br>
+<table><tr><th>Домен</th><th>Пути (DomainSegments)</th><th>Назначение</th></tr><tr><td><strong>Personal</strong></td><td><code>Prod\docs</code>, <code>Prod\scripts</code>, <code>Prod\bin</code>, <code>Prod\services</code></td><td>собственные разработки</td></tr><tr><td><strong>Corporate</strong></td><td><code>Prod\NEXT\NEXT4\data</code></td><td>корпоративные материалы</td></tr><tr><td><strong>Shared</strong></td><td><code>Prod\services</code></td><td>сервисы и утилиты — видны во всех доменах</td></tr><tr><td><strong>External</strong></td><td><code>External</code></td><td>материалы иных источников</td></tr></table>
+<br>
+<h3>Команда `katalog domains`</h3>
+<br>
+<table><tr><th>Подкоманда</th><th>Действие</th></tr><tr><td><code>list</code></td><td>таблица: домен — сущности, документы, артефакты, сервисы</td></tr><tr><td><code>stats</code></td><td>метрики по доменам + итог</td></tr><tr><td><code>migrate</code></td><td>разовое заполнение <code>domain</code> по путям (идемпотентно)</td></tr><tr><td><code>reclassify</code></td><td>пересчёт доменов по актуальным правилам</td></tr></table>
+<br>
+<h3>Фильтр `--domain`</h3>
+<br>
+<p>Добавлен в команды <code>search</code> и <code>context</code>. Значения: <code>Personal</code>, <code>Corporate</code>,</p>
+<p><code>External</code>, <code>Shared</code>, <code>all</code> (регистр не важен). Неверное значение — ошибка,</p>
+<p>код возврата 1. Сервисы домена <code>Shared</code> остаются видимыми в любом фильтре.</p>
+<br>
+<pre>
+katalog domains list
+
+katalog domains stats
+
+katalog search &quot;авторизация&quot; --domain Corporate
+
+katalog context &quot;ReadTextSmart&quot; --domain Personal --all
+
+</pre>
+<br>
+<p>Фактическое распределение в индексе (16.10.2026): Corporate — 2 194 документа;</p>
+<p>Personal — 65 147 документов / 57 сущностей / 818 артефактов / 5 сервисов;</p>
+<p>Shared — 24 134 документа / 5 артефактов (всего 91 475 документов).</p>
+<br>
+<p><strong>Ловушка реализации.</strong> В SQL-паттернах классификации нельзя писать</p>
+<p><code>LIKE &#39;%\NEXT\...\%&#39; ESCAPE &#39;\&#39;</code> — обратные слэши путей съедаются как</p>
+<p>escape-символы, и паттерн вырождается в <code>%NEXTNEXT4data%</code> (все записи</p>
+<p>становятся <code>Personal</code>). Правильно — удваивать слэши:</p>
+<p><code>&#39;%\\NEXT\\NEXT4\\data\\%&#39; ESCAPE &#39;\&#39;</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>9-в. ТАБы доменов и поиск контекста в окне (KATALOG-GUI-DOMAINS)</h2>
+<br>
+<p>Приложение <code>Katalog.exe</code> разделено на четыре верхнеуровневые вкладки (ТАБы) по домену</p>
+<p>(спека <code>C:\AIS\AI\Prod\openspec\changes\KATALOG-GUI-DOMAINS\spec.md</code>):</p>
+<br>
+<table><tr><th>ТАБ</th><th>Домен</th><th>Что показывает</th></tr><tr><td><strong>Все</strong></td><td>весь каталог</td><td>прежний вид без фильтра</td></tr><tr><td><strong>Мои</strong></td><td>Personal + Shared</td><td>свои материалы, документы, сервисы</td></tr><tr><td><strong>Корпоративное</strong></td><td>Corporate</td><td>материалы из <code>C:\AIS\AI\Prod\NEXT\NEXT4\data</code></td></tr><tr><td><strong>Иное</strong></td><td>External</td><td>материалы иных источников</td></tr></table>
+<br>
+<p>Внутри каждого ТАБа — подвкладки (ТАББы) категорий: Проекты, Документация,</p>
+<p>Справочники, Общие/без описания, Сервисы, Архив, MCP/Интеграции, На разбор —</p>
+<p>только непустые, с числом записей. Домен считается по пути классом</p>
+<p><code>Katalog.Core.DomainMap</code> (раздел <code>DomainSegments</code> из</p>
+<p><code>C:\AIS\AI\Prod\config\katalog.rules.json</code>).</p>
+<br>
+<p><strong>Поиск контекста</strong> — подвкладка в каждом ТАБе, ограниченная путями домена:</p>
+<p>поле &#171;Запрос&#187;, галочка &#171;Строгий поиск (дословно)&#187;, галочка &#171;Живой поиск по коду и</p>
+<p>текстам&#187;, поле &#171;Ограничить папкой&#187;. Дополнительно — **пакетный поиск по файлу</p>
+<p>контекстов** (по одному контексту в строке, строки с <code>#</code> игнорируются, галочка</p>
+<p>&#171;строго&#187;): результат пишется либо в один общий файл, либо по файлу на каждый</p>
+<p>контекст в указанную папку (переключатель режима вывода и поле пути). Движок —</p>
+<p><code>Katalog.Core.ContextSearch</code> (тот же, что у команды <code>katalog context</code>).</p>
+<br>
+<p>---</p>
+<br>
+<h2>10. Хранилище данных</h2>
+<br>
+<pre>
+C:\AIS\AI\Prod\services\Katalog\data\
+
+├── catalog.db        — SQLite: entity, artifact, doc, mcp_server, doc_group, doc_link,
+
+│                       scan_run, archive_move + FTS5-таблицы + doc_embedding (vec0)
+
+├── catalog.kuzu      — граф Kuzu ОДНИМ файлом (60,6 МБ)
+
+├── descriptions\     — производный .md-кэш описаний (13 579 файлов, восстанавливаем)
+
+├── graph_csv\        — CSV-обмен при построении графа
+
+├── models\           — ONNX-модель + токенизатор (paraphrase-multilingual-MiniLM-L12-v2)
+
+└── overrides.json    — ручные пометки (цели, описания, классификация)
+
+</pre>
+<br>
+<p><strong>Итоги боевого прогона (14.10.2026):</strong> <code>catalog.db</code> 102 МБ, 213 236 файлов;</p>
+<p><code>katalog stats</code>: 28 103 документов, 242 сервиса, кракозябр 0; FTS: <code>entity_fts</code> 57,</p>
+<p><code>doc_fts</code> 91 475, <code>service_fts</code> 5; векторов 41 074; граф 146 557 узлов / 329 282 ребра.</p>
+<br>
+<p><strong>Экспортируемые отчёты:</strong> <code>C:\AIS\AI\Prod\docs\katalog.html</code>,</p>
+<p><code>C:\AIS\AI\Prod\docs\katalog.json</code>, <code>C:\AIS\AI\Prod\docs\services_catalog.md</code>.</p>
+<br>
+<p><strong>Статус MCP-серверов (заполнен 15.10.2026):</strong> в таблице <code>mcp_server</code> проставлен</p>
+<p><code>active</code> у работающих серверов (Orchestrator, sybase-docs/Prod, wiki); у нерабочего</p>
+<p>PB-LSP (<code>server.py</code> не найден) и архивного Prod_clean оставлен <code>unknown</code>.</p>
+<p>Автоматическое вычисление статуса — отложено на v1.3.</p>
+<br>
+<p>---</p>
+<br>
+<h2>11. Известные ловушки (сводка всех этапов)</h2>
+<br>
+<table><tr><th>#</th><th>Ловушка</th><th>Решение</th></tr><tr><td>1</td><td>Фильтр только по <code>is_current</code> пропускает архив</td><td>Тройной фильтр: <code>is_current=1 AND is_noise=0 AND is_archived=0</code></td></tr><tr><td>2</td><td>Пулинг соединений Microsoft.Data.Sqlite 6.0 ломает повторный <code>LoadExtension</code></td><td><code>EnsureVec</code>: сначала <code>vec_version()</code>, явная загрузка только при отказе</td></tr><tr><td>3</td><td>У <code>vec0</code> нет <code>rowid</code>; <code>distance</code> — скрытая колонка; нет <code>INSERT OR REPLACE</code></td><td><code>doc_id</code> в подзапросе; <code>distance</code> только в <code>MATCH</code>; <code>DELETE</code>+<code>INSERT</code></td></tr><tr><td>4</td><td>Проба <code>vec_version()</code> без собственного <code>catch</code> гасит <code>LoadExtension</code></td><td>Собственный <code>catch</code> вокруг пробы</td></tr><tr><td>5</td><td>Kuzu хранит базу одним файлом, не каталогом</td><td>Проверка <code>File.Exists</code>, удаление <code>os.remove</code></td></tr><tr><td>6</td><td><code>doc_link</code> содержит id документов, а не групп (несмотря на имена колонок)</td><td>Связь <code>DOC_LINK (Doc -&gt; Doc)</code></td></tr><tr><td>7</td><td>Баги переноса графа на C#: Dispose CSV, ключ словаря, Open до build</td><td>Флаг идемпотентности; ключ <code>(entity_id, dockey)</code>; <code>File.Exists</code> только для чтения</td></tr><tr><td>8</td><td><code>gbrain.exe</code> — bun-обёртка: без bun в PATH serve умирает молча</td><td>В PATH оба каталога: <code>Prod\bin\bun</code> + <code>~\.bun\bin</code></td></tr><tr><td>9</td><td><code>gbrain doctor harness_wiring</code> не читает <code>.jsonc</code></td><td>Норма: проверка ограничена, регистрация рабочая</td></tr><tr><td>10</td><td>PGLite — один процесс на базу</td><td>Не запускать второй <code>serve</code>/CLI-команды параллельно</td></tr><tr><td>11</td><td>Bash tool съедает <code>$_</code> и <code>$k</code> в <code>powershell -Command</code></td><td>Команды без переменных, длинные пути повторять явно</td></tr><tr><td>12</td><td>Консоль PowerShell гасит кириллицу</td><td>Содержимое файлов — только через Read tool; <code>.sql</code>/<code>.bat</code> — <code>check_encodings.py</code></td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>12. Правила окружения (обязательны при работе с KATALOG)</h2>
+<br>
+<p>- Инструменты и скрипты — только C# или Python; создание <code>.ps1</code> категорически</p>
+<p>  запрещено (антивирус удаляет скрипты; Bug-063/064/065).</p>
+<p>- Проверка содержимого текстовых файлов — только через Read tool (PowerShell гасит</p>
+<p>  кириллицу); <code>.sql</code>/<code>.bat</code> (cp1251) — через <code>C:\AIS\AI\Prod\scripts\check_encodings.py</code>.</p>
+<p>- После исправления бага — знание в MCP (<code>ais-catalog_save_knowledge</code>).</p>
+<p>- Изменения — только внутри <code>C:\AIS\AI\Prod\</code>.</p>
+<p>- Информационные файлы задач — <code>C:\AIS\1 Release\&lt;задача&gt;\Describe\</code>, исполняемые —</p>
+<p>  <code>C:\AIS\AI\Prod\&lt;задача&gt;\Script\</code>; временные файлы не оставлять, удалять только</p>
+<p>  по точным полным путям.</p>
+<p>- Устойчивость данных KES: снапшоты (<code>C:\AIS\AI\Prod\scripts\snapshot.py</code>),</p>
+<p>  наблюдатель (<code>C:\AIS\AI\Prod\scripts\av_monitor.py</code>), триггер-токены</p>
+<p>  (<code>C:\AIS\AI\Prod\config\trigger_tokens.txt</code>), verify-after-write в коде.</p>
+<p>- Спека v1.2: <code>C:\AIS\AI\Prod\services\Katalog\docs\spec\v1.2-catalogue-redesign.md</code>.</p>
+<p>- README сервиса: <code>C:\AIS\AI\Prod\services\Katalog\README.md</code> (+ .html, .pdf).</p>
+<p>- Файл состояния работ: <code>C:\AIS\AI\Prod\docs\katalog-stage3-resume.md</code></p>
+<p>  (команда продолжения — <strong>&#171;продолжить KATALOG&#187;</strong>).</p>
+<br>
+<p>---</p>
+<br>
+<h2>13. Отложено (кандидаты v1.3)</h2>
+<br>
+<p>1. <strong>Автоматическое вычисление <code>status</code> у MCP-серверов</strong> при сканировании <code>.mcp.json</code></p>
+<p>   (сейчас заглушка <code>Status = &quot;unknown&quot;</code> в <code>C:\AIS\AI\Prod\services\Katalog\Katalog.Core\Scanner.cs</code>;</p>
+<p>   заполнено вручную 15.10.2026).</p>
+<p>2. <strong>Включение семантики GBrain</strong> (embedding-провайдер) — только с осознанным выбором</p>
+<p>   режима поиска и стоимости.</p>
+<p>3. <strong>Мониторинг изменений ФС в реальном времени</strong> (сейчас только ручное <code>katalog update</code>).</p>
+<br>
+<p>---</p>
+<br>
+<h2>14. Знания MCP (все записи проекта KATALOG)</h2>
+<br>
+<table><tr><th>Сервер</th><th>id</th><th>Содержание</th></tr><tr><td><code>opencode-mcp</code></td><td>155</td><td>Баг-фикс <code>Db.cs</code> (кавычка в verbatim-строке, порядок <code>Migrate</code>)</td></tr><tr><td><code>opencode-mcp</code></td><td><strong>159</strong></td><td><strong>Сводная запись Stage 6 (GBrain MCP)</strong>: установка, 6 ловушек, проверки, точка возобновления</td></tr><tr><td><code>ais-catalog</code></td><td>463, 464</td><td>Устаревшие точки возобновления</td></tr><tr><td><code>ais-catalog</code></td><td>465</td><td>Итог Stage 3 (FTS5-поиск)</td></tr><tr><td><code>ais-catalog</code></td><td>466</td><td>Замечания A (кэш <code>descriptions</code>) и B (<code>is_archived</code> в фильтре); правило тройного фильтра</td></tr><tr><td><code>ais-catalog</code></td><td>467</td><td>Разведка Stage 4 (пакеты, модель, замеры, корпус)</td></tr><tr><td><code>ais-catalog</code></td><td>469</td><td>7 операций <code>vec0</code> + ловушка пулинга соединений</td></tr><tr><td><code>ais-catalog</code></td><td>471</td><td>Баг &#171;проба <code>vec_version()</code> без собственного <code>catch</code> гасит <code>LoadExtension</code>&#187;</td></tr><tr><td><code>ais-catalog</code></td><td><strong>472</strong></td><td><strong>Сводная запись Stage 4</strong> (код, замеры, 5 ловушек vec0)</td></tr><tr><td><code>ais-catalog</code></td><td>475</td><td>Stage 5 на Python: схема графа, счётчики, ловушки Kuzu</td></tr><tr><td><code>ais-catalog</code></td><td><strong>482</strong></td><td><strong>Сводная запись Stage 5 на C#</strong> (P/Invoke, 3 бага переноса, ловушки C API)</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<p>*Документ сформирован 15.10.2026. Версии: md + html + pdf (конвертация —</p>
+<p><code>C:\AIS\AI\Prod\scripts\Convert-Docs.ps1</code>).*</p>
+<br>
+</body></html>

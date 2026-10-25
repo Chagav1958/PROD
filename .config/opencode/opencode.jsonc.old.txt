@@ -1,0 +1,139 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "disabled_providers": ["anthropic"],
+  // AI-AGENTS (23.09.2026): запрет .ps1 — см. AGENTS.md
+  // Причина: антивирус (KES + Defender) удаляет PowerShell-скрипты (Bug-063/064/065).
+  // Сервисы и скрипты: C#/.NET, Python, .bat/.cmd (только простой лаунчер).
+  "permissions": [
+    { "action": "edit", "resource": "*.ps1", "effect": "deny" }
+  ],
+  "provider": {
+    "google": {
+      "options": {
+        "apiKey": "{file:~/.ais-secrets/opencode/google_api_key.txt}"
+      },
+      "whitelist": [
+        "gemini-3.6-flash",
+        "gemini-3.5-flash",
+        "gemini-3.1-pro"
+      ]
+    },
+    "opencode": {
+      "whitelist": [
+        "deepseek-v4-pro",
+        "deepseek-v4-flash",
+        "deepseek-v4.1-flash",
+        "kimi-k3",
+        "kimi-k2.6",
+        "glm-5.3",
+        "glm-5.2",
+        "glm-5.1",
+        "glm-5.3-flash",
+        "minimax-m3",
+        "minimax-m2.7",
+        "qwen3.8-flash",
+        "mimo-v2.6-flash-free",
+        "mimo-v2.5-free",
+        "nemotron-3-ultra-free",
+        "nemotron-3.5-lightning-free",
+        "big-pickle"
+      ]
+    },
+    "opencode-go": {
+      "whitelist": [
+        "deepseek-v4-flash",
+        "deepseek-flash",
+        "deepseek-v4-flash-vision-exp",
+        "deepseek-v4.1-flash",
+        "deepseek-v4-pro",
+        "glm-5.3-flash",
+        "glm-5.3",
+        "glm-5.2",
+        "kimi-k2.7-code",
+        "kimi-k3",
+        "minimax-m3",
+        "mimo-v2.6-flash",
+        "mimo-v2.6-pro",
+        "mimo-v2.5",
+        "mimo-v2.5-pro",
+        "qwen3.8-flash",
+        "qwen3.8-max",
+        "qwen3.7-plus",
+        "longcat-2.0",
+        "longcat-2.5-preview-free",
+        "space-bunny-free",
+        "hy3"
+      ]
+    }
+  },
+  "model": "opencode/nemotron-3-ultra-free",
+  "small_model": "opencode/nemotron-3.5-lightning-free",
+  "snapshots": false,
+  "watcher": {
+    "ignore": [
+      "**/bin/**",
+      "**/obj/**",
+      "**/node_modules/**",
+      "**/.venv/**",
+      "**/__pycache__/**",
+      "**/.git/**",
+      "**/Prod/**",
+      "C:/AIS/AI/Prod/**",
+      "C:\\AIS\\AI\\Prod\\**"
+    ]
+  },
+  "mcp": {
+    "atlassian": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/atlassian",
+      "enabled": true
+    },
+    "sybase-docs": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/sybase-docs",
+      "enabled": true
+    },
+    "rules-mcp": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/rules-mcp",
+      "enabled": true
+    },
+    "ais-objects": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/ais-objects",
+      "enabled": true
+    },
+    "ais-catalog": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/ais-catalog",
+      "enabled": true
+    },
+    "opencode-mcp": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/opencode-mcp",
+      "enabled": true
+    },
+    "ai-agents": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/ai-agents",
+      "enabled": true
+    },
+    "ews": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/ews",
+      "enabled": true,
+      "timeout": 120000
+    },
+    "konflikt": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8080/mcp/konflikt",
+      "enabled": true
+    }
+  },
+  "lsp": {
+    "pb_lsp": {
+      "command": ["C:\\AIS\\AI\\PB_LSP\\bin\\LspProxy.exe", "--pipe"],
+      "extensions": [".srw", ".sru", ".srd", ".srf", ".srm", ".srs", ".sql"]
+    }
+  }
+}

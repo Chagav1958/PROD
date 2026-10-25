@@ -1,119 +1,125 @@
-# МОРДА2 — главное окно подготовки релизов
+# МОРДА2 — главное окно подготовки релизов (СТАНДАРТ3, Python/tkinter)
 
-> **Версия:** 1.0 от 07.08.2026
+> **Версия:** 2.0 от 21.10.2026 (перенос с PowerShell на Python)
 > **Родительский том:** [Главный том документации](../master-index.md)
+> Связанный документ: [МОРДА](morda.md)
 
 ---
 
 ## 1. Назначение
 
-МОРДА2 (СТАНДАРТ2) — главное WPF-окно автоматизации подготовки релизов AIS. Предоставляет 19 операций, панель параметров, прогресс-бары и окно результата.
+МОРДА2 (заголовок окна «МОРДА — Подготовка релизов») — главное окно автоматизации
+подготовки релизов AIS (СТАНДАРТ2-стиль). Предоставляет 18 операций, панель параметров,
+прогресс-бары и окно результата. С 21.10.2026 окно реализовано на Python/tkinter
+(контракт СТАНДАРТ3); старый WPF-эталон на PowerShell сохранён в карантине.
 
-**Файл:** `bin\Prod-GUI_STANDART2.ps1` (1664 строки)
-**Хелперы:** `scripts\Standard2-Helpers.ps1` (600 строк)
-**Техжурнал:** `%TEMP%\tech_journal_*.log`
+**Файлы:**
+
+| Файл | Назначение |
+|------|-----------|
+| `C:\AIS\AI\Prod\bin\Prod-GUI_STANDART2.pyw` | Точка входа окна (запуск без консоли, pythonw) |
+| `C:\AIS\AI\Prod\bin\Prod-GUI_STANDART2.bat` | Бат-лаунчер (Windows-1251, вызывает .pyw) |
+| `C:\AIS\AI\Prod\bin\Prod-GUI_STANDART2.vbs` | VBS-лаунчер (Shell.Application, вызывает .pyw) |
+| `C:\AIS\AI\Prod\scripts\Prod-GUI_STANDART2.py` | Тонкая точка входа (вызов `morda_common.run_app`) |
+| `C:\AIS\AI\Prod\scripts\morda_common.py` | Ядро окна: CLI, журнал, UI, автотест-движок, крипто (AES-256/DPAPI) |
+| `C:\AIS\AI\Prod\scripts\morda_ops.py` | 18 операций: карточки, обработчики, маршрутизация |
+| `C:\AIS\AI\Prod\scripts\Show-Morda.py` | Лаунчер с событием ДО (предпочитает .pyw, .ps1 — фолбэк) |
+| `C:\AIS\AI\Prod\bin\Prod-GUI_STANDART2.ps1.deprecated` | Карантин старого WPF-эталона (восстановление из него) |
+
+**Техжурнал:** `C:\AIS\AI\Prod\logs\do\МОРДА2\` (tech_journal_*.log, autotest_trace.json, last_event.json).
+**Совместимость 1 релиз:** команда ОБР читает старые `%TEMP%\tech_journal_*.log` флагом `--legacy`.
 
 ---
 
-## 2. Структура окна (сверху вниз)
+## 2. Контракт СТАНДАРТ3 (CLI)
+
+```
+python C:\AIS\AI\Prod\scripts\Prod-GUI_STANDART2.py [--version] [--help] [--selftest]
+       [--autotest <файл>] [--json] [--journal-dir <папка>] [--quiet] [--no-topmost]
+```
+
+| Параметр | Действие |
+|----------|----------|
+| `--version` | Версия окна (`2.0.0-py`) и код 0 |
+| `--help` | Справка по CLI |
+| `--selftest` | 12 проверок (журнал, config, крипто, 18 операций, tkinter, маска секретов); код 0 + `autotest_trace.json` |
+| `--autotest <файл>` | Сценарий автотеста (`scripts\autotest\Prod-GUI_STANDART2.autotest`) |
+| `--json` | JSON-формат журнала |
+| `--journal-dir <папка>` | Свой каталог журнала |
+| `--quiet` | Тихий режим (в консоль не печатается) |
+| `--no-topmost` | Без режима «поверх всех окон» |
+
+**Маска секретов:** пароли в журнале заменяются на `pwd=***` (проверяется selftest и docheck).
+
+---
+
+## 3. Структура окна (сверху вниз)
 
 | Ряд | Элемент | Назначение |
 |-----|---------|-----------|
-| 0 | ComboBox `cmbOp` | Выбор операции (19 пунктов) |
-| 0 | `txtDesc` | Описание выбранной операции |
-| 1 | `ParamsPanel` | Динамическая панель параметров |
-| 2 | **ПБ** (2 уровня) | Верхний (типы), нижний (объекты) |
-| 3 | Кнопки | Выполнить, История, Выход |
+| 0 | Список операций + поиск | Выбор операции (18 пунктов), фильтр `set_search` |
+| 0 | Описание | Описание выбранной операции |
+| 1 | Панель параметров | Динамическая панель полей/чекбоксов (+ поле пароля) |
+| 2 | **ПБ** (2 уровня) | Верхний (фазы), нижний (шаги) |
+| 3 | Кнопки | Выполнить (Сохранить), История, Выход |
+
+Прогресс передаётся маркерами `###PHASE###<фаза>|<процент>` и `###STEP###<шаг>|<всего>###`
+из обработчиков операций (в Python — из дочерних процессов в реальном времени).
 
 ---
 
-## 3. Прогресс-бары (ПБ)
+## 4. 18 операций
 
-### 3.1. Дизайн
+Состав операций идентичен окну МОРДА (общий модуль `morda_ops.py`):
+Settings, Run Tests, Export Service, Collect PROD Objects, Export PB, Compare PB,
+SQL Export, Compare SQL, Compare & Verify, Create RFC, Jira Release Comment и
+6 VSS-операций + VSS: Object History.
 
-Стиль: **GlossyProgress** (как в Prod-GUI.ps1):
-- Вертикальный градиент `#2A5080 → #87CEEB`
-- Скругление 5px, глянцевый блик
-- Высота 14px
-- Лейблы слева (140px, Foreground `#4A5568`)
-- Фон панели: `#E2E8F0`, верхняя граница `#CBD5E0`
-
-### 3.2. Механизм передачи данных
-
-```powershell
-# Синхронизированные хеши (общие для UI-потока и Runspace)
-$syncPhase = [hashtable]::Synchronized(@{Value=0; Text=''})
-$syncStep  = [hashtable]::Synchronized(@{Value=0; Text=''})
-
-# Хендлер операции (в Runspace)
-$script:PhaseProgress.Value = 50
-$script:PhaseProgress.Text = "Тип: Процедуры"
-
-# UI-таймер (чтение напрямую, каждые 300мс)
-$script:PhaseBar.Value = $script:PhaseProgress.Value
-$script:PhaseLabel.Text = $script:PhaseProgress.Text
-```
-
-**Нижний ПБ** стартует в `IsIndeterminate = true` (бегущая полоса) и переключается в обычный режим при получении `StepProgress.Value > 0`.
+Полная таблица маршрутов и правил — в документе [МОРДА](morda.md), раздел 3.
 
 ---
 
-## 4. 19 операций
+## 5. Ключевые технические решения (перенос)
 
-| № | Имя | Русское название | Пароль | Обработчик |
-|---|-----|-----------------|--------|-----------|
-| 0 | Settings | Настройки параметров | нет | `Invoke-OpSettings` |
-| 1 | Run Tests | Запуск тестов | нет | `Invoke-OpRunTests` |
-| 2 | Export Service | Export Service | нет | `Invoke-OpExportService` |
-| 3 | Collect PROD Objects | Собрать объекты для ПРОД | нет | `Invoke-OpCollectProd` |
-| 4 | Export PB | Выгрузка PB | нет | `Invoke-OpExportPb` |
-| 5 | Compare PB | Сравнение PB | нет | `Invoke-OpComparePb` |
-| 6 | **SQL Export** | Выгрузка SQL | **да** | `Invoke-OpSqlExport` |
-| 7 | Compare SQL | Сравнение SQL | **да** | `Invoke-OpCompareSql` |
-| 8 | Compare & Verify | Сравнение и проверка | **да** | `Invoke-OpCompareVerify` |
-| 9 | Create RFC | Создание RFC в Jira | **да** | `Invoke-OpCreateRfc` |
-| 10 | Jira Release Comment | Комментарий в Jira | **да** | `Invoke-OpJiraComment` |
-| 11 | VSS: Get Latest | VSS: Получить | нет | `Invoke-OpVssGetLatest` |
-| 12 | VSS: Check Status | VSS: Статус | нет | `Invoke-OpVssCheckStatus` |
-| 13 | VSS: Who Is Using | VSS: Кто использует | нет | `Invoke-OpVssWhoIsUsing` |
-| 14 | VSS: Checkout | VSS: Извлечь | нет | `Invoke-OpVssCheckout` |
-| 15 | VSS: Checkin | VSS: Сохранить | нет | `Invoke-OpVssCheckin` |
-| 16 | VSS: Undo Check Out | VSS: Отмена | нет | `Invoke-OpVssUndo` |
-| 17 | VSS: Object History | VSS: История | нет | `Invoke-OpVssHistory` |
+### 5.1. Асинхронное выполнение
 
----
+Операции выполняются в дочернем процессе (`subprocess.Popen`, чтение stdout построчно),
+UI-поток tkinter не блокируется: кнопка «Выполнить» переключается в состояние «занята».
 
-## 5. Ключевые технические решения
+### 5.2. Единое ядро с окном МОРДА
 
-### 5.1. Асинхронное выполнение (Runspace)
+`morda_common.py` + `morda_ops.py` — общие для обоих окон; различия только в `do_name`
+(«МОРДА»/«МОРДА2»), заголовке и каталоге журнала. Selftest и автотест-движок — общий.
 
-Операции выполняются в фоновом Runspace через `Start-OpAsync`, НЕ блокируя UI-поток. DispatcherTimer опрашивает завершение и прогресс каждые 300мс.
+### 5.3. Крипто и маска секретов
 
-### 5.2. Синхронизированные хеши для ПБ
+Пароли хранятся в `config.json`/`.local_secrets.json` в зашифрованном виде; формат
+DPAPI или AES-256 CBC/PKCS7 определяется автоматически по заголовку блоба. Значения
+паролей регистрируются через `add_secret` и заменяются на `pwd=***` во всём выводе.
 
-Вместо `SessionStateProxy.GetVariable` (возвращает копию) используются `[hashtable]::Synchronized()` — единый объект в памяти для UI и Runspace. Любое изменение мгновенно видно.
+### 5.4. Мультиэкземплярность
 
-### 5.3. Защита от мультиэкземплярности
+Заголовок «МОРДА — Подготовка релизов» уникален для МОРДА2 — второй экземпляр не создаётся.
 
-При запуске проверяется `MainWindowTitle = "МОРДА — Подготовка релизов"`. Второй экземпляр не создаётся (`exit 0`).
+### 5.5. Легаси-вызовы PowerShell
 
-### 5.4. Скругление углов и перетаскивание
-
-C# `RoundedWindow` (CreateRoundRectRgn, SetWindowRgn, радиус 36). Перетаскивание через `WM_NCHITTEST` (зона заголовка Y < 42px).
+Существующие `.ps1` не расширяются и вызываются строго `powershell -NoLogo -File`
+(без `-NoProfile` и без `-ExecutionPolicy Bypass` — правила проекта, Bug-046/антивирус).
 
 ---
 
-## 6. Плагины и расширения
+## 6. Автотесты
 
-| Плагин | Назначение |
-|--------|-----------|
-| `@betterspec/opencode` | Улучшенная спецификация промптов |
-| `@relf108/opencode-watchdog` | Защита правок (scope, baseline, commit gate) |
-| `save-prompts.js` | Автосохранение промптов |
-| `russian-compaction.js` | Сводки сессий на русском |
-| `claude-code.js` | Интеграция с Claude Code для PB/SQL |
-| `loop-guard.js` | Защита от бесконечных циклов |
-| `task-progress.js` | Отслеживание прогресса |
+**Selftest** (12 проверок): журнал ДО, формат строки, каталог вне %TEMP%, config.json,
+мастер-ключ DPAPI, пароль синхбазы AES, 18 операций, уникальность имён, маска `pwd=***`,
+tkinter, контракт CLI.
+
+**Сценарий:** `C:\AIS\AI\Prod\scripts\autotest\Prod-GUI_STANDART2.autotest` (19 команд, только UI-проверки):
+открытие окна, `expect_ops 18`, выбор операций 0/3/6/17 с `check_fields`, поиск,
+`check_overlap`, скриншот, журнал, `exit_ok`.
+
+Запуск: `python C:\AIS\AI\Prod\scripts\Prod-GUI_STANDART2.py --autotest C:\AIS\AI\Prod\scripts\autotest\Prod-GUI_STANDART2.autotest`
+(реальные операции НЕ выполняются).
 
 ---
 

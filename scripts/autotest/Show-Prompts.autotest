@@ -1,0 +1,24 @@
+# Show-Prompts — сценарий автотеста (СТАНДАРТ3, GOVT-02 §4)
+# Запуск: Show-Prompts.exe --autotest "<этот файл>"
+# Этап 1: открытие
+log проверка открытия
+assert_log INFO=Window constructed
+assert_log INFO=Loaded 457 rows
+assert_visible dgPrompts
+assert_visible btnCopy
+assert_visible btnClose
+assert_visible txtSearch
+assert_visible lblCount
+assert_rows 457
+# Этап 2: новая функциональность (поиск + копирование)
+set_text промпт
+assert_text txtSearch=промпт
+select 0
+click copy
+wait 300
+assert_log CLICK=copy
+# Этап 3: регрессия (базовые функции не сломаны)
+resize 800,600
+assert_visible dgPrompts
+assert_file C:\AIS\AI\Prod\scripts\Show-Prompts.exe
+assert_exit 0

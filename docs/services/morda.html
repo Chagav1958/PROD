@@ -1,0 +1,106 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>morda</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>МОРДА — главное окно ПРОД-GUI (СТАНДАРТ3, Python/tkinter)</h1>
+<br>
+<p>&gt; <strong>Версия:</strong> 2.0 от 21.10.2026 (перенос с PowerShell на Python)</p>
+<p>&gt; <strong>Родительский том:</strong> <a href="../master-index.md">Главный том документации</a></p>
+<p>&gt; Связанный документ: <a href="morda2.md">МОРДА2</a></p>
+<br>
+<p>---</p>
+<br>
+<h2>1. Назначение</h2>
+<br>
+<p>МОРДА (заголовок окна &#171;ПРОД-GUI&#187;) — главное окно автоматизации подготовки релизов AIS.</p>
+<p>Предоставляет 18 операций, панель параметров, прогресс-бары, окно результата и полную</p>
+<p>панель Настроек. С 21.10.2026 окно реализовано на Python/tkinter (контракт СТАНДАРТ3);</p>
+<p>старый WPF-эталон на PowerShell сохранён в карантине.</p>
+<br>
+<p><strong>Файлы:</strong></p>
+<br>
+<table><tr><th>Файл</th><th>Назначение</th></tr><tr><td><code>C:\AIS\AI\Prod\bin\Prod-GUI.pyw</code></td><td>Точка входа окна (запуск без консоли, pythonw)</td></tr><tr><td><code>C:\AIS\AI\Prod\bin\Prod-GUI.bat</code></td><td>Бат-лаунчер (Windows-1251, вызывает .pyw)</td></tr><tr><td><code>C:\AIS\AI\Prod\scripts\Prod-GUI.py</code></td><td>Тонкая точка входа (вызов <code>morda_common.run_app</code>)</td></tr><tr><td><code>C:\AIS\AI\Prod\scripts\morda_common.py</code></td><td>Ядро окна: CLI, журнал, UI, автотест-движок, крипто (AES-256/DPAPI)</td></tr><tr><td><code>C:\AIS\AI\Prod\scripts\morda_ops.py</code></td><td>18 операций: карточки, обработчики, маршрутизация</td></tr><tr><td><code>C:\AIS\AI\Prod\scripts\Show-Morda.py</code></td><td>Лаунчер с событием ДО (предпочитает .pyw, .ps1 — фолбэк)</td></tr><tr><td><code>C:\AIS\AI\Prod\bin\Prod-GUI.ps1.original-deprecated</code></td><td>Карантин старого WPF-эталона (восстановление из него)</td></tr></table>
+<br>
+<p><strong>Техжурнал:</strong> <code>C:\AIS\AI\Prod\logs\do\МОРДА\</code> (tech_journal_*.log, autotest_trace.json, last_event.json).</p>
+<br>
+<p>---</p>
+<br>
+<h2>2. Контракт СТАНДАРТ3 (CLI)</h2>
+<br>
+<pre>
+python C:\AIS\AI\Prod\scripts\Prod-GUI.py [--version] [--help] [--selftest]
+
+       [--autotest &lt;файл&gt;] [--json] [--journal-dir &lt;папка&gt;] [--quiet] [--no-topmost]
+
+</pre>
+<br>
+<table><tr><th>Параметр</th><th>Действие</th></tr><tr><td><code>--version</code></td><td>Версия окна (<code>2.0.0-py</code>) и код 0</td></tr><tr><td><code>--help</code></td><td>Справка по CLI</td></tr><tr><td><code>--selftest</code></td><td>12 проверок (журнал, config, крипто, 18 операций, tkinter, маска секретов); код 0 + <code>autotest_trace.json</code></td></tr><tr><td><code>--autotest &lt;файл&gt;</code></td><td>Сценарий автотеста (<code>scripts\autotest\Prod-GUI.autotest</code>)</td></tr><tr><td><code>--json</code></td><td>JSON-формат журнала</td></tr><tr><td><code>--journal-dir &lt;папка&gt;</code></td><td>Свой каталог журнала</td></tr><tr><td><code>--quiet</code></td><td>Тихий режим (в консоль не печатается)</td></tr><tr><td><code>--no-topmost</code></td><td>Без режима &#171;поверх всех окон&#187;</td></tr></table>
+<br>
+<p><strong>Маска секретов:</strong> пароли в журнале заменяются на <code>pwd=***</code> (проверяется selftest и docheck).</p>
+<br>
+<p>---</p>
+<br>
+<h2>3. 18 операций</h2>
+<br>
+<table><tr><th>№</th><th>Имя</th><th>Русское название</th><th>Пароль</th><th>Маршрут</th></tr><tr><td>0</td><td>Settings</td><td>Настройки параметров</td><td>нет</td><td>вкладка Настроек (чистый Python)</td></tr><tr><td>1</td><td>Run Tests</td><td>Запуск тестов</td><td>нет</td><td><code>scripts\Run-Tests.ps1</code></td></tr><tr><td>2</td><td>Export Service</td><td>Export Service (выгрузка проекта)</td><td>нет</td><td><code>scripts\Export-Service.ps1</code></td></tr><tr><td>3</td><td>Collect PROD Objects</td><td>Собрать объекты для вывода в ПРОД</td><td>нет</td><td>чистый Python (MD5 PB_Current vs Ready)</td></tr><tr><td>4</td><td>Export PB</td><td>Выгрузка PB: Current или Main</td><td>нет</td><td><code>scripts\Export-PB.ps1</code></td></tr><tr><td>5</td><td>Compare PB</td><td>Сравнение PB: Current и Main</td><td>нет</td><td><code>scripts\Compare-PB.ps1</code></td></tr><tr><td>6</td><td>SQL Export</td><td>Выгрузка SQL</td><td><strong>да</strong></td><td><code>SqlExport.exe</code> / <code>SQL_exp_single.bat</code></td></tr><tr><td>7</td><td>Compare SQL</td><td>Сравнение SQL: Current и Main</td><td><strong>да</strong></td><td><code>scripts\Compare-SQL-Task.ps1</code></td></tr><tr><td>8</td><td>Compare &amp; Verify</td><td>Сравнение и проверка</td><td><strong>да</strong></td><td><code>scripts\Compare-Export.ps1</code></td></tr><tr><td>9</td><td>Create RFC</td><td>Создание RFC в Jira</td><td><strong>да</strong></td><td><code>scripts\Create-RFC.ps1</code></td></tr><tr><td>10</td><td>Jira Release Comment</td><td>Комментарий о релизе в Jira</td><td><strong>да</strong></td><td><code>scripts\Add-ReleaseComment.ps1</code></td></tr><tr><td>11</td><td>VSS: Get Latest</td><td>VSS: Получить последнюю версию</td><td>нет</td><td>чистый Python (<code>ss.exe</code>)</td></tr><tr><td>12</td><td>VSS: Check Status</td><td>VSS: Проверить статус</td><td>нет</td><td>чистый Python (<code>ss.exe</code>)</td></tr><tr><td>13</td><td>VSS: Who Is Using</td><td>VSS: Кто использует</td><td>нет</td><td>чистый Python (<code>ss.exe</code>)</td></tr><tr><td>14</td><td>VSS: Checkout</td><td>VSS: Извлечь</td><td>нет</td><td>чистый Python (<code>ss.exe</code>)</td></tr><tr><td>15</td><td>VSS: Checkin</td><td>VSS: Сохранить</td><td>нет</td><td>чистый Python (<code>ss.exe</code>)</td></tr><tr><td>16</td><td>VSS: Undo Check Out</td><td>VSS: Снятие резервирования</td><td>нет</td><td>чистый Python (<code>ss.exe</code>)</td></tr><tr><td>17</td><td>VSS: Object History</td><td>VSS: История объекта</td><td>нет</td><td><code>scripts\VSS-History-Show.ps1 -ShowHistory -Automated</code></td></tr></table>
+<br>
+<p><strong>Правила маршрутизации:</strong></p>
+<p>- существующие <code>.ps1</code> вызываются ТОЛЬКО как <code>powershell -NoLogo -File</code> (без <code>-NoProfile</code>, без <code>-ExecutionPolicy Bypass</code>);</p>
+<p>- чистый Python: Collect PROD (MD5), 6 VSS-операций (ss.exe), Настройки (AES-сохранение);</p>
+<p>- вывод PowerShell декодируется utf-8 → cp866 → cp1251 (фолбэк);</p>
+<p>- секреты (<code>password_encrypted</code>) расшифровываются автоматически: формат DPAPI или AES — определяется по заголовку блоба.</p>
+<br>
+<p>---</p>
+<br>
+<h2>4. Архитектура переноса</h2>
+<br>
+<pre>
+Prod-GUI.pyw ──▶ Prod-GUI.py ──▶ morda_common.run_app(&quot;МОРДА&quot;, &quot;ПРОД-GUI&quot;)
+
+                                        │
+
+                        ┌───────────────┴───────────────┐
+
+                        ▼                               ▼
+
+                 MordaApp (tkinter)              morda_ops.OPERATIONS
+
+                 журнал, CLI, автотест           HANDLERS (18 операций)
+
+</pre>
+<br>
+<p>- <strong>Единое ядро</strong> <code>morda_common.py</code> используют оба окна (МОРДА и МОРДА2) — различия только в <code>do_name</code>/<code>заголовке</code>;</p>
+<p>- <strong>Настройки</strong> (операция 0) — отдельная вкладка: 11 параметров config + 2 поля пароля (шифрование AES-256 тем же мастер-ключом, история в <code>config\settings_history.json</code>);</p>
+<p>- <strong>Защита от мультиэкземплярности:</strong> заголовок окна уникален для МОРДА (&#171;ПРОД-GUI&#187;).</p>
+<br>
+<p>---</p>
+<br>
+<h2>5. Автотесты</h2>
+<br>
+<p><strong>Selftest</strong> (12 проверок): журнал ДО, формат строки, каталог вне %TEMP%, config.json,</p>
+<p>мастер-ключ DPAPI, пароль синхбазы AES, 18 операций, уникальность имён, маска <code>pwd=***</code>,</p>
+<p>tkinter, контракт CLI.</p>
+<br>
+<p><strong>Сценарий:</strong> <code>C:\AIS\AI\Prod\scripts\autotest\Prod-GUI.autotest</code> (19 команд, только UI-проверки):</p>
+<p>открытие окна, <code>expect_ops 18</code>, выбор операций 0/3/6/17 с <code>check_fields</code>, поиск,</p>
+<p><code>check_overlap</code>, скриншот, журнал, <code>exit_ok</code>.</p>
+<br>
+<p>Запуск: <code>python C:\AIS\AI\Prod\scripts\Prod-GUI.py --autotest C:\AIS\AI\Prod\scripts\autotest\Prod-GUI.autotest</code></p>
+<p>(реальные операции НЕ выполняются).</p>
+<br>
+<p>---</p>
+<br>
+<h2>6. Экономическая выгода</h2>
+<br>
+<table><tr><th>Показатель</th><th>Ручной способ</th><th>МОРДА</th><th>Экономия</th></tr><tr><td>Выгрузка SQL (1046 процедур)</td><td>~4 часа</td><td>~3 минуты</td><td><strong>98.8%</strong></td></tr><tr><td>Сравнение PB-объектов</td><td>~2 часа</td><td>~30 секунд</td><td><strong>99.6%</strong></td></tr><tr><td>Создание RFC в Jira</td><td>~30 минут</td><td>~10 секунд</td><td><strong>99.4%</strong></td></tr><tr><td>VSS: Check Status (100+ объектов)</td><td>~20 минут</td><td>~10 секунд</td><td><strong>99.2%</strong></td></tr></table>
+<br>
+<p><strong>Годовая экономия</strong> (при 20 релизах в год): <strong>~200 часов</strong> или <strong>~25 рабочих дней</strong> аналитика.</p>
+<br>
+<p><strong>Дополнительный выигрыш от переноса на Python (21.10.2026):</strong> окно не удаляется</p>
+<p>антивирусом (новых <code>.ps1</code> не создаётся), журнал и автотесты — единый контракт СТАНДАРТ3,</p>
+<p>крипто и маска секретов проверяются автоматически.</p>
+<br>
+</body></html>

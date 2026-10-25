@@ -1,0 +1,4630 @@
+{
+ "generated_at": "2026-10-18 11:20:16",
+ "queries": 49,
+ "limit": 10,
+ "areas": {
+  "docs": {
+   "n": 12,
+   "recall_base": 0.8333333333333334,
+   "recall_union": 0.8333333333333334,
+   "mrr_base": 0.6694444444444444,
+   "mrr_union": 0.7916666666666666,
+   "p50_base_ms": 5.030699998314958,
+   "p95_base_ms": 7.830300004570745,
+   "p50_union_ms": 64.10000000323635,
+   "p95_union_ms": 65.95260000176495
+  },
+  "domain": {
+   "n": 37,
+   "recall_base": 0.7477477477477478,
+   "recall_union": 0.918918918918919,
+   "mrr_base": 0.5708279708279709,
+   "mrr_union": 0.8273273273273273,
+   "p50_base_ms": 66.01819999923464,
+   "p95_base_ms": 71.64310000371188,
+   "p50_union_ms": 58.31939999916358,
+   "p95_union_ms": 65.7504999981029
+  }
+ },
+ "scopes": {
+  "candidate": {
+   "n": 5,
+   "recall_base": 0.7333333333333333,
+   "recall_union": 0.8,
+   "mrr_base": 0.46190476190476193,
+   "mrr_union": 0.8,
+   "p50_base_ms": 64.14029999723425,
+   "p95_base_ms": 71.58799999888288,
+   "p50_union_ms": 57.41370000032475,
+   "p95_union_ms": 59.47220000234665
+  },
+  "docs": {
+   "n": 12,
+   "recall_base": 0.8333333333333334,
+   "recall_union": 0.8333333333333334,
+   "mrr_base": 0.6694444444444444,
+   "mrr_union": 0.7916666666666666,
+   "p50_base_ms": 5.030699998314958,
+   "p95_base_ms": 7.830300004570745,
+   "p50_union_ms": 64.10000000323635,
+   "p95_union_ms": 65.95260000176495
+  },
+  "file": {
+   "n": 4,
+   "recall_base": 0.75,
+   "recall_union": 1.0,
+   "mrr_base": 0.75,
+   "mrr_union": 1.0,
+   "p50_base_ms": 65.8982000022661,
+   "p95_base_ms": 71.56329999997979,
+   "p50_union_ms": 58.31939999916358,
+   "p95_union_ms": 60.91920000471873
+  },
+  "jira": {
+   "n": 4,
+   "recall_base": 0.75,
+   "recall_union": 0.75,
+   "mrr_base": 0.75,
+   "mrr_union": 0.75,
+   "p50_base_ms": 70.76190000225324,
+   "p95_base_ms": 71.17609999841079,
+   "p50_union_ms": 61.67439999990165,
+   "p95_union_ms": 63.224300000001676
+  },
+  "object": {
+   "n": 18,
+   "recall_base": 0.8888888888888888,
+   "recall_union": 0.9444444444444444,
+   "mrr_base": 0.6944444444444444,
+   "mrr_union": 0.8209876543209876,
+   "p50_base_ms": 67.81000000046333,
+   "p95_base_ms": 71.94319999689469,
+   "p50_union_ms": 58.46459999884246,
+   "p95_union_ms": 66.64610000007087
+  },
+  "variant": {
+   "n": 3,
+   "recall_base": 0.3333333333333333,
+   "recall_union": 1.0,
+   "mrr_base": 0.037037037037037035,
+   "mrr_union": 0.7777777777777778,
+   "p50_base_ms": 69.00329999916721,
+   "p95_base_ms": 69.48759999795584,
+   "p50_union_ms": 60.074799999711104,
+   "p95_union_ms": 63.616400002501905
+  },
+  "wiki": {
+   "n": 3,
+   "recall_base": 0.3333333333333333,
+   "recall_union": 1.0,
+   "mrr_base": 0.06666666666666667,
+   "mrr_union": 0.8333333333333334,
+   "p50_base_ms": 64.16549999994459,
+   "p95_base_ms": 64.75569999747677,
+   "p50_union_ms": 55.51939999713795,
+   "p95_union_ms": 55.8311999993748
+  }
+ },
+ "overall": {
+  "n": 49,
+  "recall_base": 0.7687074829931972,
+  "recall_union": 0.8979591836734694,
+  "mrr_base": 0.5949789439585358,
+  "mrr_union": 0.81859410430839,
+  "p50_base_ms": 64.75569999747677,
+  "p95_base_ms": 71.64310000371188,
+  "p50_union_ms": 59.47220000234665,
+  "p95_union_ms": 66.32710000121733
+ },
+ "verdict": "PASS",
+ "fails": [],
+ "regression_queries": [],
+ "improved_queries": [
+  "q020",
+  "q028",
+  "q034",
+  "q036",
+  "q037",
+  "q041",
+  "q042"
+ ],
+ "rows": [
+  {
+   "id": "q001",
+   "area": "docs",
+   "scope": "docs",
+   "query": "AGENTS",
+   "t_base_ms": 5.030699998314958,
+   "t_union_ms": 63.84760000219103,
+   "base_keys": [
+    [
+     "workspace",
+     114391
+    ],
+    [
+     "workspace",
+     88573
+    ],
+    [
+     "workspace",
+     82654
+    ],
+    [
+     "workspace",
+     114389
+    ],
+    [
+     "workspace",
+     114390
+    ],
+    [
+     "workspace",
+     82657
+    ],
+    [
+     "workspace",
+     82656
+    ],
+    [
+     "workspace",
+     82661
+    ],
+    [
+     "workspace",
+     82655
+    ],
+    [
+     "workspace",
+     82653
+    ]
+   ],
+   "union_keys": [
+    [
+     "workspace",
+     173823
+    ],
+    [
+     "workspace",
+     117332
+    ],
+    [
+     "workspace",
+     114391
+    ],
+    [
+     "workspace",
+     116762
+    ],
+    [
+     "workspace",
+     88573
+    ],
+    [
+     "workspace",
+     115129
+    ],
+    [
+     "workspace",
+     82654
+    ],
+    [
+     "workspace",
+     116015
+    ],
+    [
+     "workspace",
+     114389
+    ],
+    [
+     "workspace",
+     115076
+    ]
+   ],
+   "backend": "katalog",
+   "recall_base": 0.0,
+   "mrr_base": 0.0,
+   "recall_union": 0.0,
+   "mrr_union": 0.0
+  },
+  {
+   "id": "q002",
+   "area": "docs",
+   "scope": "docs",
+   "query": "AIS-полный-каталог",
+   "t_base_ms": 7.619399999384768,
+   "t_union_ms": 64.04399999883026,
+   "base_keys": [
+    [
+     "workspace",
+     114392
+    ],
+    [
+     "workspace",
+     114395
+    ],
+    [
+     "workspace",
+     113357
+    ],
+    [
+     "workspace",
+     113360
+    ]
+   ],
+   "union_keys": [
+    [
+     "workspace",
+     114395
+    ],
+    [
+     "workspace",
+     116762
+    ],
+    [
+     "workspace",
+     114392
+    ],
+    [
+     "workspace",
+     116015
+    ],
+    [
+     "workspace",
+     117200
+    ],
+    [
+     "workspace",
+     117668
+    ],
+    [
+     "workspace",
+     116205
+    ],
+    [
+     "workspace",
+     116716
+    ],
+    [
+     "workspace",
+     115129
+    ],
+    [
+     "workspace",
+     117332
+    ]
+   ],
+   "backend": "katalog",
+   "recall_base": 1.0,
+   "mrr_base": 0.5,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q003",
+   "area": "docs",
+   "scope": "docs",
+   "query": "pfc-nvo-excel",
+   "t_base_ms": 3.864300000714138,
+   "t_union_ms": 64.10000000323635,
+   "base_keys": [
+    [
+     "workspace",
+     114881
+    ],
+    [
+     "workspace",
+     114883
+    ],
+    [
+     "workspace",
+     114888
+    ],
+    [
+     "workspace",
+     114884
+    ],
+    [
+     "workspace",
+     114886
+    ],
+    [
+     "workspace",
+     114890
+    ],
+    [
+     "workspace",
+     114885
+    ],
+    [
+     "workspace",
+     114882
+    ],
+    [
+     "workspace",
+     114887
+    ],
+    [
+     "workspace",
+     114889
+    ]
+   ],
+   "union_keys": [
+    [
+     "workspace",
+     114881
+    ],
+    [
+     "workspace",
+     117200
+    ],
+    [
+     "workspace",
+     114883
+    ],
+    [
+     "workspace",
+     116015
+    ],
+    [
+     "workspace",
+     114888
+    ],
+    [
+     "workspace",
+     116716
+    ],
+    [
+     "workspace",
+     114884
+    ],
+    [
+     "workspace",
+     116762
+    ],
+    [
+     "workspace",
+     114886
+    ],
+    [
+     "workspace",
+     116872
+    ]
+   ],
+   "backend": "katalog",
+   "recall_base": 0.0,
+   "mrr_base": 0.0,
+   "recall_union": 0.0,
+   "mrr_union": 0.0
+  },
+  {
+   "id": "q004",
+   "area": "docs",
+   "scope": "docs",
+   "query": "Приказ",
+   "t_base_ms": 10.409200003778096,
+   "t_union_ms": 63.33439999434631,
+   "base_keys": [
+    [
+     "workspace",
+     115133
+    ],
+    [
+     "workspace",
+     115152
+    ],
+    [
+     "workspace",
+     115222
+    ],
+    [
+     "workspace",
+     115132
+    ],
+    [
+     "workspace",
+     115134
+    ],
+    [
+     "workspace",
+     115161
+    ],
+    [
+     "workspace",
+     115172
+    ],
+    [
+     "workspace",
+     115140
+    ],
+    [
+     "workspace",
+     115143
+    ],
+    [
+     "workspace",
+     115789
+    ]
+   ],
+   "union_keys": [
+    [
+     "workspace",
+     115222
+    ],
+    [
+     "workspace",
+     117332
+    ],
+    [
+     "workspace",
+     116762
+    ],
+    [
+     "workspace",
+     116015
+    ],
+    [
+     "workspace",
+     115076
+    ],
+    [
+     "workspace",
+     116716
+    ],
+    [
+     "workspace",
+     117331
+    ],
+    [
+     "workspace",
+     117200
+    ],
+    [
+     "workspace",
+     115068
+    ],
+    [
+     "workspace",
+     117031
+    ]
+   ],
+   "backend": "katalog",
+   "recall_base": 1.0,
+   "mrr_base": 0.3333333333333333,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q005",
+   "area": "docs",
+   "scope": "docs",
+   "query": "14743313_Загрузка_первичных_СС_РК",
+   "t_base_ms": 6.7340999958105385,
+   "t_union_ms": 64.9494000026607,
+   "base_keys": [
+    [
+     "workspace",
+     115457
+    ]
+   ],
+   "union_keys": [
+    [
+     "workspace",
+     115457
+    ],
+    [
+     "workspace",
+     116716
+    ],
+    [
+     "workspace",
+     117200
+    ],
+    [
+     "workspace",
+     116872
+    ],
+    [
+     "workspace",
+     116762
+    ],
+    [
+     "workspace",
+     116015
+    ],
+    [
+     "workspace",
+     117031
+    ],
+    [
+     "workspace",
+     116367
+    ],
+    [
+     "workspace",
+     117004
+    ],
+    [
+     "workspace",
+     116033
+    ]
+   ],
+   "backend": "katalog",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q006",
+   "area": "docs",
+   "scope": "docs",
+   "query": "14743751_Спринт14",
+   "t_base_ms": 5.800400002044626,
+   "t_union_ms": 63.24519999907352,
+   "base_keys": [
+    [
+     "workspace",
+     115691
+    ],
+    [
+     "workspace",
+     115693
+    ],
+    [
+     "workspace",
+     115695
+    ],
+    [
+     "workspace",
+     115697
+    ],
+    [
+     "workspace",
+     115699
+    ],
+    [
+     "workspace",
+     115701
+    ],
+    [
+     "workspace",
+     115703
+    ],
+    [
+     "workspace",
+     115705
+    ],
+    [
+     "workspace",
+     115707
+    ],
+    [
+     "workspace",
+     115692
+    ]
+   ],
+   "union_keys": [
+    [
+     "workspace",
+     115699
+    ],
+    [
+     "workspace",
+     116872
+    ],
+    [
+     "workspace",
+     115700
+    ],
+    [
+     "workspace",
+     117200
+    ],
+    [
+     "workspace",
+     116015
+    ],
+    [
+     "workspace",
+     116762
+    ],
+    [
+     "workspace",
+     115792
+    ],
+    [
+     "workspace",
+     116247
+    ],
+    [
+     "workspace",
+     116716
+    ],
+    [
+     "workspace",
+     117031
+    ]
+   ],
+   "backend": "katalog",
+   "recall_base": 1.0,
+   "mrr_base": 0.2,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q007",
+   "area": "docs",
+   "scope": "docs",
+   "query": "212008999_Памятка_branded",
+   "t_base_ms": 4.100300000573043,
+   "t_union_ms": 63.78309999854537,
+   "base_keys": [
+    [
+     "workspace",
+     115922
+    ]
+   ],
+   "union_keys": [
+    [
+     "workspace",
+     115922
+    ],
+    [
+     "workspace",
+     117200
+    ],
+    [
+     "workspace",
+     116872
+    ],
+    [
+     "workspace",
+     117031
+    ],
+    [
+     "workspace",
+     116015
+    ],
+    [
+     "workspace",
+     116762
+    ],
+    [
+     "workspace",
+     116716
+    ],
+    [
+     "workspace",
+     116247
+    ],
+    [
+     "workspace",
+     117004
+    ],
+    [
+     "workspace",
+     116704
+    ]
+   ],
+   "backend": "katalog",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q008",
+   "area": "docs",
+   "scope": "docs",
+   "query": "792428751_1кв.2026",
+   "t_base_ms": 4.7980999952415,
+   "t_union_ms": 65.95260000176495,
+   "base_keys": [
+    [
+     "workspace",
+     116155
+    ],
+    [
+     "workspace",
+     116158
+    ],
+    [
+     "workspace",
+     116156
+    ],
+    [
+     "workspace",
+     116157
+    ],
+    [
+     "workspace",
+     116160
+    ],
+    [
+     "workspace",
+     116159
+    ]
+   ],
+   "union_keys": [
+    [
+     "workspace",
+     116157
+    ],
+    [
+     "workspace",
+     116155
+    ],
+    [
+     "workspace",
+     116872
+    ],
+    [
+     "workspace",
+     116158
+    ],
+    [
+     "workspace",
+     116762
+    ],
+    [
+     "workspace",
+     116156
+    ],
+    [
+     "workspace",
+     116015
+    ],
+    [
+     "workspace",
+     116716
+    ],
+    [
+     "workspace",
+     116159
+    ],
+    [
+     "workspace",
+     117200
+    ]
+   ],
+   "backend": "katalog",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 0.5
+  },
+  {
+   "id": "q009",
+   "area": "docs",
+   "scope": "docs",
+   "query": "14743371__ООО_ФОРУМ__консультант_ООО_СЛ_Технологии_",
+   "t_base_ms": 7.830300004570745,
+   "t_union_ms": 66.32710000121733,
+   "base_keys": [
+    [
+     "workspace",
+     116422
+    ]
+   ],
+   "union_keys": [
+    [
+     "workspace",
+     116422
+    ],
+    [
+     "workspace",
+     116015
+    ],
+    [
+     "workspace",
+     117200
+    ],
+    [
+     "workspace",
+     116762
+    ],
+    [
+     "workspace",
+     116716
+    ],
+    [
+     "workspace",
+     116367
+    ],
+    [
+     "workspace",
+     116872
+    ],
+    [
+     "workspace",
+     117031
+    ],
+    [
+     "workspace",
+     116704
+    ],
+    [
+     "workspace",
+     115792
+    ]
+   ],
+   "backend": "katalog",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q010",
+   "area": "docs",
+   "scope": "docs",
+   "query": "14744112__Интеграция_MIS_и_SAS",
+   "t_base_ms": 4.927100002532825,
+   "t_union_ms": 65.4422000006889,
+   "base_keys": [
+    [
+     "workspace",
+     116672
+    ]
+   ],
+   "union_keys": [
+    [
+     "workspace",
+     116672
+    ],
+    [
+     "workspace",
+     117200
+    ],
+    [
+     "workspace",
+     116762
+    ],
+    [
+     "workspace",
+     116015
+    ],
+    [
+     "workspace",
+     116872
+    ],
+    [
+     "workspace",
+     116716
+    ],
+    [
+     "workspace",
+     116887
+    ],
+    [
+     "workspace",
+     117031
+    ],
+    [
+     "workspace",
+     115223
+    ],
+    [
+     "workspace",
+     116367
+    ]
+   ],
+   "backend": "katalog",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q011",
+   "area": "docs",
+   "scope": "docs",
+   "query": "58395439__Карточка",
+   "t_base_ms": 3.529100002197083,
+   "t_union_ms": 63.39960000332212,
+   "base_keys": [
+    [
+     "workspace",
+     116968
+    ]
+   ],
+   "union_keys": [
+    [
+     "workspace",
+     116968
+    ],
+    [
+     "workspace",
+     116872
+    ],
+    [
+     "workspace",
+     117200
+    ],
+    [
+     "workspace",
+     116762
+    ],
+    [
+     "workspace",
+     116015
+    ],
+    [
+     "workspace",
+     116716
+    ],
+    [
+     "workspace",
+     117331
+    ],
+    [
+     "workspace",
+     116873
+    ],
+    [
+     "workspace",
+     116247
+    ],
+    [
+     "workspace",
+     117332
+    ]
+   ],
+   "backend": "katalog",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q012",
+   "area": "docs",
+   "scope": "docs",
+   "query": "985142989__8._Целевые_сегменты",
+   "t_base_ms": 4.790600003616419,
+   "t_union_ms": 65.41160000051605,
+   "base_keys": [
+    [
+     "workspace",
+     117219
+    ]
+   ],
+   "union_keys": [
+    [
+     "workspace",
+     117219
+    ],
+    [
+     "workspace",
+     117200
+    ],
+    [
+     "workspace",
+     116762
+    ],
+    [
+     "workspace",
+     116716
+    ],
+    [
+     "workspace",
+     116872
+    ],
+    [
+     "workspace",
+     116015
+    ],
+    [
+     "workspace",
+     116247
+    ],
+    [
+     "workspace",
+     117031
+    ],
+    [
+     "workspace",
+     117331
+    ],
+    [
+     "workspace",
+     116367
+    ]
+   ],
+   "backend": "katalog",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q013",
+   "area": "domain",
+   "scope": "object",
+   "query": "dddw_bank_param",
+   "t_base_ms": 74.52249999914784,
+   "t_union_ms": 56.26049999409588,
+   "base_keys": [
+    [
+     "domain",
+     38097
+    ],
+    [
+     "domain",
+     37793
+    ],
+    [
+     "domain",
+     20518
+    ],
+    [
+     "domain",
+     20517
+    ],
+    [
+     "domain",
+     32221
+    ],
+    [
+     "domain",
+     20507
+    ],
+    [
+     "domain",
+     33350
+    ],
+    [
+     "domain",
+     20667
+    ],
+    [
+     "domain",
+     38098
+    ],
+    [
+     "domain",
+     37794
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     20518
+    ],
+    [
+     "domain",
+     20517
+    ],
+    [
+     "domain",
+     20507
+    ],
+    [
+     "domain",
+     20667
+    ],
+    [
+     "domain",
+     20772
+    ],
+    [
+     "domain",
+     22796
+    ],
+    [
+     "domain",
+     21938
+    ],
+    [
+     "domain",
+     20619
+    ],
+    [
+     "domain",
+     20631
+    ],
+    [
+     "domain",
+     20622
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 0.16666666666666666,
+   "recall_union": 1.0,
+   "mrr_union": 0.3333333333333333
+  },
+  {
+   "id": "q014",
+   "area": "domain",
+   "scope": "object",
+   "query": "w_rule_dimension",
+   "t_base_ms": 66.01819999923464,
+   "t_union_ms": 56.51480000233278,
+   "base_keys": [
+    [
+     "domain",
+     21382
+    ],
+    [
+     "domain",
+     21383
+    ],
+    [
+     "domain",
+     33452
+    ],
+    [
+     "domain",
+     32416
+    ],
+    [
+     "domain",
+     21384
+    ],
+    [
+     "domain",
+     36101
+    ],
+    [
+     "domain",
+     36102
+    ],
+    [
+     "domain",
+     35868
+    ],
+    [
+     "domain",
+     21385
+    ],
+    [
+     "domain",
+     38002
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     21382
+    ],
+    [
+     "domain",
+     21383
+    ],
+    [
+     "domain",
+     21359
+    ],
+    [
+     "domain",
+     21384
+    ],
+    [
+     "domain",
+     21321
+    ],
+    [
+     "domain",
+     21385
+    ],
+    [
+     "domain",
+     21308
+    ],
+    [
+     "domain",
+     21281
+    ],
+    [
+     "domain",
+     21357
+    ],
+    [
+     "domain",
+     21323
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q015",
+   "area": "domain",
+   "scope": "object",
+   "query": "d_get_prior_opo",
+   "t_base_ms": 64.58609999390319,
+   "t_union_ms": 58.4443999978248,
+   "base_keys": [
+    [
+     "domain",
+     22257
+    ],
+    [
+     "domain",
+     35716
+    ],
+    [
+     "domain",
+     37675
+    ],
+    [
+     "domain",
+     37807
+    ],
+    [
+     "domain",
+     37721
+    ],
+    [
+     "domain",
+     34094
+    ],
+    [
+     "domain",
+     37959
+    ],
+    [
+     "domain",
+     35836
+    ],
+    [
+     "domain",
+     37958
+    ],
+    [
+     "domain",
+     36532
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     22257
+    ],
+    [
+     "domain",
+     21144
+    ],
+    [
+     "domain",
+     21143
+    ],
+    [
+     "domain",
+     22903
+    ],
+    [
+     "domain",
+     21741
+    ],
+    [
+     "domain",
+     22374
+    ],
+    [
+     "domain",
+     22717
+    ],
+    [
+     "domain",
+     22828
+    ],
+    [
+     "domain",
+     21762
+    ],
+    [
+     "domain",
+     22413
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q016",
+   "area": "domain",
+   "scope": "object",
+   "query": "aissync_start_sync_change",
+   "t_base_ms": 64.12879999697907,
+   "t_union_ms": 60.292100002698135,
+   "base_keys": [
+    [
+     "domain",
+     23133
+    ],
+    [
+     "domain",
+     32855
+    ],
+    [
+     "domain",
+     35815
+    ],
+    [
+     "domain",
+     38252
+    ],
+    [
+     "domain",
+     32856
+    ],
+    [
+     "domain",
+     22729
+    ],
+    [
+     "domain",
+     32897
+    ],
+    [
+     "domain",
+     32206
+    ],
+    [
+     "domain",
+     35812
+    ],
+    [
+     "domain",
+     38171
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     23133
+    ],
+    [
+     "domain",
+     22729
+    ],
+    [
+     "domain",
+     21806
+    ],
+    [
+     "domain",
+     23131
+    ],
+    [
+     "domain",
+     23874
+    ],
+    [
+     "domain",
+     22813
+    ],
+    [
+     "domain",
+     24007
+    ],
+    [
+     "domain",
+     21352
+    ],
+    [
+     "domain",
+     21497
+    ],
+    [
+     "domain",
+     22386
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q017",
+   "area": "domain",
+   "scope": "object",
+   "query": "usp_sync_entity_6",
+   "t_base_ms": 67.81000000046333,
+   "t_union_ms": 58.33069999789586,
+   "base_keys": [
+    [
+     "domain",
+     37776
+    ],
+    [
+     "domain",
+     24009
+    ],
+    [
+     "domain",
+     24008
+    ],
+    [
+     "domain",
+     37779
+    ],
+    [
+     "domain",
+     38375
+    ],
+    [
+     "domain",
+     32209
+    ],
+    [
+     "domain",
+     38171
+    ],
+    [
+     "domain",
+     37778
+    ],
+    [
+     "domain",
+     32855
+    ],
+    [
+     "domain",
+     37691
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     24008
+    ],
+    [
+     "domain",
+     23010
+    ],
+    [
+     "domain",
+     24009
+    ],
+    [
+     "domain",
+     21098
+    ],
+    [
+     "domain",
+     22674
+    ],
+    [
+     "domain",
+     22998
+    ],
+    [
+     "domain",
+     23013
+    ],
+    [
+     "domain",
+     21142
+    ],
+    [
+     "domain",
+     22672
+    ],
+    [
+     "domain",
+     22679
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 0.3333333333333333,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q018",
+   "area": "domain",
+   "scope": "object",
+   "query": "test_pol",
+   "t_base_ms": 64.52789999457309,
+   "t_union_ms": 56.065899996610824,
+   "base_keys": [
+    [
+     "domain",
+     38388
+    ],
+    [
+     "domain",
+     38038
+    ],
+    [
+     "domain",
+     24884
+    ],
+    [
+     "domain",
+     32445
+    ],
+    [
+     "domain",
+     34760
+    ],
+    [
+     "domain",
+     36362
+    ],
+    [
+     "domain",
+     34764
+    ],
+    [
+     "domain",
+     34761
+    ],
+    [
+     "domain",
+     37192
+    ],
+    [
+     "domain",
+     33036
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     24884
+    ],
+    [
+     "domain",
+     24540
+    ],
+    [
+     "domain",
+     22142
+    ],
+    [
+     "domain",
+     24655
+    ],
+    [
+     "domain",
+     24633
+    ],
+    [
+     "domain",
+     24120
+    ],
+    [
+     "domain",
+     23393
+    ],
+    [
+     "domain",
+     24125
+    ],
+    [
+     "domain",
+     23399
+    ],
+    [
+     "domain",
+     24561
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 0.3333333333333333,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q019",
+   "area": "domain",
+   "scope": "object",
+   "query": "usp_sel_agrep_head",
+   "t_base_ms": 64.44440000632312,
+   "t_union_ms": 57.880200001818594,
+   "base_keys": [
+    [
+     "domain",
+     38081
+    ],
+    [
+     "domain",
+     25759
+    ],
+    [
+     "domain",
+     25761
+    ],
+    [
+     "domain",
+     38205
+    ],
+    [
+     "domain",
+     25764
+    ],
+    [
+     "domain",
+     38289
+    ],
+    [
+     "domain",
+     25765
+    ],
+    [
+     "domain",
+     38204
+    ],
+    [
+     "domain",
+     25762
+    ],
+    [
+     "domain",
+     38158
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     25759
+    ],
+    [
+     "domain",
+     22406
+    ],
+    [
+     "domain",
+     25761
+    ],
+    [
+     "domain",
+     22119
+    ],
+    [
+     "domain",
+     25764
+    ],
+    [
+     "domain",
+     22403
+    ],
+    [
+     "domain",
+     25765
+    ],
+    [
+     "domain",
+     21787
+    ],
+    [
+     "domain",
+     25762
+    ],
+    [
+     "domain",
+     21036
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 0.5,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q020",
+   "area": "domain",
+   "scope": "object",
+   "query": "ais_cat_pdf_location",
+   "t_base_ms": 64.48099999397527,
+   "t_union_ms": 59.44620000082068,
+   "base_keys": [
+    [
+     "domain",
+     32075
+    ],
+    [
+     "domain",
+     33689
+    ],
+    [
+     "domain",
+     37353
+    ],
+    [
+     "domain",
+     32778
+    ],
+    [
+     "domain",
+     33172
+    ],
+    [
+     "domain",
+     32761
+    ],
+    [
+     "domain",
+     32781
+    ],
+    [
+     "domain",
+     33171
+    ],
+    [
+     "domain",
+     21469
+    ],
+    [
+     "domain",
+     32774
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     24307
+    ],
+    [
+     "domain",
+     21469
+    ],
+    [
+     "domain",
+     24332
+    ],
+    [
+     "domain",
+     21766
+    ],
+    [
+     "domain",
+     24371
+    ],
+    [
+     "domain",
+     21795
+    ],
+    [
+     "domain",
+     23614
+    ],
+    [
+     "domain",
+     21038
+    ],
+    [
+     "domain",
+     26634
+    ],
+    [
+     "domain",
+     26635
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 0.0,
+   "mrr_base": 0.0,
+   "recall_union": 1.0,
+   "mrr_union": 0.1111111111111111
+  },
+  {
+   "id": "q021",
+   "area": "domain",
+   "scope": "object",
+   "query": "all_fk",
+   "t_base_ms": 68.27369999518851,
+   "t_union_ms": 58.27090000093449,
+   "base_keys": [
+    [
+     "domain",
+     27510
+    ],
+    [
+     "domain",
+     37640
+    ],
+    [
+     "domain",
+     31281
+    ],
+    [
+     "domain",
+     31061
+    ],
+    [
+     "domain",
+     31813
+    ],
+    [
+     "domain",
+     31914
+    ],
+    [
+     "domain",
+     31758
+    ],
+    [
+     "domain",
+     31942
+    ],
+    [
+     "domain",
+     38924
+    ],
+    [
+     "domain",
+     31999
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     27510
+    ],
+    [
+     "domain",
+     21610
+    ],
+    [
+     "domain",
+     21611
+    ],
+    [
+     "domain",
+     22718
+    ],
+    [
+     "domain",
+     21846
+    ],
+    [
+     "domain",
+     20898
+    ],
+    [
+     "domain",
+     22717
+    ],
+    [
+     "domain",
+     22720
+    ],
+    [
+     "domain",
+     21126
+    ],
+    [
+     "domain",
+     21847
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q022",
+   "area": "domain",
+   "scope": "object",
+   "query": "person_add",
+   "t_base_ms": 66.73549999686657,
+   "t_union_ms": 58.46459999884246,
+   "base_keys": [
+    [
+     "domain",
+     38321
+    ],
+    [
+     "domain",
+     26528
+    ],
+    [
+     "domain",
+     32667
+    ],
+    [
+     "domain",
+     26338
+    ],
+    [
+     "domain",
+     32595
+    ],
+    [
+     "domain",
+     28385
+    ],
+    [
+     "domain",
+     28386
+    ],
+    [
+     "domain",
+     38322
+    ],
+    [
+     "domain",
+     33623
+    ],
+    [
+     "domain",
+     38173
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     26528
+    ],
+    [
+     "domain",
+     26338
+    ],
+    [
+     "domain",
+     28385
+    ],
+    [
+     "domain",
+     28386
+    ],
+    [
+     "domain",
+     22066
+    ],
+    [
+     "domain",
+     22893
+    ],
+    [
+     "domain",
+     22114
+    ],
+    [
+     "domain",
+     22023
+    ],
+    [
+     "domain",
+     22908
+    ],
+    [
+     "domain",
+     22848
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 0.16666666666666666,
+   "recall_union": 1.0,
+   "mrr_union": 0.3333333333333333
+  },
+  {
+   "id": "q023",
+   "area": "domain",
+   "scope": "object",
+   "query": "onec_ais_entity_basis_tariff_pkey",
+   "t_base_ms": 65.59540000307607,
+   "t_union_ms": 60.955200002354104,
+   "base_keys": [
+    [
+     "domain",
+     29261
+    ],
+    [
+     "domain",
+     37859
+    ],
+    [
+     "domain",
+     37288
+    ],
+    [
+     "domain",
+     37705
+    ],
+    [
+     "domain",
+     37287
+    ],
+    [
+     "domain",
+     34089
+    ],
+    [
+     "domain",
+     22375
+    ],
+    [
+     "domain",
+     21769
+    ],
+    [
+     "domain",
+     37690
+    ],
+    [
+     "domain",
+     37700
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     29261
+    ],
+    [
+     "domain",
+     22375
+    ],
+    [
+     "domain",
+     21769
+    ],
+    [
+     "domain",
+     21768
+    ],
+    [
+     "domain",
+     21246
+    ],
+    [
+     "domain",
+     24404
+    ],
+    [
+     "domain",
+     21458
+    ],
+    [
+     "domain",
+     22372
+    ],
+    [
+     "domain",
+     21939
+    ],
+    [
+     "domain",
+     21762
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q024",
+   "area": "domain",
+   "scope": "object",
+   "query": "idx_city_city_name",
+   "t_base_ms": 68.2237000000896,
+   "t_union_ms": 57.29280000377912,
+   "base_keys": [
+    [
+     "domain",
+     30136
+    ],
+    [
+     "domain",
+     31935
+    ],
+    [
+     "domain",
+     31395
+    ],
+    [
+     "domain",
+     31097
+    ],
+    [
+     "domain",
+     31222
+    ],
+    [
+     "domain",
+     38623
+    ],
+    [
+     "domain",
+     38703
+    ],
+    [
+     "domain",
+     34140
+    ],
+    [
+     "domain",
+     31855
+    ],
+    [
+     "domain",
+     31561
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     30136
+    ],
+    [
+     "domain",
+     21153
+    ],
+    [
+     "domain",
+     27742
+    ],
+    [
+     "domain",
+     21690
+    ],
+    [
+     "domain",
+     21688
+    ],
+    [
+     "domain",
+     21526
+    ],
+    [
+     "domain",
+     21529
+    ],
+    [
+     "domain",
+     21689
+    ],
+    [
+     "domain",
+     21686
+    ],
+    [
+     "domain",
+     23944
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q025",
+   "area": "domain",
+   "scope": "candidate",
+   "query": "AG_NUMBER",
+   "t_base_ms": 64.14029999723425,
+   "t_union_ms": 56.12729999847943,
+   "base_keys": [
+    [
+     "domain",
+     36186
+    ],
+    [
+     "domain",
+     36183
+    ],
+    [
+     "domain",
+     37149
+    ],
+    [
+     "domain",
+     27594
+    ],
+    [
+     "domain",
+     33711
+    ],
+    [
+     "domain",
+     35842
+    ],
+    [
+     "domain",
+     29855
+    ],
+    [
+     "domain",
+     35840
+    ],
+    [
+     "domain",
+     30785
+    ],
+    [
+     "domain",
+     35843
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     36186
+    ],
+    [
+     "domain",
+     36183
+    ],
+    [
+     "domain",
+     33711
+    ],
+    [
+     "domain",
+     35843
+    ],
+    [
+     "domain",
+     37361
+    ],
+    [
+     "domain",
+     35842
+    ],
+    [
+     "domain",
+     32481
+    ],
+    [
+     "domain",
+     35841
+    ],
+    [
+     "domain",
+     34704
+    ],
+    [
+     "domain",
+     35840
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 0.0,
+   "mrr_base": 0.0,
+   "recall_union": 0.0,
+   "mrr_union": 0.0
+  },
+  {
+   "id": "q026",
+   "area": "domain",
+   "scope": "candidate",
+   "query": "audit_trans",
+   "t_base_ms": 64.0930000008666,
+   "t_union_ms": 59.47220000234665,
+   "base_keys": [
+    [
+     "domain",
+     27647
+    ],
+    [
+     "domain",
+     34120
+    ],
+    [
+     "domain",
+     27648
+    ],
+    [
+     "domain",
+     38593
+    ],
+    [
+     "domain",
+     38093
+    ],
+    [
+     "domain",
+     33171
+    ],
+    [
+     "domain",
+     32488
+    ],
+    [
+     "domain",
+     36548
+    ],
+    [
+     "domain",
+     24873
+    ],
+    [
+     "domain",
+     31012
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     32488
+    ],
+    [
+     "domain",
+     34120
+    ],
+    [
+     "domain",
+     33171
+    ],
+    [
+     "domain",
+     36548
+    ],
+    [
+     "domain",
+     31012
+    ],
+    [
+     "domain",
+     31978
+    ],
+    [
+     "domain",
+     31775
+    ],
+    [
+     "domain",
+     31721
+    ],
+    [
+     "domain",
+     33939
+    ],
+    [
+     "domain",
+     33938
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 0.14285714285714285,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q027",
+   "area": "domain",
+   "scope": "candidate",
+   "query": "gis_plan_pay_period",
+   "t_base_ms": 71.58799999888288,
+   "t_union_ms": 57.41370000032475,
+   "base_keys": [
+    [
+     "domain",
+     37600
+    ],
+    [
+     "domain",
+     27964
+    ],
+    [
+     "domain",
+     31670
+    ],
+    [
+     "domain",
+     38789
+    ],
+    [
+     "domain",
+     31258
+    ],
+    [
+     "domain",
+     31619
+    ],
+    [
+     "domain",
+     31456
+    ],
+    [
+     "domain",
+     34265
+    ],
+    [
+     "domain",
+     31147
+    ],
+    [
+     "domain",
+     33974
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     31619
+    ],
+    [
+     "domain",
+     34265
+    ],
+    [
+     "domain",
+     37600
+    ],
+    [
+     "domain",
+     31456
+    ],
+    [
+     "domain",
+     31258
+    ],
+    [
+     "domain",
+     33974
+    ],
+    [
+     "domain",
+     31147
+    ],
+    [
+     "domain",
+     31893
+    ],
+    [
+     "domain",
+     31670
+    ],
+    [
+     "domain",
+     31594
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 0.16666666666666666,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q028",
+   "area": "domain",
+   "scope": "candidate",
+   "query": "online_fin_trans_extended_x",
+   "t_base_ms": 68.01239999913378,
+   "t_union_ms": 57.896999998774845,
+   "base_keys": [
+    [
+     "domain",
+     36320
+    ],
+    [
+     "domain",
+     32639
+    ],
+    [
+     "domain",
+     25017
+    ],
+    [
+     "domain",
+     28294
+    ],
+    [
+     "domain",
+     34073
+    ],
+    [
+     "domain",
+     35215
+    ],
+    [
+     "domain",
+     32636
+    ],
+    [
+     "domain",
+     38517
+    ],
+    [
+     "domain",
+     38397
+    ],
+    [
+     "domain",
+     36319
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     36320
+    ],
+    [
+     "domain",
+     32639
+    ],
+    [
+     "domain",
+     35215
+    ],
+    [
+     "domain",
+     34073
+    ],
+    [
+     "domain",
+     36319
+    ],
+    [
+     "domain",
+     32636
+    ],
+    [
+     "domain",
+     33889
+    ],
+    [
+     "domain",
+     34072
+    ],
+    [
+     "domain",
+     36321
+    ],
+    [
+     "domain",
+     34071
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 0.6666666666666666,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q029",
+   "area": "domain",
+   "scope": "candidate",
+   "query": "rule_view_column",
+   "t_base_ms": 63.02020000293851,
+   "t_union_ms": 56.45820000063395,
+   "base_keys": [
+    [
+     "domain",
+     36105
+    ],
+    [
+     "domain",
+     32418
+    ],
+    [
+     "domain",
+     38007
+    ],
+    [
+     "domain",
+     21337
+    ],
+    [
+     "domain",
+     33456
+    ],
+    [
+     "domain",
+     38006
+    ],
+    [
+     "domain",
+     21264
+    ],
+    [
+     "domain",
+     33455
+    ],
+    [
+     "domain",
+     21335
+    ],
+    [
+     "domain",
+     21336
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     36105
+    ],
+    [
+     "domain",
+     32418
+    ],
+    [
+     "domain",
+     33456
+    ],
+    [
+     "domain",
+     33455
+    ],
+    [
+     "domain",
+     32417
+    ],
+    [
+     "domain",
+     34086
+    ],
+    [
+     "domain",
+     33379
+    ],
+    [
+     "domain",
+     32416
+    ],
+    [
+     "domain",
+     36102
+    ],
+    [
+     "domain",
+     36101
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q030",
+   "area": "domain",
+   "scope": "jira",
+   "query": "SYBASE-2179",
+   "t_base_ms": 62.62449999485398,
+   "t_union_ms": 55.14519999996992,
+   "base_keys": [
+    [
+     "domain",
+     39020
+    ],
+    [
+     "domain",
+     32696
+    ],
+    [
+     "domain",
+     36388
+    ],
+    [
+     "domain",
+     36387
+    ],
+    [
+     "domain",
+     36386
+    ],
+    [
+     "domain",
+     36385
+    ],
+    [
+     "domain",
+     36174
+    ],
+    [
+     "domain",
+     38494
+    ],
+    [
+     "domain",
+     38529
+    ],
+    [
+     "domain",
+     32534
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     39020
+    ],
+    [
+     "domain",
+     39042
+    ],
+    [
+     "domain",
+     39497
+    ],
+    [
+     "domain",
+     39133
+    ],
+    [
+     "domain",
+     40178
+    ],
+    [
+     "domain",
+     39941
+    ],
+    [
+     "domain",
+     39934
+    ],
+    [
+     "domain",
+     39930
+    ],
+    [
+     "domain",
+     40169
+    ],
+    [
+     "domain",
+     39413
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q031",
+   "area": "domain",
+   "scope": "jira",
+   "query": "SYBASE-16525",
+   "t_base_ms": 64.91220000316389,
+   "t_union_ms": 57.00580000120681,
+   "base_keys": [
+    [
+     "domain",
+     39312
+    ],
+    [
+     "domain",
+     32534
+    ],
+    [
+     "domain",
+     35666
+    ],
+    [
+     "domain",
+     35659
+    ],
+    [
+     "domain",
+     35663
+    ],
+    [
+     "domain",
+     38492
+    ],
+    [
+     "domain",
+     38454
+    ],
+    [
+     "domain",
+     36388
+    ],
+    [
+     "domain",
+     36387
+    ],
+    [
+     "domain",
+     36385
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     39312
+    ],
+    [
+     "domain",
+     39042
+    ],
+    [
+     "domain",
+     39941
+    ],
+    [
+     "domain",
+     39934
+    ],
+    [
+     "domain",
+     39930
+    ],
+    [
+     "domain",
+     39497
+    ],
+    [
+     "domain",
+     39133
+    ],
+    [
+     "domain",
+     40178
+    ],
+    [
+     "domain",
+     39924
+    ],
+    [
+     "domain",
+     40169
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q032",
+   "area": "domain",
+   "scope": "jira",
+   "query": "SYBASE-18752",
+   "t_base_ms": 70.76190000225324,
+   "t_union_ms": 61.67439999990165,
+   "base_keys": [
+    [
+     "domain",
+     39605
+    ],
+    [
+     "domain",
+     32534
+    ],
+    [
+     "domain",
+     32696
+    ],
+    [
+     "domain",
+     36388
+    ],
+    [
+     "domain",
+     36387
+    ],
+    [
+     "domain",
+     36385
+    ],
+    [
+     "domain",
+     36386
+    ],
+    [
+     "domain",
+     35666
+    ],
+    [
+     "domain",
+     35659
+    ],
+    [
+     "domain",
+     35663
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     39605
+    ],
+    [
+     "domain",
+     39042
+    ],
+    [
+     "domain",
+     39941
+    ],
+    [
+     "domain",
+     39934
+    ],
+    [
+     "domain",
+     39930
+    ],
+    [
+     "domain",
+     40169
+    ],
+    [
+     "domain",
+     39286
+    ],
+    [
+     "domain",
+     39261
+    ],
+    [
+     "domain",
+     39204
+    ],
+    [
+     "domain",
+     39924
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q033",
+   "area": "domain",
+   "scope": "jira",
+   "query": "SYBASE-9382",
+   "t_base_ms": 71.17609999841079,
+   "t_union_ms": 63.224300000001676,
+   "base_keys": [
+    [
+     "domain",
+     37260
+    ],
+    [
+     "domain",
+     36258
+    ],
+    [
+     "domain",
+     37252
+    ],
+    [
+     "domain",
+     38450
+    ],
+    [
+     "domain",
+     37253
+    ],
+    [
+     "domain",
+     38425
+    ],
+    [
+     "domain",
+     40118
+    ],
+    [
+     "domain",
+     38433
+    ],
+    [
+     "domain",
+     40140
+    ],
+    [
+     "domain",
+     38575
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     40118
+    ],
+    [
+     "domain",
+     39497
+    ],
+    [
+     "domain",
+     40140
+    ],
+    [
+     "domain",
+     39133
+    ],
+    [
+     "domain",
+     39044
+    ],
+    [
+     "domain",
+     40178
+    ],
+    [
+     "domain",
+     39122
+    ],
+    [
+     "domain",
+     39042
+    ],
+    [
+     "domain",
+     39033
+    ],
+    [
+     "domain",
+     39941
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 0.0,
+   "mrr_base": 0.0,
+   "recall_union": 0.0,
+   "mrr_union": 0.0
+  },
+  {
+   "id": "q034",
+   "area": "domain",
+   "scope": "wiki",
+   "query": "ag_report_line",
+   "t_base_ms": 64.75569999747677,
+   "t_union_ms": 55.51939999713795,
+   "base_keys": [
+    [
+     "domain",
+     24361
+    ],
+    [
+     "domain",
+     35591
+    ],
+    [
+     "domain",
+     29276
+    ],
+    [
+     "domain",
+     36378
+    ],
+    [
+     "domain",
+     26592
+    ],
+    [
+     "domain",
+     35792
+    ],
+    [
+     "domain",
+     27600
+    ],
+    [
+     "domain",
+     35841
+    ],
+    [
+     "domain",
+     26488
+    ],
+    [
+     "domain",
+     35843
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     38584
+    ],
+    [
+     "domain",
+     38805
+    ],
+    [
+     "domain",
+     38675
+    ],
+    [
+     "domain",
+     38809
+    ],
+    [
+     "domain",
+     38593
+    ],
+    [
+     "domain",
+     38810
+    ],
+    [
+     "domain",
+     38612
+    ],
+    [
+     "domain",
+     38784
+    ],
+    [
+     "domain",
+     38660
+    ],
+    [
+     "domain",
+     38659
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 0.0,
+   "mrr_base": 0.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q035",
+   "area": "domain",
+   "scope": "wiki",
+   "query": "form_agency_use",
+   "t_base_ms": 63.5376999998698,
+   "t_union_ms": 55.8311999993748,
+   "base_keys": [
+    [
+     "domain",
+     27844
+    ],
+    [
+     "domain",
+     25215
+    ],
+    [
+     "domain",
+     29399
+    ],
+    [
+     "domain",
+     25157
+    ],
+    [
+     "domain",
+     38729
+    ],
+    [
+     "domain",
+     25216
+    ],
+    [
+     "domain",
+     31864
+    ],
+    [
+     "domain",
+     25177
+    ],
+    [
+     "domain",
+     34207
+    ],
+    [
+     "domain",
+     26108
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     38729
+    ],
+    [
+     "domain",
+     38741
+    ],
+    [
+     "domain",
+     38727
+    ],
+    [
+     "domain",
+     38720
+    ],
+    [
+     "domain",
+     38921
+    ],
+    [
+     "domain",
+     38965
+    ],
+    [
+     "domain",
+     38696
+    ],
+    [
+     "domain",
+     38810
+    ],
+    [
+     "domain",
+     38733
+    ],
+    [
+     "domain",
+     38664
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 0.2,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q036",
+   "area": "domain",
+   "scope": "wiki",
+   "query": "payment",
+   "t_base_ms": 64.16549999994459,
+   "t_union_ms": 55.29229999956442,
+   "base_keys": [
+    [
+     "domain",
+     25923
+    ],
+    [
+     "domain",
+     31050
+    ],
+    [
+     "domain",
+     36248
+    ],
+    [
+     "domain",
+     31994
+    ],
+    [
+     "domain",
+     32308
+    ],
+    [
+     "domain",
+     32020
+    ],
+    [
+     "domain",
+     35997
+    ],
+    [
+     "domain",
+     31749
+    ],
+    [
+     "domain",
+     37802
+    ],
+    [
+     "domain",
+     31808
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     38876
+    ],
+    [
+     "domain",
+     38874
+    ],
+    [
+     "domain",
+     38878
+    ],
+    [
+     "domain",
+     38875
+    ],
+    [
+     "domain",
+     38877
+    ],
+    [
+     "domain",
+     38967
+    ],
+    [
+     "domain",
+     38902
+    ],
+    [
+     "domain",
+     38763
+    ],
+    [
+     "domain",
+     38726
+    ],
+    [
+     "domain",
+     38845
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 0.0,
+   "mrr_base": 0.0,
+   "recall_union": 1.0,
+   "mrr_union": 0.5
+  },
+  {
+   "id": "q037",
+   "area": "domain",
+   "scope": "file",
+   "query": "1012650400",
+   "t_base_ms": 65.5551000018022,
+   "t_union_ms": 55.225899996003136,
+   "base_keys": [
+    [
+     "domain",
+     32046
+    ],
+    [
+     "domain",
+     38575
+    ],
+    [
+     "domain",
+     32047
+    ],
+    [
+     "domain",
+     38425
+    ],
+    [
+     "domain",
+     32045
+    ],
+    [
+     "domain",
+     32696
+    ],
+    [
+     "domain",
+     32048
+    ],
+    [
+     "domain",
+     36387
+    ],
+    [
+     "domain",
+     32042
+    ],
+    [
+     "domain",
+     36386
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     40190
+    ],
+    [
+     "domain",
+     41135
+    ],
+    [
+     "domain",
+     40253
+    ],
+    [
+     "domain",
+     40459
+    ],
+    [
+     "domain",
+     40422
+    ],
+    [
+     "domain",
+     40828
+    ],
+    [
+     "domain",
+     40849
+    ],
+    [
+     "domain",
+     41030
+    ],
+    [
+     "domain",
+     40420
+    ],
+    [
+     "domain",
+     40914
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 0.0,
+   "mrr_base": 0.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q038",
+   "area": "domain",
+   "scope": "file",
+   "query": "14743455__Предоплаты_в_MIS",
+   "t_base_ms": 65.8982000022661,
+   "t_union_ms": 58.31939999916358,
+   "base_keys": [
+    [
+     "domain",
+     40455
+    ],
+    [
+     "domain",
+     38425
+    ],
+    [
+     "domain",
+     38484
+    ],
+    [
+     "domain",
+     38436
+    ],
+    [
+     "domain",
+     38458
+    ],
+    [
+     "domain",
+     38426
+    ],
+    [
+     "domain",
+     38568
+    ],
+    [
+     "domain",
+     38492
+    ],
+    [
+     "domain",
+     38530
+    ],
+    [
+     "domain",
+     38552
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     40455
+    ],
+    [
+     "domain",
+     41073
+    ],
+    [
+     "domain",
+     41078
+    ],
+    [
+     "domain",
+     41125
+    ],
+    [
+     "domain",
+     41249
+    ],
+    [
+     "domain",
+     40884
+    ],
+    [
+     "domain",
+     40768
+    ],
+    [
+     "domain",
+     40745
+    ],
+    [
+     "domain",
+     41143
+    ],
+    [
+     "domain",
+     41076
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q039",
+   "area": "domain",
+   "scope": "file",
+   "query": "168494107__Возможность_корректировки_доп_информации_платежа_ГИС",
+   "t_base_ms": 71.56329999997979,
+   "t_union_ms": 60.91920000471873,
+   "base_keys": [
+    [
+     "domain",
+     40720
+    ],
+    [
+     "domain",
+     38568
+    ],
+    [
+     "domain",
+     38562
+    ],
+    [
+     "domain",
+     38552
+    ],
+    [
+     "domain",
+     38425
+    ],
+    [
+     "domain",
+     38492
+    ],
+    [
+     "domain",
+     41076
+    ],
+    [
+     "domain",
+     41143
+    ],
+    [
+     "domain",
+     38560
+    ],
+    [
+     "domain",
+     38450
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     40720
+    ],
+    [
+     "domain",
+     41143
+    ],
+    [
+     "domain",
+     41076
+    ],
+    [
+     "domain",
+     41083
+    ],
+    [
+     "domain",
+     41073
+    ],
+    [
+     "domain",
+     41249
+    ],
+    [
+     "domain",
+     41125
+    ],
+    [
+     "domain",
+     41048
+    ],
+    [
+     "domain",
+     40762
+    ],
+    [
+     "domain",
+     41006
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q040",
+   "area": "domain",
+   "scope": "file",
+   "query": "58851829__Интерфейс_загрузки_GIS",
+   "t_base_ms": 64.75789999967674,
+   "t_union_ms": 57.61820000043372,
+   "base_keys": [
+    [
+     "domain",
+     40985
+    ],
+    [
+     "domain",
+     41110
+    ],
+    [
+     "domain",
+     40727
+    ],
+    [
+     "domain",
+     40914
+    ],
+    [
+     "domain",
+     40856
+    ],
+    [
+     "domain",
+     31415
+    ],
+    [
+     "domain",
+     31601
+    ],
+    [
+     "domain",
+     34246
+    ],
+    [
+     "domain",
+     38769
+    ],
+    [
+     "domain",
+     40462
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     40985
+    ],
+    [
+     "domain",
+     41110
+    ],
+    [
+     "domain",
+     40727
+    ],
+    [
+     "domain",
+     40914
+    ],
+    [
+     "domain",
+     40856
+    ],
+    [
+     "domain",
+     40462
+    ],
+    [
+     "domain",
+     40831
+    ],
+    [
+     "domain",
+     40242
+    ],
+    [
+     "domain",
+     40900
+    ],
+    [
+     "domain",
+     40704
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q041",
+   "area": "domain",
+   "scope": "variant",
+   "query": "ais_cat_face_type",
+   "t_base_ms": 69.48759999795584,
+   "t_union_ms": 63.616400002501905,
+   "base_keys": [
+    [
+     "domain",
+     37473
+    ],
+    [
+     "domain",
+     37474
+    ],
+    [
+     "domain",
+     37475
+    ],
+    [
+     "domain",
+     37477
+    ],
+    [
+     "domain",
+     37478
+    ],
+    [
+     "domain",
+     24368
+    ],
+    [
+     "domain",
+     35612
+    ],
+    [
+     "domain",
+     26625
+    ],
+    [
+     "domain",
+     37978
+    ],
+    [
+     "domain",
+     29874
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     37601
+    ],
+    [
+     "domain",
+     37978
+    ],
+    [
+     "domain",
+     37646
+    ],
+    [
+     "domain",
+     37638
+    ],
+    [
+     "domain",
+     37975
+    ],
+    [
+     "domain",
+     37647
+    ],
+    [
+     "domain",
+     37641
+    ],
+    [
+     "domain",
+     37640
+    ],
+    [
+     "domain",
+     37663
+    ],
+    [
+     "domain",
+     37858
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 0.0,
+   "mrr_base": 0.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q042",
+   "area": "domain",
+   "scope": "variant",
+   "query": "oss_premium",
+   "t_base_ms": 63.31979999959003,
+   "t_union_ms": 56.29320000298321,
+   "base_keys": [
+    [
+     "domain",
+     24349
+    ],
+    [
+     "domain",
+     32283
+    ],
+    [
+     "domain",
+     37205
+    ],
+    [
+     "domain",
+     32333
+    ],
+    [
+     "domain",
+     27090
+    ],
+    [
+     "domain",
+     32285
+    ],
+    [
+     "domain",
+     30269
+    ],
+    [
+     "domain",
+     35995
+    ],
+    [
+     "domain",
+     27433
+    ],
+    [
+     "domain",
+     38535
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     38468
+    ],
+    [
+     "domain",
+     38551
+    ],
+    [
+     "domain",
+     37928
+    ],
+    [
+     "domain",
+     38550
+    ],
+    [
+     "domain",
+     38549
+    ],
+    [
+     "domain",
+     38548
+    ],
+    [
+     "domain",
+     38547
+    ],
+    [
+     "domain",
+     38546
+    ],
+    [
+     "domain",
+     38545
+    ],
+    [
+     "domain",
+     38544
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 0.0,
+   "mrr_base": 0.0,
+   "recall_union": 1.0,
+   "mrr_union": 0.3333333333333333
+  },
+  {
+   "id": "q043",
+   "area": "domain",
+   "scope": "variant",
+   "query": "mis_proposal_premium",
+   "t_base_ms": 69.00329999916721,
+   "t_union_ms": 60.074799999711104,
+   "base_keys": [
+    [
+     "domain",
+     36691
+    ],
+    [
+     "domain",
+     25560
+    ],
+    [
+     "domain",
+     25573
+    ],
+    [
+     "domain",
+     28209
+    ],
+    [
+     "domain",
+     32613
+    ],
+    [
+     "domain",
+     36290
+    ],
+    [
+     "domain",
+     26498
+    ],
+    [
+     "domain",
+     36689
+    ],
+    [
+     "domain",
+     38256
+    ],
+    [
+     "domain",
+     36686
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     38256
+    ],
+    [
+     "domain",
+     38257
+    ],
+    [
+     "domain",
+     38261
+    ],
+    [
+     "domain",
+     38253
+    ],
+    [
+     "domain",
+     38251
+    ],
+    [
+     "domain",
+     38255
+    ],
+    [
+     "domain",
+     38419
+    ],
+    [
+     "domain",
+     38418
+    ],
+    [
+     "domain",
+     38237
+    ],
+    [
+     "domain",
+     38224
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 0.1111111111111111,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q044",
+   "area": "domain",
+   "scope": "object",
+   "query": "sql_used: usp_mis_work_place_3list DataWindow dddw_work_place_3list",
+   "t_base_ms": 68.5894999987795,
+   "t_union_ms": 66.64610000007087,
+   "base_keys": [
+    [
+     "domain",
+     20515
+    ],
+    [
+     "domain",
+     21981
+    ],
+    [
+     "domain",
+     20895
+    ],
+    [
+     "domain",
+     21199
+    ],
+    [
+     "domain",
+     21344
+    ],
+    [
+     "domain",
+     21849
+    ],
+    [
+     "domain",
+     20674
+    ],
+    [
+     "domain",
+     20873
+    ],
+    [
+     "domain",
+     21178
+    ],
+    [
+     "domain",
+     21422
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     20515
+    ],
+    [
+     "domain",
+     21981
+    ],
+    [
+     "domain",
+     20895
+    ],
+    [
+     "domain",
+     21199
+    ],
+    [
+     "domain",
+     21344
+    ],
+    [
+     "domain",
+     21849
+    ],
+    [
+     "domain",
+     20674
+    ],
+    [
+     "domain",
+     20873
+    ],
+    [
+     "domain",
+     21178
+    ],
+    [
+     "domain",
+     21422
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q045",
+   "area": "domain",
+   "scope": "object",
+   "query": "pb_dddw: d_address_type DataWindow dd_gold_address_list",
+   "t_base_ms": 67.96699999540579,
+   "t_union_ms": 62.91369999962626,
+   "base_keys": [
+    [
+     "domain",
+     21426
+    ],
+    [
+     "domain",
+     21950
+    ],
+    [
+     "domain",
+     21949
+    ],
+    [
+     "domain",
+     21895
+    ],
+    [
+     "domain",
+     21894
+    ],
+    [
+     "domain",
+     21695
+    ],
+    [
+     "domain",
+     22231
+    ],
+    [
+     "domain",
+     21924
+    ],
+    [
+     "domain",
+     21696
+    ],
+    [
+     "domain",
+     22215
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     21426
+    ],
+    [
+     "domain",
+     21950
+    ],
+    [
+     "domain",
+     21949
+    ],
+    [
+     "domain",
+     21895
+    ],
+    [
+     "domain",
+     21894
+    ],
+    [
+     "domain",
+     21695
+    ],
+    [
+     "domain",
+     22231
+    ],
+    [
+     "domain",
+     21924
+    ],
+    [
+     "domain",
+     21696
+    ],
+    [
+     "domain",
+     22215
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q046",
+   "area": "domain",
+   "scope": "object",
+   "query": "pb_inherit: n_base pb_create: n_cst_treenode, n_cst_treenodecompare",
+   "t_base_ms": 71.24269999621902,
+   "t_union_ms": 65.7504999981029,
+   "base_keys": [
+    [
+     "domain",
+     22508
+    ],
+    [
+     "domain",
+     20549
+    ],
+    [
+     "domain",
+     20547
+    ],
+    [
+     "domain",
+     20574
+    ],
+    [
+     "domain",
+     22505
+    ],
+    [
+     "domain",
+     20561
+    ],
+    [
+     "domain",
+     22461
+    ],
+    [
+     "domain",
+     20544
+    ],
+    [
+     "domain",
+     20564
+    ],
+    [
+     "domain",
+     20535
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     22508
+    ],
+    [
+     "domain",
+     20549
+    ],
+    [
+     "domain",
+     20547
+    ],
+    [
+     "domain",
+     20574
+    ],
+    [
+     "domain",
+     22505
+    ],
+    [
+     "domain",
+     20561
+    ],
+    [
+     "domain",
+     22461
+    ],
+    [
+     "domain",
+     20544
+    ],
+    [
+     "domain",
+     20564
+    ],
+    [
+     "domain",
+     20535
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q047",
+   "area": "domain",
+   "scope": "object",
+   "query": "sql_used: ais_entity, ais_entity_data, ais_department, ais_entity_basis, ag_report_sign",
+   "t_base_ms": 71.94319999689469,
+   "t_union_ms": 70.21410000015749,
+   "base_keys": [
+    [
+     "domain",
+     24212
+    ],
+    [
+     "domain",
+     24215
+    ],
+    [
+     "domain",
+     24216
+    ],
+    [
+     "domain",
+     23818
+    ],
+    [
+     "domain",
+     23816
+    ],
+    [
+     "domain",
+     23556
+    ],
+    [
+     "domain",
+     23592
+    ],
+    [
+     "domain",
+     23582
+    ],
+    [
+     "domain",
+     23245
+    ],
+    [
+     "domain",
+     23555
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     24212
+    ],
+    [
+     "domain",
+     24215
+    ],
+    [
+     "domain",
+     24216
+    ],
+    [
+     "domain",
+     23818
+    ],
+    [
+     "domain",
+     23816
+    ],
+    [
+     "domain",
+     23556
+    ],
+    [
+     "domain",
+     23592
+    ],
+    [
+     "domain",
+     23582
+    ],
+    [
+     "domain",
+     23245
+    ],
+    [
+     "domain",
+     23555
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q048",
+   "area": "domain",
+   "scope": "object",
+   "query": "sql_used: premium, currency_rate, series, mis_collection, cu, subject",
+   "t_base_ms": 71.64310000371188,
+   "t_union_ms": 63.157199998386204,
+   "base_keys": [
+    [
+     "domain",
+     25902
+    ],
+    [
+     "domain",
+     25886
+    ],
+    [
+     "domain",
+     25645
+    ],
+    [
+     "domain",
+     25906
+    ],
+    [
+     "domain",
+     25371
+    ],
+    [
+     "domain",
+     25887
+    ],
+    [
+     "domain",
+     25370
+    ],
+    [
+     "domain",
+     25648
+    ],
+    [
+     "domain",
+     24830
+    ],
+    [
+     "domain",
+     25644
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     25902
+    ],
+    [
+     "domain",
+     25886
+    ],
+    [
+     "domain",
+     25645
+    ],
+    [
+     "domain",
+     25906
+    ],
+    [
+     "domain",
+     25371
+    ],
+    [
+     "domain",
+     25887
+    ],
+    [
+     "domain",
+     25370
+    ],
+    [
+     "domain",
+     25648
+    ],
+    [
+     "domain",
+     24830
+    ],
+    [
+     "domain",
+     25644
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 1.0,
+   "mrr_base": 1.0,
+   "recall_union": 1.0,
+   "mrr_union": 1.0
+  },
+  {
+   "id": "q049",
+   "area": "domain",
+   "scope": "object",
+   "query": "журнал (лог) операций",
+   "t_base_ms": 70.2822000021115,
+   "t_union_ms": 59.40600000030827,
+   "base_keys": [
+    [
+     "domain",
+     36587
+    ],
+    [
+     "domain",
+     31830
+    ],
+    [
+     "domain",
+     40217
+    ],
+    [
+     "domain",
+     34161
+    ],
+    [
+     "domain",
+     40209
+    ],
+    [
+     "domain",
+     38666
+    ],
+    [
+     "domain",
+     40827
+    ],
+    [
+     "domain",
+     31738
+    ],
+    [
+     "domain",
+     40766
+    ],
+    [
+     "domain",
+     38783
+    ]
+   ],
+   "union_keys": [
+    [
+     "domain",
+     23413
+    ],
+    [
+     "domain",
+     26592
+    ],
+    [
+     "domain",
+     23250
+    ],
+    [
+     "domain",
+     21004
+    ],
+    [
+     "domain",
+     28862
+    ],
+    [
+     "domain",
+     23254
+    ],
+    [
+     "domain",
+     23253
+    ],
+    [
+     "domain",
+     26889
+    ],
+    [
+     "domain",
+     23501
+    ],
+    [
+     "domain",
+     23827
+    ]
+   ],
+   "backend": "next4",
+   "recall_base": 0.0,
+   "mrr_base": 0.0,
+   "recall_union": 0.0,
+   "mrr_union": 0.0
+  }
+ ]
+}

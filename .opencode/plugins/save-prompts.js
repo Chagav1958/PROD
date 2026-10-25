@@ -1,63 +1,58 @@
-// Плагин: сохранение пользовательских промптов через кастомный инструмент
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { tool } from '@opencode-ai/plugin';
+// V2: сохранение пользовательских промптов (миграция save-prompts.js).
+import fs from "node:fs"
+import path from "node:path"
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const projectRoot = path.resolve(__dirname, '..', '..');
-
-const archiveDir = path.join(projectRoot, 'archives', 'prompts');
-const archiveFile = path.join(archiveDir, 'prompts_archive.log');
-const tempFile = path.join(projectRoot, 'temp', 'user_prompts.log');
-
-if (!fs.existsSync(archiveDir)) fs.mkdirSync(archiveDir, { recursive: true });
-if (!fs.existsSync(path.join(projectRoot, 'temp'))) fs.mkdirSync(path.join(projectRoot, 'temp'), { recursive: true });
-
-function appendToLog(text, msgTime) {
+function appendToLog(archiveFile, tempFile, text, msgTime) {
   try {
-    let ts;
-    if (msgTime) {
-      const d = new Date(msgTime);
-      ts = d.toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' });
-    } else {
-      const now = new Date();
-      ts = now.toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' });
-    }
-    const firstLine = text.split('\n')[0] || '';
-    const shortName = firstLine.length > 60 ? firstLine.substring(0, 57) + '...' : firstLine;
-    const entry = `[${ts}]\nИмя: ${shortName}\n${text}\n${'='.repeat(60)}\n`;
-    fs.appendFileSync(archiveFile, entry, 'utf-8');
-    const tempEntry = `[${ts}]\n${text}\n${'='.repeat(60)}\n`;
-    fs.appendFileSync(tempFile, tempEntry, 'utf-8');
+    const d = msgTime ? new Date(msgTime) : new Date()
+    const ts = d.toLocaleString("ru-RU", { timeZone: "Europe/Moscow" })
+    const firstLine = String(text).split("\n")[0] || ""
+    const shortName = firstLine.length > 60 ? firstLine.substring(0, 57) + "..." : firstLine
+    const entry = `[${ts}]\nИмя: ${shortName}\n${text}\n${"=".repeat(60)}\n`
+    fs.appendFileSync(archiveFile, entry, "utf-8")
+    fs.appendFileSync(tempFile, `[${ts}]\n${text}\n${"=".repeat(60)}\n`, "utf-8")
   } catch (e) {}
 }
 
-export default async (ctx) => {
-  return {
-    "chat.message": async (input) => {
+export default {
+  id: "ais.save-prompts",
+  async setup(ctx) {
+    const projectRoot = ctx.location.directory
+    const archiveDir = path.join(projectRoot, "archives", "prompts")
+    const archiveFile = path.join(archiveDir, "prompts_archive.log")
+    const tempDir = path.join(projectRoot, "temp")
+    const tempFile = path.join(tempDir, "user_prompts.log")
+    try { fs.mkdirSync(archiveDir, { recursive: true }) } catch (e) {}
+    try { fs.mkdirSync(tempDir, { recursive: true }) } catch (e) {}
+
+    // V1 chat.message(role=user) -> V2 prompt hook
+    await ctx.session.hook("prompt", (event) => {
       try {
-        if (!input) return;
-        const role = input.role || '';
-        const content = input.content || '';
-        if (role === 'user' && content.trim().length >= 5) {
-          appendToLog(content.trim(), input.timestamp || null);
-        }
-      } catch (e) { /* silent */ }
-    },
-    tool: {
-      save_prompt: tool({
-        description: 'Сохраняет промпт пользователя в архив. Вызывать при каждом новом сообщении пользователя.',
-        args: { text: tool.schema.string(), timestamp: tool.schema.string().optional() },
-        async execute(args, context) {
-          if (args.text && args.text.trim().length >= 5) {
-            appendToLog(args.text.trim(), args.timestamp || null);
-            return 'OK';
-          }
-          return 'SKIP: too short';
+        const text = (event.prompt && event.prompt.text) || ""
+        if (text.trim().length >= 5) appendToLog(archiveFile, tempFile, text.trim(), null)
+      } catch (e) {}
+    })
+
+    // V1 tool map -> V2 tool transform
+    await ctx.tool.transform((editor) => {
+      editor.add({
+        name: "save_prompt",
+        description: "Сохраняет промпт пользователя в архив.",
+        input: {
+          type: "object",
+          properties: { text: { type: "string" }, timestamp: { type: "string" } },
+          required: ["text"],
+          additionalProperties: false,
         },
-      }),
-    },
-  };
-};
+        async execute(input) {
+          const text = (input && input.text) || ""
+          if (text.trim().length >= 5) {
+            appendToLog(archiveFile, tempFile, text.trim(), input.timestamp || null)
+            return { content: "OK" }
+          }
+          return { content: "SKIP: too short" }
+        },
+      })
+    })
+  },
+}

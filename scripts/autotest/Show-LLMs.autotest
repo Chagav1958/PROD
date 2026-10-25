@@ -1,0 +1,38 @@
+# Show-LLMs — сценарий автотеста (СТАНДАРТ3, GOVT-02 §4)
+# Запуск: Show-LLMs.exe --autotest "<этот файл>"
+# Этап 1: открытие
+log проверка открытия
+assert_log INFO=Window constructed
+assert_log INFO=Loaded 41 rows
+assert_visible btnSwitch
+assert_visible btnTest
+assert_visible btnCopyKey
+assert_visible btnClose
+assert_visible cmbSort1
+assert_visible cmbSort2
+assert_visible cmbSort3
+assert_visible cmbDir1
+assert_visible cmbDir2
+assert_visible cmbDir3
+assert_visible dgAvailable
+assert_visible dgAll
+assert_visible tabControl
+assert_visible lblInfo
+assert_visible lblAccounts
+assert_visible lblSortHint
+assert_rows 41
+# Этап 2: новая функциональность (сортировка каталога)
+click sort
+wait 500
+assert_log CLICK=sort
+assert_text cmbSort1=Цена
+# Этап 3: проверка квот (нажать «Проверить все»)
+click test
+wait 150000
+assert_log CLICK=test
+assert_log INFO=Test all done
+# Этап 4: регрессия (базовые функции не сломаны)
+resize 1000,500
+assert_visible cmbSort1
+assert_file C:\AIS\AI\Prod\scripts\Show-LLMs.exe
+assert_exit 0

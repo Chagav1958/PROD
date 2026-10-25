@@ -1,39 +1,26 @@
-// Плагин: прогресс задач при промпте
-// При получении промпта: РР → Show-TaskProgressDialog → промпт
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+// V2: прогресс задач при промпте (миграция task-progress.js).
+import fs from "node:fs"
+import path from "node:path"
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const projectRoot = path.resolve(__dirname, '..', '..');
-const triggerFile = path.join(projectRoot, 'temp', 'show_task_dialog.trigger');
+export default {
+  id: "ais.task-progress",
+  async setup(ctx) {
+    const tempDir = path.join(ctx.location.directory, "temp")
+    const triggerFile = path.join(tempDir, "show_task_dialog.trigger")
+    try { fs.mkdirSync(tempDir, { recursive: true }) } catch (e) {}
 
-// Убедимся что temp существует
-const tempDir = path.join(projectRoot, 'temp');
-if (!fs.existsSync(tempDir)) {
-  fs.mkdirSync(tempDir, { recursive: true });
+    // V1 chat.message(role=user) -> V2 prompt hook
+    await ctx.session.hook("prompt", (event) => {
+      try {
+        const text = ((event.prompt && event.prompt.text) || "").trim()
+        if (!text) return
+        if (
+          text.startsWith("/") ||
+          text === "РР" || text === "СОХР" || text === "СОКР" || text === "ЦИКЛ" ||
+          text.startsWith("FIX") || text.startsWith("EDIT") || text.startsWith("НОМ")
+        ) return
+        fs.writeFileSync(triggerFile, new Date().toISOString(), "utf-8")
+      } catch (e) {}
+    })
+  },
 }
-
-export default async () => {
-  return {
-    'chat.message': async (input) => {
-      if (!input) return;
-      const role = input.role || '';
-      const content = input.content || '';
-      if (role === 'user' && content.trim()) {
-        const trimmed = content.trim();
-        // Пропускаем системные команды
-        if (trimmed.startsWith('/') || trimmed === 'РР' || trimmed === 'СОХР' || trimmed === 'СОКР' || trimmed === 'ЦИКЛ' || trimmed.startsWith('FIX') || trimmed.startsWith('EDIT') || trimmed.startsWith('НОМ')) {
-          return;
-        }
-        // Создаём триггер для GUI показать диалог прогресса
-        try {
-          fs.writeFileSync(triggerFile, new Date().toISOString(), 'utf-8');
-        } catch (e) {
-          // silent
-        }
-      }
-    },
-  };
-};

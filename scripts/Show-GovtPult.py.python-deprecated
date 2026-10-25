@@ -1,0 +1,381 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Show-GovtPult.py — ДО-пульт GOVT (центр управления службами). СТАНДАРТ3.
+
+Таб «Службы»: карточки 10 служб из services-map.json + состояние из Konflikt.
+Таб «Мои задания»: ввод замечаний и статусы их реализации.
+
+Контракт CLI (СТАНДАРТ3):
+    --version --help --selftest --json --journal-dir <путь> --quiet --no-topmost
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime
+
+VERSION = "1.0.0"
+
+SERVICES_MAP = os.environ.get(
+    "GOVTPULT_MAP", r"C:\AIS\AI\Service\docs\govt\services-map.json")
+TASKS_DIR = os.environ.get("GOVTPULT_TASKS_DIR", r"C:\AIS\data\govt-pult")
+TASKS_FILE = os.path.join(TASKS_DIR, "tasks.json")
+KONFLIKT_CLI = os.environ.get(
+    "GOVTPULT_KONFLIKT", r"C:\AIS\AI\Konflikt\konflikt.py")
+LOG_DIR = os.environ.get(
+    "GOVTPULT_LOG_DIR", r"C:\AIS\AI\Prod\logs\do\GovtPult")
+
+ROTATE_BYTES = 10 * 1024 * 1024  # 10 МБ
+ROTATE_KEEP = 5
+
+STATUSES = ["Принято", "Назначена служба", "В работе", "Готово",
+            "Замечания GOVT", "Закрыто"]
+
+
+# ---------------------------------------------------------------- журнал ---
+
+class Journal:
+    """JSON Lines с ротацией (10 МБ x 5) — контракт СТАНДАРТ3."""
+
+    def __init__(self, log_dir, quiet=False):
+        self.log_dir = log_dir
+        self.quiet = quiet
+        self._fh = None
+        self._path = None
+
+    def _open(self):
+        if not os.path.isdir(self.log_dir):
+            os.makedirs(self.log_dir, exist_ok=True)
+        day = datetime.now().strftime("%Y-%m-%d")
+        path = os.path.join(self.log_dir, "%s.jsonl" % day)
+        self._path = path
+        self._fh = open(path, "a", encoding="utf-8")
+
+    def _rotate(self):
+        if not self._fh or not os.path.isfile(self._path):
+            return
+        if os.path.getsize(self._path) < ROTATE_BYTES:
+            return
+        self._fh.close()
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        os.replace(self._path, self._path + "." + stamp + ".rot")
+        leftovers = sorted(
+            p for p in os.listdir(self.log_dir) if p.endswith(".rot"))
+        for old in leftovers[:-ROTATE_KEEP]:
+            try:
+                os.remove(os.path.join(self.log_dir, old))
+            except OSError:
+                pass
+        self._open()
+
+    def log(self, level, event, **kw):
+        if self.quiet:
+            return
+        try:
+            if not self._fh:
+                self._open()
+            self._rotate()
+            rec = {"ts": datetime.now().strftime("%H:%M:%S.%f")[:-3],
+                   "level": level, "event": event}
+            rec.update(kw)
+            self._fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            self._fh.flush()
+        except Exception:
+            pass
+
+
+JOURNAL = Journal(LOG_DIR)
+
+
+# ---------------------------------------------------------------- данные ---
+
+def load_services_map():
+    with open(SERVICES_MAP, encoding="utf-8") as f:
+        data = json.load(f)
+    return data.get("services", [])
+
+
+def load_tasks():
+    if not os.path.isfile(TASKS_FILE):
+        return []
+    try:
+        with open(TASKS_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return []
+
+
+def save_tasks(tasks):
+    os.makedirs(TASKS_DIR, exist_ok=True)
+    with open(TASKS_FILE, "w", encoding="utf-8") as f:
+        json.dump(tasks, f, ensure_ascii=False, indent=2)
+
+
+def konflikt_status():
+    """Состояние Konflikt через CLI (субпроцесс). Возвращает dict или None."""
+    try:
+        out = subprocess.run(
+            [sys.executable, KONFLIKT_CLI, "status"],
+            capture_output=True, text=True, timeout=30, encoding="utf-8",
+            errors="replace")
+        if out.returncode != 0:
+            return None
+        return json.loads(out.stdout)
+    except Exception:
+        return None
+
+
+# -------------------------------------------------------------- selftest ---
+
+def selftest():
+    problems = []
+    try:
+        services = load_services_map()
+        if len(services) != 10:
+            problems.append("служб %d, ожидалось 10" % len(services))
+    except Exception as exc:
+        problems.append("services-map: %s" % exc)
+    try:
+        os.makedirs(TASKS_DIR, exist_ok=True)
+    except Exception as exc:
+        problems.append("tasks dir: %s" % exc)
+    try:
+        j = Journal(LOG_DIR)
+        j.log("INFO", "selftest")
+        j._fh.close()
+    except Exception as exc:
+        problems.append("journal: %s" % exc)
+    trace = {"service": "Show-GovtPult", "version": VERSION,
+             "status": "ok" if not problems else "fail",
+             "problems": problems,
+             "ts": datetime.now().isoformat(timespec="seconds")}
+    with open("autotest_trace.json", "w", encoding="utf-8") as f:
+        json.dump(trace, f, ensure_ascii=False, indent=2)
+    if problems:
+        for p in problems:
+            print("FAIL: %s" % p)
+        return 1
+    print("selftest: OK (служб: 10, задачи, журнал)")
+    return 0
+
+
+# ------------------------------------------------------------------ GUI ---
+
+def build_gui(no_topmost=False):
+    import tkinter as tk
+    from tkinter import ttk, messagebox
+
+    root = tk.Tk()
+    root.title("GOVT — пульт управления службами")
+    root.geometry("1000x640")
+    if not no_topmost:
+        root.attributes("-topmost", True)
+
+    services = load_services_map()
+    tasks = load_tasks()
+
+    nb = ttk.Notebook(root)
+    nb.pack(fill="both", expand=True)
+
+    # ---------------- Таб 1: Службы ----------------
+    tab1 = ttk.Frame(nb)
+    nb.add(tab1, text="Службы")
+
+    left = ttk.Frame(tab1, width=260)
+    left.pack(side="left", fill="y", padx=4, pady=4)
+    right = ttk.Frame(tab1)
+    right.pack(side="left", fill="both", expand=True, padx=4, pady=4)
+
+    lb = tk.Listbox(left)
+    lb.pack(fill="both", expand=True)
+    for svc in services:
+        lb.insert("end", "%s (%s)" % (svc["name"], svc["alias"]))
+
+    card = tk.Text(right, wrap="word", font=("Segoe UI", 10))
+    card.pack(fill="both", expand=True)
+
+    status_var = tk.StringVar(value="")
+    ttk.Label(right, textvariable=status_var).pack(anchor="w")
+
+    def show_card(*_):
+        sel = lb.curselection()
+        if not sel:
+            return
+        svc = services[sel[0]]
+        txt = []
+        txt.append("СЛУЖБА: %s (%s)" % (svc["name"], svc["alias"]))
+        txt.append("Статус: %s    Отчёт: %s" % (svc.get("status", "?"),
+                                               svc.get("last_report") or "—"))
+        txt.append("")
+        txt.append("НАЗНАЧЕНИЕ (обоснование необходимости):")
+        txt.append(svc.get("purpose", "—"))
+        txt.append("")
+        txt.append("ЗОНА:")
+        for z in svc.get("zone", []):
+            txt.append("  " + z)
+        txt.append("")
+        txt.append("СОСТАВ: " + ", ".join(svc.get("components", []) or ["—"]))
+        if svc.get("skill"):
+            txt.append("СКИЛЛ: " + svc["skill"])
+        txt.append("")
+        txt.append("БАГИ:")
+        for b in svc.get("bugs", []) or ["нет"]:
+            txt.append("  - " + b)
+        txt.append("ПЛАНЫ:")
+        for p in svc.get("plans", []) or ["нет"]:
+            txt.append("  - " + p)
+        txt.append("ЭФФЕКТИВНОСТЬ (метрики):")
+        txt.append("  " + json.dumps(svc.get("metrics", {}),
+                                     ensure_ascii=False))
+        card.delete("1.0", "end")
+        card.insert("1.0", "\n".join(txt))
+
+    lb.bind("<<ListboxSelect>>", show_card)
+
+    def refresh_konflikt():
+        status_var.set("Обновляю из Konflikt...")
+        threading.Thread(target=_refresh_k, daemon=True).start()
+
+    def _refresh_k():
+        st = konflikt_status()
+        if not st:
+            status_var.set("Konflikt недоступен (см. журнал)")
+            JOURNAL.log("WARN", "konflikt_unavailable")
+            return
+        proj = (st.get("projects") or {}).get("prod", {})
+        units = (proj.get("units") or {}).get("counts", {})
+        actors = len(st.get("actors", []))
+        status_var.set("Konflikt: акторов=%s, юнитов=%s (done=%s, open=%s)"
+                       % (actors, units.get("total", "?"),
+                          units.get("done", "?"), units.get("open", "?")))
+        JOURNAL.log("INFO", "konflikt_refresh", actors=actors, units=units)
+
+    ttk.Button(right, text="Обновить из Konflikt",
+               command=refresh_konflikt).pack(anchor="w", pady=(4, 0))
+
+    # ---------------- Таб 2: Мои задания ----------------
+    tab2 = ttk.Frame(nb)
+    nb.add(tab2, text="Мои задания")
+
+    top = ttk.Frame(tab2)
+    top.pack(fill="x", padx=6, pady=6)
+    ttk.Label(top, text="Замечание:").pack(side="left")
+    entry = ttk.Entry(top)
+    entry.pack(side="left", fill="x", expand=True, padx=4)
+
+    def add_task():
+        text = entry.get().strip()
+        if not text:
+            return
+        tasks.append({"id": len(tasks) + 1,
+                      "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                      "text": text, "status": "Принято", "service": "",
+                      "report": ""})
+        save_tasks(tasks)
+        entry.delete(0, "end")
+        render_tasks()
+        JOURNAL.log("INFO", "task_added", id=tasks[-1]["id"], text=text)
+
+    ttk.Button(top, text="Добавить", command=add_task).pack(side="left", padx=4)
+
+    cols = ("id", "ts", "text", "status", "service", "report")
+    tree = ttk.Treeview(tab2, columns=cols, show="headings")
+    for c, w in (("id", 40), ("ts", 130), ("text", 320), ("status", 120),
+                 ("service", 120), ("report", 200)):
+        tree.heading(c, text=c)
+        tree.column(c, width=w, anchor="w")
+    tree.pack(fill="both", expand=True, padx=6, pady=4)
+
+    edit = ttk.Frame(tab2)
+    edit.pack(fill="x", padx=6, pady=4)
+    ttk.Label(edit, text="Статус:").pack(side="left")
+    st_combo = ttk.Combobox(edit, values=STATUSES, state="readonly", width=18)
+    st_combo.pack(side="left", padx=4)
+    ttk.Label(edit, text="Служба:").pack(side="left")
+    svc_combo = ttk.Combobox(edit, values=[s["name"] for s in services],
+                             width=14)
+    svc_combo.pack(side="left", padx=4)
+
+    def update_task():
+        sel = tree.selection()
+        if not sel:
+            return
+        idx = int(tree.item(sel[0], "values")[0]) - 1
+        if 0 <= idx < len(tasks):
+            if st_combo.get():
+                tasks[idx]["status"] = st_combo.get()
+            if svc_combo.get():
+                tasks[idx]["service"] = svc_combo.get()
+            save_tasks(tasks)
+            render_tasks()
+            JOURNAL.log("INFO", "task_update", id=tasks[idx]["id"],
+                        status=tasks[idx]["status"])
+
+    ttk.Button(edit, text="Уст. статус", command=update_task).pack(
+        side="left", padx=4)
+
+    def render_tasks():
+        tree.delete(*tree.get_children())
+        for t in tasks:
+            tree.insert("", "end", values=(t.get("id"), t.get("ts"),
+                                           t.get("text"), t.get("status"),
+                                           t.get("service") or "—",
+                                           t.get("report") or "—"))
+
+    render_tasks()
+    if services:
+        lb.selection_set(0)
+        show_card()
+
+    JOURNAL.log("INFO", "gui_started", version=VERSION)
+    return root
+
+
+# ----------------------------------------------------------------- main ---
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="ДО-пульт GOVT (СТАНДАРТ3)")
+    ap.add_argument("--version", action="store_true")
+    ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--json", action="store_true",
+                    help="печатать JSON-результат для --selftest")
+    ap.add_argument("--journal-dir", default=None,
+                    help="каталог журнала (по умолчанию logs\\do\\GovtPult)")
+    ap.add_argument("--quiet", action="store_true",
+                    help="не писать журнал")
+    ap.add_argument("--no-topmost", action="store_true",
+                    help="не поднимать окно поверх")
+    a = ap.parse_args(argv)
+
+    if a.version:
+        print(VERSION)
+        return 0
+    if a.journal_dir:
+        global LOG_DIR
+        LOG_DIR = a.journal_dir
+        global JOURNAL
+        JOURNAL = Journal(LOG_DIR, quiet=a.quiet)
+    if a.quiet:
+        JOURNAL.quiet = True
+    if a.selftest:
+        rc = selftest()
+        if a.json:
+            trace = {}
+            if os.path.isfile("autotest_trace.json"):
+                with open("autotest_trace.json", encoding="utf-8") as f:
+                    trace = json.load(f)
+            print(json.dumps(trace, ensure_ascii=False))
+        return rc
+
+    root = build_gui(no_topmost=a.no_topmost)
+    root.mainloop()
+    JOURNAL.log("INFO", "gui_closed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

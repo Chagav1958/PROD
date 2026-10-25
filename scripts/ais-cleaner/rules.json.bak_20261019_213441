@@ -1,0 +1,344 @@
+{
+  "version": "2026-10-17-stage4",
+  "_comment": "Правила AIS-Cleaner. Спека: Prod/openspec/changes/AIS-CLEANUP-1/spec.md",
+  "root": "C:\\AIS\\AI",
+  "delete_root": "C:\\AIS\\AI\\Delete",
+  "index_path": "C:\\AIS\\AI\\Prod\\scripts\\ais-cleaner\\index.db",
+  "log_dir": "C:\\AIS\\AI\\Prod\\logs\\cleaner",
+  "staging_dir": "C:\\AIS\\data\\staging",
+  "limits": {
+    "max_files": 200000,
+    "max_bytes": 5368709120,
+    "hash_max_bytes": 1048576
+  },
+  "rules": {
+    "R01": {
+      "name": "pycache",
+      "tier": "T0",
+      "ttl_days": 7,
+      "reason": "Байткод Python и кэши тестов — пересоздаются",
+      "dir_names": [
+        "__pycache__",
+        ".pytest_cache",
+        ".ruff_cache"
+      ],
+      "exts": [
+        ".pyc"
+      ],
+      "min_age_days": 1,
+      "enabled": true
+    },
+    "R02": {
+      "name": "temp-files",
+      "tier": "T0",
+      "ttl_days": 7,
+      "reason": "Временные и битые файлы (*.tmp, *.orig, *.rej, *~, *.bak_*)",
+      "exts": [
+        ".tmp",
+        ".orig",
+        ".rej"
+      ],
+      "name_globs": [
+        "*~",
+        "*.bak_*"
+      ],
+      "min_age_days": 7,
+      "enabled": true
+    },
+    "R04": {
+      "name": "sourcemaps",
+      "tier": "T0",
+      "ttl_days": 7,
+      "reason": "Sourcemaps вне node_modules — не нужны для работы",
+      "exts": [
+        ".map"
+      ],
+      "not_under": [
+        "node_modules"
+      ],
+      "enabled": true
+    },
+    "R12": {
+      "name": "debug-dirs",
+      "tier": "T0",
+      "ttl_days": 7,
+      "reason": "Отладочные каталоги задач (__dbg*)",
+      "under": [
+        "prod\\tasks"
+      ],
+      "name_globs": [
+        "__dbg*",
+        "__nonexistent_test"
+      ],
+      "match_dir_component": true,
+      "enabled": true
+    },
+    "R15": {
+      "name": "chm-cache",
+      "tier": "T1",
+      "ttl_days": 14,
+      "reason": "Кэш распакованных CHM — пересоздаётся при обращении",
+      "dir_names": [
+        "chm_cache"
+      ],
+      "enabled": true
+    },
+    "R03": {
+      "name": "build-artifacts",
+      "tier": "T1",
+      "ttl_days": 14,
+      "reason": "Артефакты сборки (этап 2): obj всегда; bin/dist/dist_new — только при наличии .csproj/.sln в родителе",
+      "dir_names": [
+        "obj"
+      ],
+      "dir_names_conditional": [
+        "bin",
+        "dist",
+        "dist_new"
+      ],
+      "conditional_parent_exts": [
+        ".csproj",
+        ".sln"
+      ],
+      "skip_name_globs": [
+        "*.deps.json",
+        "*.runtimeconfig*.json",
+        "appsettings*.json"
+      ],
+      "keep_bin": [
+        "n4.rudiment",
+        "watchguard",
+        "show-abbreviations",
+        "show-appl2standard",
+        "show-restoredialog",
+        "katalog.cli",
+        "katalog-mcp",
+        "visualhub",
+        "aisobjectsunify",
+        "visualhubgraphcheck"
+      ],
+      "enabled": true
+    },
+    "R11": {
+      "name": "temp-runs",
+      "tier": "T1",
+      "ttl_days": 30,
+      "reason": "Временные прогоны (этап 2; этап 3: *.ps1 исключены — осторожность к старым сервисам, реш. владельца 17.10.2026; неймспейсы reports/handoff исключены — их чистят R06/R07)",
+      "under": [
+        "prod\\temp",
+        "visualization\\temp",
+        "visual\\temp"
+      ],
+      "not_under": [
+        "\\prod\\temp\\reports",
+        "\\prod\\temp\\handoff"
+      ],
+      "skip_name_globs": [
+        "*.ps1"
+      ],
+      "min_age_days": 30,
+      "match_dir_component": true,
+      "enabled": true
+    },
+    "R05": {
+      "name": "logs",
+      "tier": "T1",
+      "ttl_days": 14,
+      "reason": "Логи вне служебных каталогов: хранить 5 последних на каталог",
+      "exts": [
+        ".log"
+      ],
+      "not_under": [
+        "\\service\\",
+        "\\prod\\logs\\",
+        "\\delete\\"
+      ],
+      "keep_newest_per_dir": 5,
+      "enabled": true
+    },
+    "R13": {
+      "name": "empty-dirs",
+      "tier": "T0",
+      "ttl_days": 7,
+      "reason": "Пустые каталоги после очистки — пересоздаются по необходимости",
+      "empty_dirs": true,
+      "skip_root_dirs": [
+        "logs",
+        "temp"
+      ],
+      "enabled": true
+    },
+    "R08": {
+      "name": "snapshots",
+      "tier": "T2",
+      "ttl_days": 30,
+      "reason": "Архивы и снапшоты (этап 3): оставить 3 последних на подкаталог; гейт владельца «подтверждено: 3»; вариант А (17.10.2026): исключены av-monitor и json-guard, safety сужен до backups",
+      "under": [
+        "prod\\archives",
+        "next4\\data\\backups",
+        "next4\\data\\archives",
+        "service\\backups",
+        "sybooks\\safety\\backups"
+      ],
+      "not_under": [
+        "\\prod\\archives\\av-monitor",
+        "\\prod\\archives\\json-guard"
+      ],
+      "keep_newest_per_dir": 3,
+      "enabled": true
+    },
+    "R06": {
+      "name": "sost-reports",
+      "tier": "T1",
+      "ttl_days": 30,
+      "reason": "Отчёты СОСТ (этап 3): оставить последний и один baseline на проект; гейт «создать неймспейс»; README.md неймспейса защищён (17.10.2026)",
+      "under": [
+        "prod\\temp\\reports"
+      ],
+      "keep_newest_per_dir": 1,
+      "keep_also_globs": [
+        "*baseline*"
+      ],
+      "skip_name_globs": [
+        "README.md"
+      ],
+      "enabled": true
+    },
+    "R07": {
+      "name": "handoff",
+      "tier": "T1",
+      "ttl_days": 14,
+      "reason": "Handoff-документы (этап 3): оставить 2 последних; гейт «создать неймспейс»; README.md неймспейса защищён (17.10.2026)",
+      "under": [
+        "prod\\temp\\handoff"
+      ],
+      "keep_newest_per_dir": 2,
+      "skip_name_globs": [
+        "README.md"
+      ],
+      "enabled": true
+    },
+    "R10": {
+      "name": "chm-intermediates",
+      "tier": "T2",
+      "ttl_days": 30,
+      "reason": "Промежуточные артефакты SyBooks CHM (этап 4). Гейт «сверка финального результата» ПРОЙДЕН 17.10.2026: chm\\SyBooks_RU.chm sha256=47d7e201b5e4c9aa9a455a0bc0397186e28991f9a0158710d3db3599a2db3245 совпадает с chm\\output\\MANIFEST.json; финальные книги SyBooks\\html\\{img,pbg}0900e\\books на месте. Финал и аттестат сохраняются: MANIFEST.json, SHA256SUMS и оба CHM (chm\\SyBooks_RU.chm 8.3МБ=эталон; chm\\output\\SyBooks_RU.chm 16.8МБ=более новый билд 29.09, неаутентифицированный — остаётся на решение владельца) — через skip_name_globs",
+      "under": [
+        "sybooks\\chm\\output",
+        "sybooks\\chm\\audit_decompiled",
+        "sybooks\\chm\\audit_test_decompiled",
+        "sybooks\\chm\\verify_v3",
+        "sybooks\\chm\\verify_v4",
+        "sybooks\\chm\\decompile_test",
+        "sybooks\\chm\\verify_hhc",
+        "sybooks\\backup_original_sybooks",
+        "sybooks\\out"
+      ],
+      "skip_name_globs": [
+        "manifest.json",
+        "sha256sums",
+        "*.chm"
+      ],
+      "min_age_days": 1,
+      "enabled": true
+    },
+    "R14": {
+      "name": "old-copies",
+      "tier": "T2",
+      "ttl_days": 30,
+      "reason": "Старые копии файлов (этап 4): *_old*, *_fix*, *.bak, *_backup* старше 60 дней. Гейт владельца «по одному подкаталогу». Консервативные исключения из сухого прогона 17.10 (сужают правило): .venv/venv — ложные срабатывания pywin32-демо BackupRead_BackupWrite.py; prod\\archives — зона R08 (keep 3 newest), исключаем двойную обработку; *.ps1 — судьбу решает R09 (поимённо) / R11, осторожность к старым сервисам",
+      "name_globs": [
+        "*_old*",
+        "*_fix*",
+        "*.bak",
+        "*_backup*"
+      ],
+      "not_under": [
+        ".git",
+        "prod\\config",
+        "\\.venv\\",
+        "\\venv\\",
+        "prod\\archives"
+      ],
+      "min_age_days": 60,
+      "enabled": true,
+      "skip_name_globs": [
+        "*.ps1"
+      ],
+      "under": []
+    },
+    "R09": {
+      "name": "legacy-lang",
+      "tier": "T3",
+      "ttl_days": 90,
+      "reason": "Рудименты (этап 4, доп.): 13 Show-*.ps1 — мёртвые точки входа. Команды .opencode/command/*.md переключены на pythonw *.pyw (18.10.2026). .bat-лаунчеров нет. Список подписан владельцем.. APPLY 18.10.2026 run-20261018T102742: 13 Show-*.ps1.",
+      "paths": [],
+      "enabled": false
+    }
+  },
+  "_comment_exempt": "Компоненты пути, которые НЕ защищаются allowlist: это кэш по определению. Нужно, чтобы R15 (chm_cache) добрался до C:\\AIS\\AI\\Prod\\services\\...\\chm_cache, лежащего внутри protected-каталога \\prod\\services.",
+  "allowlist_exempt_components": [
+    "chm_cache"
+  ],
+  "allowlist_dirs": [
+    "\\delete",
+    "\\prod\\pb_current",
+    "\\prod\\pb_main",
+    "\\prod\\bd\\galaxy",
+    "\\prod\\bd\\dev_golden",
+    "\\prod\\next\\next4\\data\\wiki_pages",
+    "\\prod\\next\\next4\\script",
+    "\\prod\\services",
+    "\\prod\\scripts\\ais-cleaner",
+    "\\service\\services",
+    "\\service\\plugins",
+    "\\service\\rules",
+    "\\service\\docs",
+    "\\service\\lsp",
+    "\\service\\specs",
+    "\\mcp-proxy",
+    "\\rules-mcp",
+    "\\docs",
+    "\\prod\\.config\\opencode",
+    "\\prod\\.opencode\\plugins",
+    "\\prod\\.opencode\\skills",
+    "\\.git"
+  ],
+  "deny_exts": [
+    ".db",
+    ".db-wal",
+    ".db-shm",
+    ".pglite",
+    ".kuzu",
+    ".duckdb",
+    ".sqlite",
+    ".pbl",
+    ".pbd",
+    ".srw",
+    ".sru",
+    ".srd",
+    ".sra",
+    ".srs",
+    ".srf",
+    ".srm",
+    ".sln",
+    ".csproj",
+    ".jsonc",
+    ".config",
+    ".onnx",
+    ".gguf",
+    ".pyd",
+    ".dll",
+    ".exe"
+  ],
+  "deny_name_globs": [
+    "local_secrets*",
+    ".local_secrets*",
+    "*.mcp.json",
+    "opencode.jsonc*",
+    "next4.db*",
+    "catalog.db*",
+    "objects.db*",
+    "knowledge.db*"
+  ]
+}

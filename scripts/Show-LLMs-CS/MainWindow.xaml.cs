@@ -9,12 +9,14 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace Show_LLMs
 {
@@ -36,24 +38,45 @@ namespace Show_LLMs
         private readonly Dictionary<string, string> _quotaText = new();
         /// <summary>Известен ли лимит и сколько израсходовано (rolling %), -1 = нет данных.</summary>
         private readonly Dictionary<string, int> _quotaPct = new();
+        /// <summary>Статус free-моделей из журнала консоли OpenCode:
+        /// model → "lastOk|lastRate|lastAny|lastCode" (unix-ms; 0 = не было).</summary>
+        private readonly Dictionary<string, string> _consoleStatus = new();
+        /// <summary>Идёт ли сейчас проверка всех моделей (защита от параллельного запуска).</summary>
+        private bool _testRunning = false;
         private string _projectRoot = "";
         private string _userConfigPath = "";
         private string _projectConfigPath = "";
         private string _catalogPath = "";
         private string _cachePath = "";
         private string _currentModelId = "";
-        private static readonly string _logPath = Path.Combine(
-            AppContext.BaseDirectory,
-            $"tech_journal_{DateTime.Now:yyyyMMdd_HHmmss}.log");
+        // ---- СТАНДАРТ3: журнал, контракт, автотест ----
+        private static string _journalDir = @"C:\AIS\AI\Prod\logs\do\Show-LLMs";
+        private static string _logPath = "";
+        private static string _jsonPath = "";
+        private static bool _jsonMode = false, _quiet = false, _noTopmost = false;
+        private static readonly object _logLock = new();
+        private static bool _exitAfterAutoTest = false;
+        private static List<string> _autoTestCommands = new();
+        private static int _autoTestCmdIndex = 0;
+        private static int _autoTestFailures = 0, _expectedExit = -1;
+        private static readonly List<string> _trace = new();
 
-        private static readonly string[] SortFields = { "Название", "Провайдер", "Группа", "Цена", "PB", "SQL", "PROD", "Изображения", "Код", "Рассуждение", "Статус", "ID модели" };
+        private static readonly string[] SortFields = { "Название", "Провайдер", "Группа", "Цена", "PB", "Изображения", "Код", "Рассуждение", "Статус", "ID модели", "Эффективность", "Режимы", "Запрос" };
 
         public MainWindow()
         {
+            ParseArgs();                 // журнал должен быть готов ДО первого Log
             InitializeComponent();
+            if (_noTopmost) Topmost = false;
             Log("INFO", "Window constructed");
+            Log("INFO", $"EXE path: {AppContext.BaseDirectory}");
+            Log("INFO", $"Args: {string.Join(" | ", Environment.GetCommandLineArgs())}");
             DetectPaths();
+            Log("INFO", $"Cache path: {_cachePath}");
+            LoadEfficiencyConfig();   // параметры оценки эффективности (config/llm_efficiency.json)
             LoadCatalog();      // сначала каталог, затем аккаунты (они проставляются в строки)
+            Log("INFO", $"Loaded {_models.Count} rows");
+            LoadReasoningModes();   // режимы LOW/HIGH/MAX из каталога models.dev (kv в opencode.db)
             LoadAccounts();
             LoadCurrentModel();
             LoadCache();
@@ -63,15 +86,217 @@ namespace Show_LLMs
             BindData();
             ApplyColumnVisibility();
             UpdateAccountPanel();
+            Log("INFO", $"Journal: {_logPath}");
+            if (_autoTestCommands.Count > 0) Log("AUTOTEST", $"Loaded {_autoTestCommands.Count} commands");
         }
 
         // ---------- accounts (для понимания, куда добавлять деньги) ----------
         // тело метода LoadAccounts() — ниже, рядом с GetKeyFromDb
 
-        // ---------- logging ----------
-        private static void Log(string level, string msg)
+        // ---------- logging (СТАНДАРТ3 §5) ----------
+        private static void ParseArgs()
         {
-            try { File.AppendAllText(_logPath, $"[{DateTime.Now:HH:mm:ss}] [{level}] {msg}{Environment.NewLine}", Encoding.UTF8); } catch { }
+            string[] args = Environment.GetCommandLineArgs();
+            for (int i = 1; i < args.Length; i++)
+            {
+                switch (args[i])
+                {
+                    case "--journal-dir": if (i + 1 < args.Length) _journalDir = args[++i]; break;
+                    case "--json": _jsonMode = true; break;
+                    case "--quiet": _quiet = true; break;
+                    case "--no-topmost": _noTopmost = true; break;
+                    case "--autotest":
+                        if (i + 1 < args.Length)
+                        {
+                            string f = args[++i];
+                            if (File.Exists(f)) { _autoTestCommands = File.ReadAllLines(f).ToList(); _exitAfterAutoTest = true; }
+                        }
+                        break;
+                }
+            }
+            try
+            {
+                Directory.CreateDirectory(_journalDir);
+                RotateJournals();
+            }
+            catch { }
+            string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            _logPath = Path.Combine(_journalDir, $"tech_journal_{stamp}.log");
+            if (_jsonMode) _jsonPath = Path.Combine(_journalDir, $"tech_journal_{stamp}.jsonl");
+        }
+
+        // Ротация: оставить последние 5 журналов (СТАНДАРТ3 §5)
+        private static void RotateJournals()
+        {
+            try
+            {
+                var files = new DirectoryInfo(_journalDir).GetFiles("tech_journal_*.log")
+                    .OrderByDescending(f => f.LastWriteTime).Skip(5).ToList();
+                foreach (var f in files) { try { f.Delete(); } catch { } }
+            }
+            catch { }
+        }
+
+        public static void Log(string level, string msg)
+        {
+            string line = $"[{DateTime.Now:HH:mm:ss.fff}] [{level}] {msg}";
+            try
+            {
+                lock (_logLock)
+                {
+                    if (_logPath.Length > 0) File.AppendAllText(_logPath, line + Environment.NewLine, Encoding.UTF8);
+                    if (_jsonMode && _jsonPath.Length > 0)
+                    {
+                        File.AppendAllText(_jsonPath,
+                            JsonSerializer.Serialize(new { ts = DateTime.Now.ToString("o"), level, ev = App.DoName, msg }) + Environment.NewLine, Encoding.UTF8);
+                    }
+                }
+                if (!_quiet) Console.WriteLine(line);
+            }
+            catch (Exception ex) { Console.WriteLine($"[LOG ERROR] {ex.Message}"); }
+        }
+
+        // ---- самопроверка: окно строится, элементы на месте (код 0 или 4) ----
+        public int RunSelfTest()
+        {
+            Log("INFO", "SELFTEST start");
+            var required = new[] { "btnSwitch", "btnTest", "btnCopyKey", "btnClose", "cmbSort1", "cmbSort2", "cmbSort3", "cmbDir1", "cmbDir2", "cmbDir3", "dgAvailable", "dgAll", "tabControl", "lblInfo", "lblAccounts", "lblSortHint", "pbTest" };
+            var missing = required.Where(n => FindName(n) == null).ToList();
+            if (missing.Count > 0)
+            {
+                Log("ERROR", $"SELFTEST: нет элементов: {string.Join(", ", missing)}");
+                return 4;
+            }
+            if (_models.Count == 0) { Log("ERROR", "SELFTEST: каталог пуст"); return 4; }
+            Log("INFO", "SELFTEST OK");
+            return 0;
+        }
+
+        private void RunAutoTestCommand()
+        {
+            if (_autoTestCmdIndex >= _autoTestCommands.Count) return;
+            string line = _autoTestCommands[_autoTestCmdIndex++].Trim();
+            if (line.Length == 0 || line.StartsWith("#")) { Next(); return; }
+            Log("AUTOTEST", $"CMD[{_autoTestCmdIndex - 1}]: {line}");
+            var parts = line.Split(new[] { ' ' }, 2);
+            string cmd = parts[0].ToLowerInvariant(), arg = parts.Length > 1 ? parts[1].Trim() : "";
+            try
+            {
+                if (cmd.StartsWith("assert_")) { DoAssert(cmd, arg); }
+                else
+                {
+                    switch (cmd)
+                    {
+                        case "close": Close(); return;
+                        case "click":
+                            if (arg == "sort") BtnSort_Click(this, new RoutedEventArgs());
+                            else if (arg == "close") BtnClose_Click(this, new RoutedEventArgs());
+                            else if (arg == "test") BtnTest_Click(this, new RoutedEventArgs());
+                            Log("AUTOTEST", $"click: {arg}");
+                            break;
+                        case "wait": Thread.Sleep(int.Parse(arg)); break;
+                        case "log": Log("AUTOTEST", arg); break;
+                        case "resize":
+                            var wh = arg.Split(',');
+                            if (wh.Length == 2) { Width = double.Parse(wh[0]); Height = double.Parse(wh[1]); }
+                            break;
+                        default: _autoTestFailures++; Log("ERROR", $"неизвестная команда: {cmd}"); break;
+                    }
+                }
+            }
+            catch (Exception ex) { _autoTestFailures++; Log("ERROR", $"CMD failed: {ex.Message}"); }
+            Next();
+        }
+
+        private void DoAssert(string kind, string arg)
+        {
+            bool ok; string detail;
+            switch (kind)
+            {
+                case "assert_visible":
+                    { var el = FindName(arg) as UIElement;
+                      ok = el != null && el.Visibility == Visibility.Visible;
+                      detail = $"видимость {arg}"; }
+                    break;
+                case "assert_text":
+                    { var kv = arg.Split(new[] { '=' }, 2); string nm = kv[0].Trim(), want = kv.Length > 1 ? kv[1] : "";
+                      string got = ControlText(FindName(nm));
+                      ok = got == want; detail = $"текст {nm}='{got}' (ожидалось '{want}')"; }
+                    break;
+                case "assert_rows":
+                    ok = dgAll.Items.Count == int.Parse(arg);
+                    detail = $"строк {dgAll.Items.Count} (ожидалось {arg})";
+                    break;
+                case "assert_log":
+                    { var kv = arg.Split(new[] { '=' }, 2); string lvl = kv[0].Trim().ToUpperInvariant(), needle = kv.Length > 1 ? kv[1] : "";
+                      string txt = (_logPath.Length > 0 && File.Exists(_logPath)) ? File.ReadAllText(_logPath) : "";
+                      ok = txt.Contains($"[{lvl}]") && txt.Contains(needle); detail = $"журнал {lvl}={needle}"; }
+                    break;
+                case "assert_file":
+                    ok = File.Exists(arg); detail = $"файл {arg}";
+                    break;
+                case "assert_exit":
+                    _expectedExit = int.Parse(arg); ok = true; detail = $"ожидаемый код выхода {_expectedExit}";
+                    break;
+                default:
+                    ok = false; detail = "неизвестная проверка"; break;
+            }
+            if (!ok) _autoTestFailures++;
+            _trace.Add($"{(ok ? "OK" : "FAIL")} {kind} {arg} :: {detail}");
+            Log(ok ? "AUTOTEST" : "ERROR", $"{(ok ? "OK" : "FAIL")} {kind}: {detail}");
+        }
+
+        private static string ControlText(object o) => o switch
+        {
+            TextBlock tb => tb.Text,
+            TextBox tx => tx.Text,
+            ComboBox cb => cb.SelectedItem?.ToString() ?? "",
+            PasswordBox pb => pb.Password.Length > 0 ? "***" : "",
+            _ => ""
+        };
+
+        private void Next()
+        {
+            if (_autoTestCmdIndex < _autoTestCommands.Count)
+            {
+                DispatcherTimer t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+                t.Tick += (s, e) => { t.Stop(); RunAutoTestCommand(); }; t.Start();
+            }
+            else FinishAutoTest();
+        }
+
+        private void FinishAutoTest()
+        {
+            Log("AUTOTEST", "All commands done");
+            WriteTrace();
+            int rc = _autoTestFailures > 0 ? 1 : 0;
+            if (_expectedExit >= 0 && rc != _expectedExit) { Log("ERROR", $"ожидался код выхода {_expectedExit}, получен {rc}"); rc = 1; }
+            if (_exitAfterAutoTest)
+            {
+                DispatcherTimer t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+                t.Tick += (s, e) => { t.Stop(); Application.Current.Shutdown(rc); };
+                t.Start();
+            }
+        }
+
+        private void WriteTrace()
+        {
+            try
+            {
+                string tp = Path.Combine(_journalDir, "autotest_trace.json");
+                var obj = new
+                {
+                    do_name = App.DoName,
+                    journal = _logPath,
+                    steps = _autoTestCommands.Count,
+                    failed = _autoTestFailures,
+                    at = DateTime.Now.ToString("s"),
+                    results = _trace
+                };
+                File.WriteAllText(tp, JsonSerializer.Serialize(obj, new JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
+                Log("AUTOTEST", $"трасса: {tp} | провалов: {_autoTestFailures}");
+            }
+            catch (Exception ex) { Log("ERROR", $"trace: {ex.Message}"); }
         }
 
         // ---------- paths ----------
@@ -112,6 +337,89 @@ namespace Show_LLMs
             catch (Exception ex) { Log("ERROR", $"Catalog: {ex.Message}"); }
         }
 
+        /// <summary>Режимы рассуждения (LOW/HIGH/MAX) из каталога models.dev (таблица kv в opencode.db).
+        /// Сопоставление по provider + короткому id; цена у режимов одна и та же (поле cost — на модель).</summary>
+        private void LoadReasoningModes()
+        {
+            try
+            {
+                string db = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share", "opencode", "opencode.db");
+                if (!File.Exists(db)) { Log("WARN", "Reasoning: opencode.db не найден"); return; }
+                var csb = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+                { DataSource = db, Mode = Microsoft.Data.Sqlite.SqliteOpenMode.ReadOnly, Cache = Microsoft.Data.Sqlite.SqliteCacheMode.Shared };
+                using var con = new Microsoft.Data.Sqlite.SqliteConnection(csb.ToString());
+                con.Open();
+                using var cmd = con.CreateCommand();
+                cmd.CommandText = "SELECT value FROM kv WHERE key = 'models-dev:catalog'";
+                var val = cmd.ExecuteScalar() as string;
+                if (string.IsNullOrEmpty(val)) { Log("WARN", "Reasoning: каталог models.dev не найден"); return; }
+                using var wrap = JsonDocument.Parse(val);
+                if (!wrap.RootElement.TryGetProperty("body", out var bodyEl)) return;
+                string body = bodyEl.GetString() ?? "";
+                if (body.Length == 0) return;
+                using var cat = JsonDocument.Parse(body);
+                int n = 0;
+                foreach (var m in _models)
+                {
+                    string mid = m.Id.Contains('/') ? m.Id[(m.Id.IndexOf('/') + 1)..] : m.Id;
+                    if (cat.RootElement.TryGetProperty(m.Provider, out var p) &&
+                        p.TryGetProperty("models", out var ms) &&
+                        ms.TryGetProperty(mid, out var mm) &&
+                        mm.TryGetProperty("reasoning_options", out var ro))
+                    {
+                        string s = FormatReasoningOptions(ro, out var keys);
+                        if (!string.IsNullOrEmpty(s)) { m.Modes = s; m.ModeKeys = keys; n++; }
+                    }
+                }
+                Log("INFO", $"Reasoning: режимы проставлены для {n} моделей");
+            }
+            catch (Exception ex) { Log("WARN", $"LoadReasoningModes: {ex.Message}"); }
+        }
+
+        private static string FormatReasoningOptions(JsonElement ro, out List<string> keys)
+        {
+            keys = new List<string>();
+            var vals = new List<string>();
+            bool toggle = false;
+            if (ro.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var e in ro.EnumerateArray())
+                {
+                    string t = e.TryGetProperty("type", out var tt) ? tt.GetString() ?? "" : "";
+                    if (t == "toggle") toggle = true;
+                    else if (t == "effort" && e.TryGetProperty("values", out var vs) && vs.ValueKind == JsonValueKind.Array)
+                        foreach (var v in vs.EnumerateArray()) { string s = v.GetString() ?? ""; keys.Add(s); vals.Add(LlmModel.ModeRu(s)); }
+                }
+            }
+            var parts = new List<string>();
+            if (toggle) parts.Add("вкл/выкл");
+            if (vals.Count > 0) parts.Add(string.Join("·", vals));
+            return string.Join(" + ", parts);
+        }
+
+        /// <summary>Параметры оценки эффективности из config/llm_efficiency.json.</summary>
+        private void LoadEfficiencyConfig()
+        {
+            try
+            {
+                string path = Path.Combine(_projectRoot, "config", "llm_efficiency.json");
+                if (!File.Exists(path)) { Log("WARN", $"Efficiency config not found: {path} (значения по умолчанию)"); return; }
+                using var doc = JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8));
+                var r = doc.RootElement;
+                if (r.TryGetProperty("typical_input_tokens", out var i) && i.TryGetInt32(out var iv) && iv > 0) LlmModel.TypicalInputTokens = iv;
+                if (r.TryGetProperty("typical_output_tokens", out var o) && o.TryGetInt32(out var ov) && ov > 0) LlmModel.TypicalOutputTokens = ov;
+                if (r.TryGetProperty("mode_multipliers", out var mm) && mm.ValueKind == JsonValueKind.Object)
+                {
+                    var d = new Dictionary<string, double>();
+                    foreach (var p in mm.EnumerateObject())
+                        if (p.Value.TryGetDouble(out var k) && k > 0) d[p.Name] = k;
+                    if (d.Count > 0) LlmModel.ModeMultipliers = d;
+                }
+                Log("INFO", $"Efficiency config: in={LlmModel.TypicalInputTokens} out={LlmModel.TypicalOutputTokens} множителей={LlmModel.ModeMultipliers.Count}");
+            }
+            catch (Exception ex) { Log("WARN", $"LoadEfficiencyConfig: {ex.Message}"); }
+        }
+
         private void LoadCurrentModel()
         {
             foreach (var p in new[] { _userConfigPath, _projectConfigPath })
@@ -144,10 +452,14 @@ namespace Show_LLMs
         {
             try
             {
+                Log("INFO", $"SaveCache: path={_cachePath}, entries={_cache.Count}");
+                Console.WriteLine($"[SAVECACHE] path={_cachePath}, entries={_cache.Count}");
                 Directory.CreateDirectory(Path.GetDirectoryName(_cachePath)!);
                 File.WriteAllText(_cachePath, JsonSerializer.Serialize(_cache, new JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
+                Log("INFO", "SaveCache: done");
+                Console.WriteLine("[SAVECACHE] done");
             }
-            catch (Exception ex) { Log("ERROR", $"SaveCache: {ex.Message}"); }
+            catch (Exception ex) { Log("ERROR", $"SaveCache: {ex.Message}"); Console.WriteLine($"[SAVECACHE ERROR] {ex.Message}"); }
         }
 
         private void ApplyVerificationDefaults()
@@ -183,6 +495,7 @@ namespace Show_LLMs
                 case "OK": m.Available = "Работоспособна"; m.Reason = ""; m.LastTested = age; break;
                 case "FreeOnly": m.Available = "Только в OpenCode"; m.Reason = reason; m.LastTested = age; break;
                 case "TomorrowAvail": m.Available = "До завтра"; m.Reason = reason; m.LastTested = age; break;
+                case "RateLimited": m.Available = "Лимит исчерпан"; m.Reason = reason; m.LastTested = age; break;
                 default: m.Available = "Недоступна"; m.Reason = reason; m.LastTested = age; break;
             }
         }
@@ -193,12 +506,12 @@ namespace Show_LLMs
             foreach (var cb in new[] { cmbSort1, cmbSort2, cmbSort3 })
             {
                 cb.ItemsSource = SortFields;
-                cb.SelectedIndex = cb == cmbSort1 ? 3 : (cb == cmbSort2 ? 4 : 5); // Цена, PB, SQL
+                cb.SelectedIndex = cb == cmbSort1 ? 3 : (cb == cmbSort2 ? 4 : 0); // Цена, PB, Название
             }
             foreach (var db in new[] { cmbDir1, cmbDir2, cmbDir3 }) { db.ItemsSource = new[] { "↑", "↓" }; db.SelectedIndex = 0; }
         }
 
-        private static bool IsAvailable(LlmModel m) => m.Available is "Работоспособна" or "Только в OpenCode" or "До завтра";
+        private static bool IsAvailable(LlmModel m) => m.Available is "Работоспособна" or "Только в OpenCode";
 
         private void BindData()
         {
@@ -246,7 +559,8 @@ namespace Show_LLMs
             "Название" or "Name" => m => m.Name,
             "Провайдер" or "ProviderName" => m => m.ProviderName,
             "Группа" or "Group" => m => m.Group,
-            "Цена" or "Price" => m => PriceRank(m.Price),
+            "Цена" or "Price" or "PriceText" => m => m.CostIn,
+            "Запрос" or "RequestCostNeutral" => m => m.RequestCostNeutral,
             "PB" or "PbRating" => m => m.PbRating,
             "SQL" or "SqlRating" => m => m.SqlRating,
             "PROD" or "ProdUsage" => m => m.ProdUsage,
@@ -254,6 +568,8 @@ namespace Show_LLMs
             "Код" or "HasCode" => m => m.HasCode ? 0 : 1,
             "Рассуждение" or "Reasoning" => m => ReasoningRank(m.Reasoning),
             "Статус" or "Available" => m => m.Available,
+            "Режимы" or "Modes" => m => m.Modes,
+            "Эффективность" or "Efficiency" => m => m.Efficiency,
             "Остаток" or "QuotaUsedPercent" => m => m.QuotaKnown ? m.QuotaUsedPercent : 999, // без данных — в конец
             "Аккаунт" or "Account" => m => m.Account,
             "ID модели" or "Id" => m => m.Id,
@@ -293,7 +609,7 @@ namespace Show_LLMs
             "Name" => "Название", "ProviderName" => "Провайдер", "Group" => "Группа",
             "HasImage" => "Изображения", "HasCode" => "Код", "PbRating" => "PB",
             "SqlRating" => "SQL", "ProdUsage" => "PROD", "Id" => "ID модели",
-            "Available" => "Статус", _ => path
+            "Available" => "Статус", "PriceText" => "Цена", "RequestCostNeutral" => "Запрос ($)", "Modes" => "Режимы", "Efficiency" => "Эффект.", _ => path
         };
 
         private static int PriceRank(string p) => p switch
@@ -322,7 +638,7 @@ namespace Show_LLMs
         private void Dg_LoadingRow(object sender, DataGridRowEventArgs e)
         {
             if (e.Row.DataContext is not LlmModel m) return;
-            bool available = m.Available is "Работоспособна" or "Только в OpenCode" or "До завтра";
+            bool available = m.Available is "Работоспособна" or "Только в OpenCode";
 
             // Недоступна — светло-розовый
             if (!available)
@@ -358,7 +674,11 @@ namespace Show_LLMs
         }
 
         // ---------- buttons ----------
-        private void BtnSort_Click(object sender, RoutedEventArgs e) => BindData();
+        private void BtnSort_Click(object sender, RoutedEventArgs e)
+        {
+            Log("CLICK", "sort");
+            BindData();
+        }
 
         /// <summary>Аккаунт: колонка видна, если есть хоть одна строка с данными; иначе скрыта.</summary>
         private void ApplyColumnVisibility()
@@ -375,28 +695,63 @@ namespace Show_LLMs
 
         private async void BtnTest_Click(object sender, RoutedEventArgs e)
         {
-            Log("CLICK", "test");
-            btnTest.IsEnabled = false; btnSwitch.IsEnabled = false;
-            btnTest.Content = "Проверка...";
-            pbTest.Visibility = Visibility.Visible; pbTest.Minimum = 0; pbTest.Maximum = _models.Count; pbTest.Value = 0;
-            pbTest.Maximum = _models.Count;
+            // Защита от повторного/параллельного запуска: иначе счётчик «Проверено X/Y» превышает Y,
+            // а ПБ заливается на 100%, хотя работа ещё идёт (Bug 23.10.2026: «Проверено 56/41»).
+            if (_testRunning) { Log("WARN", "Проверка уже идёт — повторный запуск пропущен"); return; }
+            _testRunning = true;
+            try
+            {
+                Console.WriteLine("[DEBUG] BtnTest_Click START");
+                Log("CLICK", "test");
+                Console.WriteLine("[DEBUG] BtnTest_Click after CLICK log");
+                Log("INFO", "BtnTest_Click: after CLICK log, before UI updates");
+                Console.WriteLine("[DEBUG] BtnTest_Click after INFO log");
+                btnTest.IsEnabled = false; btnSwitch.IsEnabled = false;
+                btnTest.Content = "Проверка...";
+                pbTest.Visibility = Visibility.Visible; pbTest.Minimum = 0; pbTest.Maximum = _models.Count; pbTest.Value = 0;
+                pbTest.Maximum = _models.Count;
+                Log("INFO", "BtnTest_Click: UI updates done, starting quota fetch");
+                Console.WriteLine("[DEBUG] BtnTest_Click UI updates done");
 
-            // Сначала — остаток лимита (для Go /usage; Zen API лимита не даёт)
-            var (qg, qgUsed, qgKnown) = await FetchQuotaAsync("opencode-go");
-            var (qz, qzUsed, qzKnown) = await FetchQuotaAsync("opencode");
-            if (qgKnown) { _quotaText["opencode-go"] = qg; _quotaPct["opencode-go"] = qgUsed; }
-            else { _quotaText.Remove("opencode-go"); _quotaPct.Remove("opencode-go"); }
-            if (qzKnown) { _quotaText["opencode"] = qz; _quotaPct["opencode"] = qzUsed; }
-            else { _quotaText.Remove("opencode"); _quotaPct.Remove("opencode"); }
-            Log("INFO", $"Quota go='{qg}' used={qgUsed}%");
+            // Сначала — остаток лимита по всем провайдерам (даже если API квот нет — сохраняем сообщение для tooltip)
+            Log("INFO", "Starting quota fetch...");
+            Console.WriteLine("[DEBUG] Starting quota fetch loop");
+            var providersWithQuotaApi = new[] { "opencode-go", "opencode", "google" };
+            foreach (var prov in providersWithQuotaApi)
+            {
+                try
+                {
+                    Console.WriteLine($"[DEBUG] Quota loop: fetching {prov}");
+                    Log("INFO", $"Fetching quota for {prov}...");
+                    var (q, qUsed, qKnown) = await FetchQuotaAsync(prov);
+                    _quotaText[prov] = q; // всегда сохраняем текст (квота или сообщение об отсутствии API)
+                    if (qKnown) _quotaPct[prov] = qUsed; // процент только если квота известна
+                    else _quotaPct.Remove(prov);
+                    Log("INFO", $"Quota {prov}='{q}' used={qUsed}% known={qKnown}");
+                    Console.WriteLine($"[DEBUG] Quota loop: {prov} -> '{q}' known={qKnown}");
+                }
+                catch (Exception ex)
+                {
+                    Log("ERROR", $"Quota fetch failed for {prov}: {ex.Message}");
+                    Console.WriteLine($"[DEBUG] Quota loop EXCEPTION for {prov}: {ex.Message}");
+                }
+            }
+            Log("INFO", "Quota fetch complete");
+            Console.WriteLine("[DEBUG] Quota fetch complete");
+
+            // Free-модели: лимит не раскрывается API, но журнал консоли отдаёт фактические вызовы (200/429/...)
+            Log("INFO", "Fetching console request-logs for free models...");
+            await FetchConsoleModelStatusAsync();
 
             int done = 0;
             var sem = new System.Threading.SemaphoreSlim(6);
             var tasks = _models.Select(async m =>
             {
+                Console.WriteLine($"[DEBUG] Task started for {m.Id}");
                 await sem.WaitAsync();
                 try
                 {
+                    Console.WriteLine($"[DEBUG] Task acquired semaphore for {m.Id}");
                     // колонки аккаунта и лимита ставим до теста — видны и при ошибке
                     Dispatcher.Invoke(() =>
                     {
@@ -407,6 +762,7 @@ namespace Show_LLMs
                         m.QuotaUsedPercent = pct >= 0 ? pct : 0;
                     });
                     var (status, reason) = await TestModel(m);
+                    Console.WriteLine($"[DEBUG] TestModel completed for {m.Id}: {status}");
                     var now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
                     Dispatcher.Invoke(() =>
                     {
@@ -417,63 +773,268 @@ namespace Show_LLMs
                             Quota = m.Quota, Account = m.Account,
                             QuotaKnown = m.QuotaKnown, QuotaUsedPercent = m.QuotaUsedPercent
                         };
-                        done++; pbTest.Value = done; lblInfo.Text = $"Проверено {done}/{_models.Count}...";
+                        done++;
+                        int total = _models.Count;
+                        int shown = done > total ? total : done;   // счётчик не должен превышать общее число
+                        pbTest.Maximum = total;
+                        pbTest.Value = shown;
+                        lblInfo.Text = $"Проверено {shown}/{total}...";
                     });
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[DEBUG] Task EXCEPTION for {m.Id}: {ex.Message}");
+                    throw;
                 }
                 finally { sem.Release(); }
             });
+            Log("INFO", $"Starting model tests for {tasks.Count()} models");
+            Console.WriteLine($"[DEBUG] Starting Task.WhenAll for {tasks.Count()} tasks");
             await Task.WhenAll(tasks);
+            Log("INFO", "All model tests completed");
+            Console.WriteLine("[DEBUG] Task.WhenAll completed");
 
             SaveCache();
+            Log("INFO", "SaveCache completed");
             BindData();
             UpdateAccountPanel();
             ApplyColumnVisibility();
             pbTest.Visibility = Visibility.Collapsed;
             btnTest.Content = "Проверить все"; btnTest.IsEnabled = true; btnSwitch.IsEnabled = true;
             Log("INFO", "Test all done");
+            await Task.Delay(500); // дать время на сброс логов
+            }
+            catch (Exception ex)
+            {
+                Log("ERROR", $"BtnTest_Click exception: {ex.Message}");
+                Console.WriteLine($"[DEBUG] BtnTest_Click EXCEPTION: {ex.Message}");
+                throw;
+            }
+            finally { _testRunning = false; }
         }
 
         /// <summary>Остаток лимита по провайдеру opencode-go (ответ /zen/go/v1/usage).</summary>
         /// <remarks>Возвращает текст вида «остаток: час 26% | неделя 59% | мес 30% (сброс 22.10)».
         /// Для opencode (pay-as-you-go) API лимита не отдаёт — пустой текст.</remarks>
-        /// <summary>Текст остатка + израсходованный % (rolling) по провайдеру из /zen/go/v1/usage.</summary>
+        /// <summary>Текст остатка + израсходованный % (rolling) по провайдеру из /zen/go/v1/usage или аналогов.</summary>
         private async Task<(string text, int usedPct, bool known)> FetchQuotaAsync(string provider)
         {
             try
             {
+                Console.WriteLine($"[DEBUG] FetchQuotaAsync start: {provider}");
                 string? key = GetKey(provider) ?? GetKey("opencode");
-                if (string.IsNullOrEmpty(key)) return ("", -1, false);
-                string url = provider == "opencode-go"
-                    ? "https://opencode.ai/zen/go/v1/usage"
-                    : "https://opencode.ai/zen/v1/usage";
-                using var req = new HttpRequestMessage(HttpMethod.Get, url);
-                req.Headers.Add("Authorization", "Bearer " + key);
-                req.Headers.Add("User-Agent", "opencode/1.17.15");
-                using var resp = await _http.SendAsync(req);
-                string content = await resp.Content.ReadAsStringAsync();
-                if ((int)resp.StatusCode != 200) return ("", -1, false);
-                using var doc = JsonDocument.Parse(content);
-                if (!doc.RootElement.TryGetProperty("usage", out var usage)) return ("", -1, false);
-                var parts = new List<string>();
-                int rollingUsed = -1;
-                foreach (var (label, name) in new[] { ("час", "rolling"), ("неделя", "weekly"), ("месяц", "monthly") })
+                if (string.IsNullOrEmpty(key)) { Console.WriteLine($"[DEBUG] FetchQuotaAsync no key: {provider}"); return ("", -1, false); }
+
+                // Провайдеры, у которых есть endpoint квот
+                if (provider is "opencode-go" or "opencode")
                 {
-                    if (usage.TryGetProperty(name, out var w) &&
-                        w.TryGetProperty("percent", out var pct))
+                    Console.WriteLine($"[DEBUG] FetchQuotaAsync calling API: {provider}");
+                    string url = provider == "opencode-go"
+                        ? "https://opencode.ai/zen/go/v1/usage"
+                        : "https://opencode.ai/zen/v1/usage";
+                    using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                    req.Headers.Add("Authorization", "Bearer " + key);
+                    req.Headers.Add("User-Agent", "opencode/1.17.15");
+                    using var resp = await _http.SendAsync(req);
+                    string content = await resp.Content.ReadAsStringAsync();
+                    Console.WriteLine($"[DEBUG] FetchQuotaAsync response: {(int)resp.StatusCode}");
+                    if ((int)resp.StatusCode != 200) return ($"квота не раскрывается API (HTTP {(int)resp.StatusCode})", -1, false);
+
+                    using var doc = JsonDocument.Parse(content);
+                    if (!doc.RootElement.TryGetProperty("usage", out var usage)) return ("", -1, false);
+                    var parts = new List<string>();
+                    int maxUsed = -1;   // самое израсходованное окно = реальное ограничение
+                    foreach (var (label, name) in new[] { ("час", "rolling"), ("неделя", "weekly"), ("месяц", "monthly") })
                     {
-                        int used = pct.GetInt32();
-                        if (name == "rolling") rollingUsed = used;
-                        parts.Add($"{label} ост.{100 - used}%");
-                        if (w.TryGetProperty("resetsAt", out var rs) && name != "rolling" &&
-                            DateTime.TryParse(rs.GetString(), out var rt))
-                            parts[^1] += $" (сброс {rt:dd.MM})";
+                        if (usage.TryGetProperty(name, out var w) &&
+                            w.TryGetProperty("percent", out var pct))
+                        {
+                            int used = pct.GetInt32();
+                            if (used > maxUsed) maxUsed = used;
+                            parts.Add($"{label} ост.{100 - used}%");
+                            if (w.TryGetProperty("resetsAt", out var rs) && name != "rolling" &&
+                                DateTime.TryParse(rs.GetString(), out var rt))
+                                parts[^1] += $" (сброс {rt:dd.MM})";
+                        }
+                    }
+                    var result = parts.Count > 0
+                        ? ("остаток " + string.Join(" · ", parts), Math.Max(0, Math.Min(100, maxUsed < 0 ? 0 : maxUsed)), true)
+                        : ("", -1, false);
+                    Console.WriteLine($"[DEBUG] FetchQuotaAsync result: {provider} -> {result.Item1}");
+                    return result;
+                }
+
+                // Провайдеры БЕЗ endpoint квот — возвращаем понятное сообщение, known=false
+                if (provider == "google")
+                {
+                    Console.WriteLine($"[DEBUG] FetchQuotaAsync google: no quota API");
+                    return ("Google AI: API квот не предоставляет", -1, false);
+                }
+
+                return ($"Провайдер {provider}: API квот нет", -1, false);
+            }
+            catch (Exception ex) { Console.WriteLine($"[DEBUG] FetchQuotaAsync EXCEPTION: {ex.Message}"); Log("WARN", $"FetchQuota({provider}): {ex.Message[..Math.Min(80, ex.Message.Length)]}"); return ("", -1, false); }
+        }
+
+        /// <summary>Учётка консоли OpenCode (OAuth) из opencode.db: access-токен и orgID.
+        /// Токен пишется OpenCode при /connect (metadata.server = https://opencode.ai/console).</summary>
+        private (string? token, string? orgId) GetConsoleAuth()
+        {
+            try
+            {
+                string db = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share", "opencode", "opencode.db");
+                if (!File.Exists(db)) return (null, null);
+                var csb = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+                {
+                    DataSource = db,
+                    Mode = Microsoft.Data.Sqlite.SqliteOpenMode.ReadOnly,
+                    Cache = Microsoft.Data.Sqlite.SqliteCacheMode.Shared
+                };
+                using var con = new Microsoft.Data.Sqlite.SqliteConnection(csb.ToString());
+                con.Open();
+                using var cmd = con.CreateCommand();
+                cmd.CommandText = "SELECT value FROM credential WHERE integration_id = $p AND value LIKE '%\"type\":\"oauth\"%' ORDER BY time_updated DESC LIMIT 1";
+                cmd.Parameters.AddWithValue("$p", "opencode");
+                var val = cmd.ExecuteScalar() as string;
+                if (string.IsNullOrEmpty(val)) return (null, null);
+                using var doc = JsonDocument.Parse(val);
+                string? access = doc.RootElement.TryGetProperty("access", out var a) ? a.GetString() : null;
+                string? org = null;
+                if (doc.RootElement.TryGetProperty("metadata", out var md) && md.TryGetProperty("orgID", out var o)) org = o.GetString();
+                return (access, org);
+            }
+            catch (Exception ex) { Log("WARN", $"GetConsoleAuth: {ex.Message}"); return (null, null); }
+        }
+
+        /// <summary>Статус последних вызовов free-моделей из журнала консоли OpenCode.
+        /// Free-лимит НЕ раскрывается API (issue #55816, проверено 21.10.2026: /zen/v1/usage → 404,
+        /// прямой вызов free-модели → 403 FreeTierError). Но /console/api/request-logs отдаёт
+        /// фактические вызовы OpenCode с кодом ответа (200/429/403/...) — это реальный источник.</summary>
+        /// <summary>Список inference-записей журнала консоли по заданному query (model/statusCode/since/limit).</summary>
+        private async Task<List<(string model, int code, long at)>> FetchConsoleLogsAsync(string token, string query)
+        {
+            var res = new List<(string, int, long)>();
+            try
+            {
+                string url = "https://opencode.ai/console/api/request-logs?" + query;
+                using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                req.Headers.Add("Authorization", "Bearer " + token);
+                req.Headers.Add("User-Agent", "Mozilla/5.0");
+                req.Headers.Add("Accept", "application/json");
+                using var resp = await _http.SendAsync(req);
+                if ((int)resp.StatusCode != 200) { Log("WARN", $"Console logs [{query}] HTTP {(int)resp.StatusCode}"); return res; }
+                string content = await resp.Content.ReadAsStringAsync();
+                using var doc = JsonDocument.Parse(content);
+                if (!doc.RootElement.TryGetProperty("items", out var items)) return res;
+                foreach (var it in items.EnumerateArray())
+                {
+                    if (!it.TryGetProperty("category", out var cat) || cat.GetString() != "inference") continue;
+                    string? mid = it.TryGetProperty("model", out var mdl) ? mdl.GetString() : null;
+                    if (string.IsNullOrEmpty(mid)) continue;
+                    int code = it.TryGetProperty("statusCode", out var sc) ? sc.GetInt32() : 0;
+                    long at = it.TryGetProperty("startedAt", out var st) ? st.GetInt64() : 0;
+                    res.Add((mid!, code, at));
+                }
+            }
+            catch (Exception ex) { Log("WARN", $"Console logs [{query}]: {ex.Message}"); }
+            return res;
+        }
+
+        /// <summary>Статус последних вызовов free-моделей из журнала консоли OpenCode.
+        /// Free-лимит НЕ раскрывается API (issue #55816; проверено 21.10.2026: /zen/v1/usage → 404,
+        /// прямой вызов free-модели → 403 FreeTierError). Но /console/api/request-logs отдаёт
+        /// фактические вызовы OpenCode с кодом ответа (200/429/...) и поддерживает фильтры
+        /// model=/statusCode= — это реальный проверяемый источник.</summary>
+        private async Task FetchConsoleModelStatusAsync()
+        {
+            _consoleStatus.Clear();
+            var (token, org) = GetConsoleAuth();
+            if (string.IsNullOrEmpty(token)) { Log("WARN", "Console: OAuth-токен не найден — free-модели без данных"); return; }
+            try
+            {
+                // 1) последние отказы 429 (по всем моделям одним запросом)
+                var r429 = await FetchConsoleLogsAsync(token, "statusCode=429&limit=100");
+                var lastRate = new Dictionary<string, long>();
+                foreach (var (m, c, at) in r429)
+                    if (!lastRate.TryGetValue(m, out var pv) || at > pv) lastRate[m] = at;
+                Log("INFO", $"Console: 429-записей {r429.Count}, моделей {lastRate.Count}");
+
+                // 2) по каждой модели с отказом — история (проверка: не восстановилась ли)
+                var lastOk = new Dictionary<string, long>();
+                var lastAny = new Dictionary<string, long>();
+                var lastCode = new Dictionary<string, int>();
+                foreach (var mid in lastRate.Keys.Take(30).ToList())
+                {
+                    var hist = await FetchConsoleLogsAsync(token, $"model={Uri.EscapeDataString(mid)}&limit=20");
+                    foreach (var (mm, c, at) in hist)
+                    {
+                        if (!lastAny.TryGetValue(mm, out var a) || at > a) { lastAny[mm] = at; lastCode[mm] = c; }
+                        if (c == 200 && (!lastOk.TryGetValue(mm, out var o) || at > o)) lastOk[mm] = at;
                     }
                 }
-                return parts.Count > 0
-                    ? ("остаток " + string.Join(" · ", parts), Math.Max(0, Math.Min(100, rollingUsed < 0 ? 0 : rollingUsed)), true)
-                    : ("", -1, false);
+                // 3) свежая активность (короткое окно) — успехи после отказа гасят «лимит исчерпан»
+                foreach (var (mm, c, at) in await FetchConsoleLogsAsync(token, "limit=100"))
+                {
+                    if (!lastAny.TryGetValue(mm, out var a) || at > a) { lastAny[mm] = at; lastCode[mm] = c; }
+                    if (c == 200 && (!lastOk.TryGetValue(mm, out var o) || at > o)) lastOk[mm] = at;
+                }
+
+                foreach (var mid in lastAny.Keys.ToList())
+                {
+                    long ok = lastOk.TryGetValue(mid, out var o) ? o : 0;
+                    long rt = lastRate.TryGetValue(mid, out var r) ? r : 0;
+                    int code = lastCode.TryGetValue(mid, out var c) ? c : 0;
+                    _consoleStatus[mid] = $"{ok}|{rt}|{lastAny[mid]}|{code}";
+                }
+                Log("INFO", $"Console: статус {_consoleStatus.Count} моделей из журнала консоли");
             }
-            catch (Exception ex) { Log("WARN", $"FetchQuota({provider}): {ex.Message[..Math.Min(80, ex.Message.Length)]}"); return ("", -1, false); }
+            catch (Exception ex) { Log("WARN", $"Console status: {ex.Message}"); }
+        }
+
+        /// <summary>Время сброса free-лимита Zen. Сервер (ipRateLimiter.getRetryAfterDay) считает
+        /// счётчик по UTC-дню: retry = 86400000 - (now % 86400000) → сброс ровно в 00:00 UTC.</summary>
+        private static string FreeLimitResetText()
+        {
+            var resetUtc = DateTime.UtcNow.Date.AddDays(1);          // ближайшая полночь UTC
+            var resetLocal = resetUtc.ToLocalTime();
+            var left = resetLocal - DateTime.Now;
+            if (left < TimeSpan.Zero) left = TimeSpan.Zero;
+            int h = (int)left.TotalHours, mn = left.Minutes;
+            string leftTxt = h > 0 ? $"{h} ч {mn} мин" : $"{Math.Max(1, mn)} мин";
+            return $"сброс {resetLocal:dd.MM HH:mm} (00:00 UTC), через {leftTxt}";
+        }
+
+        /// <summary>Применить статус free-модели из журнала консоли. true — данные были и применены.
+        /// Красный (лимит исчерпан) — если последний 429 позже последнего успеха; иначе серый «н/д».</summary>
+        private bool ApplyConsoleStatus(LlmModel m)
+        {
+            string bare = m.Id.Contains('/') ? m.Id[(m.Id.IndexOf('/') + 1)..] : m.Id;
+            if (!_consoleStatus.TryGetValue(bare, out var st)) return false;
+            var p = st.Split('|');
+            if (p.Length != 4) return false;
+            long ok = long.TryParse(p[0], out var o) ? o : 0;
+            long rt = long.TryParse(p[1], out var r) ? r : 0;
+            long any = long.TryParse(p[2], out var a) ? a : 0;
+            int code = int.TryParse(p[3], out var c) ? c : 0;
+            if (rt > 0 && rt >= ok)
+            {
+                var t = DateTimeOffset.FromUnixTimeMilliseconds(rt).ToLocalTime();
+                m.Quota = $"free-лимит исчерпан (отказ {t:HH:mm}); {FreeLimitResetText()}";
+                m.QuotaKnown = true; m.QuotaUsedPercent = 100;
+            }
+            else if (ok > 0)
+            {
+                var t = DateTimeOffset.FromUnixTimeMilliseconds(ok).ToLocalTime();
+                m.Quota = $"работает (успешный вызов {t:HH:mm}); публичный free-лимит не раскрывается";
+                m.QuotaKnown = false; m.QuotaUsedPercent = 0;
+            }
+            else
+            {
+                var t = any > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(any).ToLocalTime().ToString("HH:mm") : "—";
+                m.Quota = $"последний вызов HTTP {code} ({t}); успешных вызовов в журнале нет";
+                m.QuotaKnown = false; m.QuotaUsedPercent = 0;
+            }
+            return true;
         }
 
         private void LoadQuotaFromCache()
@@ -519,16 +1080,31 @@ namespace Show_LLMs
                     string content = await resp.Content.ReadAsStringAsync();
                     if (content.Contains("FreeTierError"))
                     {
-                        // У free-моделей Zen API остаток лимита не сообщает (проверено 01.10.2026) —
-                        // серый пустой ПБ; лимит виден внутри самого OpenCode и на console.opencode.ai
+                        // Free-модель: прямой API всегда отдаёт 403 FreeTierError — остаток не узнать.
+                        // Но журнал консоли содержит фактические вызовы OpenCode (200/429/...).
+                        string bare = m.Id.Contains('/') ? m.Id[(m.Id.IndexOf('/') + 1)..] : m.Id;
+                        bool hasConsole = _consoleStatus.ContainsKey(bare);
                         string freeQuota = _quotaText.TryGetValue(provider, out var fq) ? fq : "";
+                        bool limited = false;
                         Dispatcher.Invoke(() =>
                         {
-                            m.Quota = freeQuota;
-                            m.QuotaKnown = false;
-                            m.QuotaUsedPercent = 0;
+                            if (hasConsole)
+                            {
+                                ApplyConsoleStatus(m);
+                                limited = m.QuotaKnown && m.QuotaUsedPercent >= 100;
+                            }
+                            else
+                            {
+                                m.Quota = (string.IsNullOrEmpty(freeQuota) || freeQuota.StartsWith("HTTP") || freeQuota.StartsWith("квота"))
+                                    ? "Free-модель: остаток API не раскрывает — лимит виден только в OpenCode"
+                                    : freeQuota;
+                                m.QuotaKnown = false;
+                                m.QuotaUsedPercent = 0;
+                            }
                             m.Account = _accountText.TryGetValue(provider, out var ac) ? ac : "";
                         });
+                        if (hasConsole && limited) return ("RateLimited", $"Бесплатный лимит исчерпан. {FreeLimitResetText()}");
+                        if (hasConsole) return ("FreeOnly", "Бесплатно только из OpenCode (по журналу: работает)");
                         return ("FreeOnly", "Бесплатно только из OpenCode");
                     }
                     if ((int)resp.StatusCode == 200 && content.Contains("\"choices\""))
@@ -830,15 +1406,32 @@ namespace Show_LLMs
 
         private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
+            Log("INFO", $"TitleBar_MouseLeftButtonDown: ClickCount={e.ClickCount}, Source={e.Source?.GetType().Name}, OriginalSource={e.OriginalSource?.GetType().Name}");
             if (e.ClickCount == 2) { BtnMaximize_Click(sender, e); return; }
-            try { DragMove(); } catch { }
+            try 
+            { 
+                Log("INFO", "Before DragMove");
+                DragMove(); 
+                Log("INFO", "After DragMove");
+            } 
+            catch (Exception ex) { Log("ERROR", $"DragMove failed: {ex.Message}"); }
         }
 
         private void Window_KeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Escape) Close(); }
 
         private void TabControl_SelectionChanged(object sender, SelectionChangedEventArgs e) => HighlightCurrent();
 
-        private void Window_Loaded(object sender, RoutedEventArgs e) => ApplyRoundedRegion();
+        private void Window_Loaded(object sender, RoutedEventArgs e)
+        {
+            Log("INFO", "Window loaded");
+            ApplyRoundedRegion();
+            if (_autoTestCommands.Count > 0)
+            {
+                DispatcherTimer t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+                t.Tick += (s, ev) => { t.Stop(); RunAutoTestCommand(); };
+                t.Start();
+            }
+        }
         private void Window_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyRoundedRegion();
 
         private void ApplyRoundedRegion()

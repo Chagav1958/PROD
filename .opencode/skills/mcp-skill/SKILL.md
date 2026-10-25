@@ -12,7 +12,7 @@ description: MCP-серверы проекта AIS: настройка в openco
 | Сервер | База | Инструментов | Назначение |
 |--------|------|-------------|-----------|
 | **ais-catalog** | SQLite knowledge.db | 15 | База знаний проекта (search_knowledge, save_knowledge, get_business_rules, add_business_rule, get_object_metadata, find_dependencies, check_cross_project_impact, search_codebase, tag_object, ...) |
-| **ais-objects** | SQLite objects.db | 15 | Каталог объектов PB/SQL (search_objects, list_objects, get_object, get_analyses, find_dependencies, save_analysis, search_analyses, compare_objects, import_objects) |
+| **ais-objects** | SQLite `C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db` (канонический источник, AIS-OBJECTS-UNIFY) | 15 | Каталог объектов PB/SQL (search_objects, list_objects, get_object, get_analyses, find_dependencies, save_analysis, search_analyses, compare_objects, import_objects) |
 | **opencode-mcp** | SQLite knowledge.db | 8 | Опыт работы с OpenCode (search_knowledge, save_knowledge) |
 | **rules-mcp** | Файловая система | 8 | Правила проекта, **только чтение** (get_abbreviation, get_rule, get_full_rule, preflight_check, search_bug) |
 | **sybase-docs** | ChromaDB/FTS | 5 | Документация ASE/PB (search_docs, get_section, validate_code) |

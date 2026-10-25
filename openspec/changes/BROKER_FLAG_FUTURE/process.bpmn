@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="Process_BrokerUpdate" name="Заполнение справочника брокеров" isExecutable="false">
+    
+    <bpmn:startEvent id="StartEvent_1" name="Сохранение карточки посредника">
+      <bpmn:outgoing>Flow_Start</bpmn:outgoing>
+    </bpmn:startEvent>
+    
+    <bpmn:exclusiveGateway id="Gateway_NewOrExisting" name="Запись в справочнике уже есть?">
+      <bpmn:incoming>Flow_Start</bpmn:incoming>
+      <bpmn:outgoing>Flow_New</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Existing</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    
+    <!-- ВЕТКА: НОВАЯ ЗАПИСЬ (uf_broker_list_add) -->
+    <bpmn:exclusiveGateway id="Gateway_ReconFutureNew" name="Дата 'Действует с' (RECON) &#62; Текущая дата?">
+      <bpmn:incoming>Flow_New</bpmn:incoming>
+      <bpmn:outgoing>Flow_NewFutureYes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_NewFutureNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    
+    <bpmn:task id="Task_SetFlagN_New" name="Установить 'Не использовать' = N">
+      <bpmn:incoming>Flow_NewFutureYes</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToCreate1</bpmn:outgoing>
+    </bpmn:task>
+    
+    <bpmn:task id="Task_SetFlagOld_New" name="Определить флаг по прежней логике">
+      <bpmn:incoming>Flow_NewFutureNo</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToCreate2</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Task_CreateRecord" name="Создать новую запись в справочнике">
+      <bpmn:incoming>Flow_ToCreate1</bpmn:incoming>
+      <bpmn:incoming>Flow_ToCreate2</bpmn:incoming>
+      <bpmn:outgoing>Flow_EndNew</bpmn:outgoing>
+    </bpmn:task>
+
+    <!-- ВЕТКА: ОБНОВЛЕНИЕ СУЩЕСТВУЮЩЕЙ (uf_broker_list_obr) -->
+    <bpmn:exclusiveGateway id="Gateway_CheckPeriod" name="Текущая дата вне периода (date_from..date_to)?">
+      <bpmn:incoming>Flow_Existing</bpmn:incoming>
+      <bpmn:outgoing>Flow_OutPeriod</bpmn:outgoing>
+      <bpmn:outgoing>Flow_InPeriod</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:exclusiveGateway id="Gateway_ReconFutureExisting" name="Дата 'Действует с' &#62; Текущая дата?">
+      <bpmn:incoming>Flow_OutPeriod</bpmn:incoming>
+      <bpmn:outgoing>Flow_ExistingFutureYes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ExistingFutureNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:task id="Task_SetFlagN_Existing" name="Установить 'Не использовать' = N">
+      <bpmn:incoming>Flow_ExistingFutureYes</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToUpdate1</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Task_SetFlagY_Existing" name="Установить 'Не использовать' = Y">
+      <bpmn:incoming>Flow_ExistingFutureNo</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToUpdate2</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Task_SetFlagOld_Existing" name="Пересчитать флаг по статусам (прежняя логика)">
+      <bpmn:incoming>Flow_InPeriod</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToUpdate3</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Task_UpdateRecord" name="Обновить запись справочника">
+      <bpmn:incoming>Flow_ToUpdate1</bpmn:incoming>
+      <bpmn:incoming>Flow_ToUpdate2</bpmn:incoming>
+      <bpmn:incoming>Flow_ToUpdate3</bpmn:incoming>
+      <bpmn:outgoing>Flow_EndExisting</bpmn:outgoing>
+    </bpmn:task>
+
+    <!-- ФИНАЛ -->
+    <bpmn:endEvent id="EndEvent_1" name="Сохранение завершено">
+      <bpmn:incoming>Flow_EndNew</bpmn:incoming>
+      <bpmn:incoming>Flow_EndExisting</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- СВЯЗИ (СТРЕЛКИ) -->
+    <bpmn:sequenceFlow id="Flow_Start" sourceRef="StartEvent_1" targetRef="Gateway_NewOrExisting" />
+    <bpmn:sequenceFlow id="Flow_New" name="Нет" sourceRef="Gateway_NewOrExisting" targetRef="Gateway_ReconFutureNew" />
+    <bpmn:sequenceFlow id="Flow_Existing" name="Да" sourceRef="Gateway_NewOrExisting" targetRef="Gateway_CheckPeriod" />
+    
+    <bpmn:sequenceFlow id="Flow_NewFutureYes" name="Да (Будущая)" sourceRef="Gateway_ReconFutureNew" targetRef="Task_SetFlagN_New" />
+    <bpmn:sequenceFlow id="Flow_NewFutureNo" name="Нет (Прошлая)" sourceRef="Gateway_ReconFutureNew" targetRef="Task_SetFlagOld_New" />
+    
+    <bpmn:sequenceFlow id="Flow_ToCreate1" sourceRef="Task_SetFlagN_New" targetRef="Task_CreateRecord" />
+    <bpmn:sequenceFlow id="Flow_ToCreate2" sourceRef="Task_SetFlagOld_New" targetRef="Task_CreateRecord" />
+    <bpmn:sequenceFlow id="Flow_EndNew" sourceRef="Task_CreateRecord" targetRef="EndEvent_1" />
+
+    <bpmn:sequenceFlow id="Flow_OutPeriod" name="Да" sourceRef="Gateway_CheckPeriod" targetRef="Gateway_ReconFutureExisting" />
+    <bpmn:sequenceFlow id="Flow_InPeriod" name="Нет (Внутри периода)" sourceRef="Gateway_CheckPeriod" targetRef="Task_SetFlagOld_Existing" />
+
+    <bpmn:sequenceFlow id="Flow_ExistingFutureYes" name="Да (Запланировано)" sourceRef="Gateway_ReconFutureExisting" targetRef="Task_SetFlagN_Existing" />
+    <bpmn:sequenceFlow id="Flow_ExistingFutureNo" name="Нет (Закончилось)" sourceRef="Gateway_ReconFutureExisting" targetRef="Task_SetFlagY_Existing" />
+    
+    <bpmn:sequenceFlow id="Flow_ToUpdate1" sourceRef="Task_SetFlagN_Existing" targetRef="Task_UpdateRecord" />
+    <bpmn:sequenceFlow id="Flow_ToUpdate2" sourceRef="Task_SetFlagY_Existing" targetRef="Task_UpdateRecord" />
+    <bpmn:sequenceFlow id="Flow_ToUpdate3" sourceRef="Task_SetFlagOld_Existing" targetRef="Task_UpdateRecord" />
+    <bpmn:sequenceFlow id="Flow_EndExisting" sourceRef="Task_UpdateRecord" targetRef="EndEvent_1" />
+
+  </bpmn:process>
+
+  <!-- Блок диаграммы: координаты элементов на холсте -->
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_BrokerUpdate">
+      
+      <!-- События -->
+      <bpmndi:BPMNShape id="Shape_StartEvent_1" bpmnElement="StartEvent_1">
+        <dc:Bounds x="150" y="300" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_EndEvent_1" bpmnElement="EndEvent_1">
+        <dc:Bounds x="1100" y="300" width="36" height="36" />
+      </bpmndi:BPMNShape>
+
+      <!-- Шлюзы -->
+      <bpmndi:BPMNShape id="Shape_Gateway_NewOrExisting" bpmnElement="Gateway_NewOrExisting" isMarkerVisible="true">
+        <dc:Bounds x="250" y="293" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_ReconFutureNew" bpmnElement="Gateway_ReconFutureNew" isMarkerVisible="true">
+        <dc:Bounds x="400" y="150" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_CheckPeriod" bpmnElement="Gateway_CheckPeriod" isMarkerVisible="true">
+        <dc:Bounds x="400" y="450" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_ReconFutureExisting" bpmnElement="Gateway_ReconFutureExisting" isMarkerVisible="true">
+        <dc:Bounds x="550" y="380" width="50" height="50" />
+      </bpmndi:BPMNShape>
+
+      <!-- Задачи -->
+      <bpmndi:BPMNShape id="Shape_Task_SetFlagN_New" bpmnElement="Task_SetFlagN_New">
+        <dc:Bounds x="600" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_SetFlagOld_New" bpmnElement="Task_SetFlagOld_New">
+        <dc:Bounds x="600" y="190" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_CreateRecord" bpmnElement="Task_CreateRecord">
+        <dc:Bounds x="850" y="130" width="100" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Shape_Task_SetFlagN_Existing" bpmnElement="Task_SetFlagN_Existing">
+        <dc:Bounds x="700" y="320" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_SetFlagY_Existing" bpmnElement="Task_SetFlagY_Existing">
+        <dc:Bounds x="700" y="420" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_SetFlagOld_Existing" bpmnElement="Task_SetFlagOld_Existing">
+        <dc:Bounds x="700" y="520" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_UpdateRecord" bpmnElement="Task_UpdateRecord">
+        <dc:Bounds x="900" y="420" width="100" height="80" />
+      </bpmndi:BPMNShape>
+
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

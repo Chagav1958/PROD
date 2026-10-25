@@ -1,0 +1,121 @@
+ПЛАН РЕАЛИЗАЦИИ — AS-1892-N4-12 «DESCRIBE таблиц AIS по промпту»
+=================================================================
+
+ЦЕЛЬ
+----
+Довести описания таблиц (поле Describe / wiki) до качества эталонного промпта:
+связный абзац «для чего нужна таблица и где используется», подтверждённый источниками.
+Богатая информация (PK, FK, поля, DataWindow, задачи) — в локальной БД (Meta), не в Describe.
+
+СПЕКА (источник истины)
+-----------------------
+C:\AIS\AI\Prod\openspec\changes\AS-1892-N4-12\spec.md
+
+СТАТУС: УТВЕРЖДЁН (25.10.2026) — реализация идёт (Э1–Э6, Э8, Э10 сделаны; Э7 заблокирован).
+БАЗА: build_describes3.py (v5) → build_describes4.py (контекст по 9 источникам).
+
+ЭТАПЫ
+-----
+
+[x] Э1. Контекст-сборщик по 9 источникам (R2)
+    Сделано 25.10.2026: C:\AIS\NEXT_RESULT\build_describes4.py — build_context(),
+    выход describes4_context.jsonl (699 таблиц). Источники: каталог+DDL, wiki «Основные
+    сущности» (344 записи), Jira (JiraTask 270 + ObjDescribe 2133), граф (FK 60, DwMap 328),
+    триггеры, семейства, знания MCP.
+
+[x] Э2. Триггеры из файлов (R3)
+    Сделано: load_triggers() — поиск `on dbo.<таблица>` по BD\galaxy\{golden,mis}\Triggers;
+    таблиц с триггерами: 51 (из 136 найденных триггеров).
+
+[x] Э3. База знаний MCP (R4)
+    Сделано: load_mcp_knowledge() — SQLite
+    C:\AIS\AI\AIS-Restructured\AIS-Core\mcp\opencode-mcp\knowledge.db (LIKE);
+    заметок по таблицам: 3 (мало — база общая, не по таблицам).
+
+[x] Э4. Парные/родственные таблицы (R5)
+    Сделано: load_families() + назначение «по аналогии с `<таблица>`» при отсутствии своего;
+    применено к 112 таблицам.
+
+[x] Э5. Согласование «область / раздел» (R6)
+    Сделано: area_parts() — область графа + замена на более полный раздел домена
+    (например, «пользователи» → «пользователи и права»).
+
+[x] Э6. Глоссы полей в Meta (R11)
+    Сделано: field_gloss() — русские пояснения ключевых полей в describes4_meta.csv
+    (в Describe не выводятся).
+
+[x] Э7. LLM-синтез абзаца (R1, R8)
+    Сделано 25.10.2026: 699/699 таблиц получили LLM-описание (модель deepseek/deepseek-v4-flash
+    через RouterAI; ключ — из ДО «Настройка секретов», файл routerai_api_key.txt).
+    Валидация пройдена; 2 «пустых» ответа (reasoning исчерпал лимит токенов) перегенерированы
+    командой --refresh. Стоимость прогона ≈ 7.14 (единиц тарифа RouterAI).
+    Кем: LLM.
+
+[x] Э8. Общее хранилище ответов LLM + llm_ask (R10)
+    Сделано 25.10.2026: C#-сервис C:\AIS\AI\Service\services\LlmAnswer (LlmAnswer.exe):
+    таблица AS_1892_LLM_Answer в доменной БД (object_name, question_type, request_hash,
+    source_hash, prompt_version, model, answer, status, tokens_in/out, cost, created_at,
+    updated_at; UNIQUE(object, question, request_hash, source_hash)).
+    Команды: --ask (get-or-create), --get, --list, --stats, --batch (JSONL, для массовых
+    прогонов), --refresh, --selftest.
+    Условие вызова LLM: нет точного совпадения request_hash + source_hash (то есть изменился
+    запрос — промпт/модель/параметры — ИЛИ источники). Иначе ответ берётся из хранилища.
+    build_describes4.py переведён на пакетный вызов LlmAnswer.exe (свой JSON-кэш убран).
+    Проверено: первый запрос source=llm, повторный source=cache (LLM не вызывается);
+    --stats считает записи/токены/стоимость.
+
+[x] Э9. Загрузка в БД
+    Сделано 25.10.2026: сначала на КОПИИ БД
+    (C:\AIS\AI\Prod\NEXT\NEXT4\data\archives\ais-domain_pre_describes4_2026_10_25__15_38.db) —
+    проверено, затем в доменной БД:
+      obj_describe обновлено: 735 строк (desc_kind='llm-synth', desc_source='describes4.csv');
+      AS_1892_DescribeAIS_TableMeta: 699 записей.
+    Проверка среди 735 загруженных: 0 «Рабочая таблица.», 0 перечисления полей,
+    0 «Первичный ключ —», 0 «Область: не определена», 0 «???».
+    Вне 699 (9771 строк) остались прежние описания — вне области спеки.
+
+[~] Э10. Отчёт источников и приёмка (S1–S12)
+    Отчёт: describes4_report.md (источники, триггеры 51, FK 35, DataWindow 222, стоимость).
+    Автопроверки: spec_check — 5/5 зелёных (S8, S2, S4, S11, S12).
+    Приёмка остальных сценариев (S1, S3, S5–S7, S9, S10) — по спеке, вручную/визуально.
+    Статус «Принято» ставится после прохождения всех S.
+
+ТЕКУЩИЕ РЕЗУЛЬТАТЫ (после Э7–Э9)
+---------------------------------
+Таблиц: 699. Все 699 получили LLM-описание (deepseek/deepseek-v4-flash).
+- в общем хранилище AS_1892_LLM_Answer: 700 записей / 699 объектов
+- токенов: вход 293 872, выход 367 562; стоимость ≈ 7.14
+- среди загруженных (735 строк, desc_kind='llm-synth'): 0 дефектов
+  («Рабочая таблица.», перечисление полей, «Первичный ключ —», «Область: не определена», «???»)
+- Meta (AS_1892_DescribeAIS_TableMeta): 699 записей
+Контрольные примеры совпадают с эталоном: online_period_closing_ais, grant_user_advanced,
+gb_sys_parm, jira_task, person_history, phone_check, process_sheduler, product_28, quotation.
+
+СЛЕДУЮЩИЙ ШАГ
+--------------
+1) Приёмка спеки по сценариям S1–S12 (автопроверки 5/5 уже зелёные; остальные — вручную).
+2) После приёмки — статус «Принято (дата)» в шапке спеки и перенос возможности в openspec/specs/.
+3) Далее по отдельным спекам: N4-RUDIMENT-UI-2 и VISUALHUB-UI (используют готовые Describe/Meta).
+
+ОЧЕРЕДЬ ДОРОГИХ ПОДЗАДАЧ
+------------------------
+[!] Э7 (LLM-синтез) — если дешёвая модель не достигает качества эталона на выборке 50.
+    Подготовка: describes4_context.jsonl (готов), шаблон PROMPT_table_description.md,
+    20 эталонных примеров.
+
+РИСКИ
+-----
+- Стоимость LLM при 699 таблицах — батчи + кэш (Э8).
+- «Выдуманные факты» — валидация (Э7) и отчёт источников (Э10).
+- Расхождение Describe и Meta — единый контекст (Э1).
+
+ФАЙЛЫ
+-----
+C:\AIS\NEXT_RESULT\build_describes4.py
+C:\AIS\NEXT_RESULT\describes4.csv
+C:\AIS\NEXT_RESULT\describes4_meta.csv
+C:\AIS\NEXT_RESULT\describes4_context.jsonl
+C:\AIS\NEXT_RESULT\describes4_report.md
+C:\AIS\AI\Service\services\LlmAnswer\Program.cs
+C:\AIS\AI\Service\services\LlmAnswer\bin\Release\net6.0\LlmAnswer.exe
+C:\AIS\AI\Prod\NEXT\NEXT4\data\archives\ais-domain_pre_describes4_2026_10_25__15_38.db

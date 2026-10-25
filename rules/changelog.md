@@ -1,4 +1,4 @@
-﻿# История изменений проекта AIS Release
+# История изменений проекта AIS Release
 
 ## Исправления и особенности
 
@@ -794,7 +794,7 @@ C:\AIS\AI\Prod\
 - **Попытка 1:** Удалил InputScope = Default (ранее был установлен для разрешения переключения) - надеялся, что без InputScope PasswordBox сам включит английский. **Не сработало** - WPF PasswordBox без InputScope использует текущую раскладку системы.
 - **Попытка 2:** Установил InputScope = Url - теоретически должен принуждать английский для URL. **Не сработало** - InputScope влияет только на touch/screen-клавиатуру, на физическую клавиатуру не действует на большинстве систем.
 - **Попытка 3:** Win32 API через Add-Type -Name Native -Namespace Win32 с LoadKeyboardLayout/ActivateKeyboardLayout. **Сломал скрытие консоли** - перезаписал существующий тип Win32.Native (используемый для GetConsoleWindow/ShowWindow). Консоль перестала скрываться.
-- **Попытка 4:** Исправил namespace на Win32.Keyboard, но использовал неверный флаг  x00000100 (KLF_SETFORPROCESS) вместо  x00000001 (KLF_ACTIVATE). **Не сработало** - KLF_SETFORPROCESS не активирует раскладку корректно в данном контексте.
+- **Попытка 4:** Исправил namespace на Win32.Keyboard, но использовал неверный флаг 0x00000100 (KLF_SETFORPROCESS) вместо 0x00000001 (KLF_ACTIVATE). **Не сработало** - KLF_SETFORPROCESS не активирует раскладку корректно в данном контексте.
 - **Попытка 5:** Исправил флаг на KLF_ACTIVATE (0x00000001). **Заработало.**
 - **Итоговое решение:** Win32 API LoadKeyboardLayout("00000409", 0x00000001) + ActivateKeyboardLayout на GotFocus / восстановление предыдущей раскладки на LostFocus.
 - **Правила:**
@@ -1322,6 +1322,29 @@ dll, теряет доступ к SQLite и падает в fallback-ветку 
 - **Проверено:** `node --input-type=module -e "import(...russian-compaction.js)"` → `SETUP=function` (импорт резолвится, плагин валиден); glob `*.js` в `.opencode/plugins/` теперь перечисляет только реальные плагины (`claude-code.js`, `pb-sql-enforcer.js`, `russian-compaction.js`, `save-prompts.js`).
 - **Правило:** вспомогательные модули для плагинов НЕ держать как `*.js` в `.opencode/plugins/` (и `.opencode/plugin/`) — использовать `.mjs`/подпапку, иначе авто-загрузка воспринимает их как плагины.
 
+### Bug-93: MCP rules-mcp отдавал 0 инструментов — падение fastmcp под LocalSystem (19.10.2026)
+- **Симптом:** через шлюз MCPProxy `tools/list` для `rules-mcp` возвращал `{"error":{"code":-32603,"message":""}}`
+  ровно через 60 с; `mcp_probe` показывал «rules-mcp — инструментов: 0». Напрямую (stdio, тот же venv)
+  сервер отдавал 6 инструментов (`search_bug`, `get_encoding_rule`, `get_rule`, `get_full_rule`,
+  `get_abbreviation`, `preflight_check`).
+- **Причина:** fastmcp 3.x при старте (`utilities/cli.py:205 log_server_banner`) проверяет обновления и
+  обращается к `%LOCALAPPDATA%\fastmcp\version_cache.json`. Под LocalSystem `LOCALAPPDATA` указывает в
+  системный профиль (`C:\Windows\System32\config\systemprofile\AppData\Local`) — записи нет, а
+  `cache_path.exists()` в fastmcp **вне** try/except → `PermissionError [WinError 5]` → дочерний процесс
+  падает. Шлюз смерть ребёнка не детектирует (`ready` не сбрасывается) и отдаёт «пустой» список.
+  Подтверждено: в имитации среды службы падают и `rules-mcp`, и `ai-agents` (общий venv, fastmcp 3.4.2).
+- **Исправление:** в `C:\AIS\AI\mcp-proxy\mcp_proxy.py` в `env` серверов на fastmcp
+  (`sybase-docs`, `rules-mcp`, `ai-agents`, `ais-links`) добавлено `FASTMCP_CHECK_FOR_UPDATES: "off"`
+  (допустимые значения `stable|prerelease|off`; `false` даёт ошибку валидации pydantic) +
+  `FASTMCP_HOME: C:\Windows\Temp\fastmcp` + `PYTHONUNBUFFERED: "1"` + `PYTHONIOENCODING: "utf-8"`.
+  Бэкап: `C:\AIS\AI\mcp-proxy\mcp_proxy.py.bak_2026_10_19_before_fastmcp_fix`.
+- **Проверка:** имитация среды службы — без env процесс падает (код 1), с env стартует и отдаёт 6 инструментов;
+  после перезапуска шлюза (выполнен пользователем) `mcp_probe`: `rules-mcp` — 6 инструментов,
+  **итого 11 из 11 серверов OK**.
+- **Дополнительно:** в `C:\AIS\AI\Prod\scripts\mcp_probe.py` добавлены `ais-links` и `katalog-mcp`
+  (теперь проверяются все 11 серверов шлюза).
+- **Где сохранено:** `ais-catalog` id 559, `C:\AIS\AI\Prod\rules\changelog.md`.
+
 ### Bug-92: VisualHub — пустые списки типов объектов после перехода на next4.db (18.10.2026, AIS-OBJECTS-UNIFY)
 - **Симптом:** в VisualHub выбор «Объекты SQL» → «Тип объектов: Tables» давал **пустой список**
   («Знания: Все (0)»). Данные в графе при этом есть — дефект UI-фильтра.
@@ -1389,3 +1412,261 @@ dll, теряет доступ к SQLite и падает в fallback-ветку 
   (код 0 = все `_old` совпадают; иначе печатает расхождения).
 - **Проверка 16.10.2026:** после приведения — 7 из 7 `_old` совпадают с `dev_golden` (`ИТОГ: совпадает=7, различается=0`).
 - Объекты, не менявшиеся в правке, в Diag-пары не включать. Рабочий выгруз отражает БД.
+
+## 19.10.2026 - KATALOG: строгий поиск (context --exact) матчил частью слова (дефект KATALOG-FULLTEXT)
+
+- **Симптом:** `context "tur_risk" --exact` возвращал документы, где в контексте
+  `tur_risks` / `tur_risk2type` — строгий режим работал как подстрочный
+  (`LIKE '%tur_risk%'` в `Db.SearchStrict` и `IndexOf` в живом обходе
+  `ContextSearch.LineMatches`).
+- **Правило:** строгий поиск = фраза ЦЕЛЫМ словом; граница слова — не буква
+  (в т.ч. кириллица), не цифра, не `_` (часть SQL-идентификаторов).
+  `tur_risk` НЕ находит `tur_risks`/`tur_risk2type`/`PK_TUR_RISK`,
+  но находит `dbo.tur_risk` и `<code>tur_risk</code>`. Простой поиск
+  остаётся подстрочным — это его штатная семантика.
+- **Исправление:** новый `Katalog.Core\PhraseMatch.cs`
+  (`FindWholeWord`/`ContainsWholeWord`); `Db.SearchStrict` — кандидаты по
+  LIKE (с запасом ×10), точный отбор целым словом по title/description/body/
+  path, snippet строится по целому слову; `ContextSearch.LineMatches` —
+  флаг wholeWord для `--exact` (обычный режим не тронут).
+- **Проверка:** `--exact tur_risk` → 5 находок, все целым словом;
+  `--exact tur_risks` → 4 wiki-страницы; `--exact --all` → 35 строк-находок,
+  вхождений внутри слова 0; простой `search tur_risk` → wiki по телу (как раньше).
+- **Остаток:** пересборка `Katalog.App` (WPF) отложена — запущенный Katalog.exe
+  (PID 19760) блокирует копирование DLL; CLI содержит фикс.
+
+## 19.10.2026 - KATALOG (WPF): все поля во всех табах всех таблиц — копируемые
+
+- **Запрос пользователя:** «Все поля, во всех табах всех таблиц должны быть копируемыми».
+  Text-ячейки DataGrid рендерились TextBlock'ом — мышкой текст выделить было нельзя.
+- **Решение:** `Katalog.App\GridCopy.cs` (attached-свойство `GridCopy.Enabled`) +
+  неявный `Style TargetType="DataGrid"` в `App.xaml`. Текст ячейки
+  (`DataGridTextColumn`) рендерится безрамочным `TextBox` IsReadOnly
+  (Focusable=false): выделение мышью как в браузере, двойной клик — слово,
+  правый клик → «Копировать» — фрагмент, Ctrl+C — фрагмент (если выделен),
+  иначе штатная строка целиком (TSV).
+- **Почему attached-свойство, а не ElementStyle в разметке:** колонка
+  DataGridTextColumn — не FrameworkElement, неявные стили WPF к ней не применяет;
+  один обработчик на уровне таблицы охватывает ВСЕ таблицы: 10 статических в
+  MainWindow (Проекты/Документация/Справочники/Шум/Сервисы/Архив/Опись переноса/
+  MCP/На разбор/Рекомендации) + 3 в DocDetailsWindow + 1 в ContextPanel +
+  динамические MakeGrid (вкладки «Мои»/«Корпоративное»/«Иное»).
+- **Сохранение прежнего поведения:** SelectionUnit="FullRow" не менялся — клик по
+  ячейке выделяет строку (восстановлено обработчиком PreviewMouseLeftButtonDown,
+  т.к. TextBox «съедает» MouseLeftButtonDown); двойной клик открывает документ
+  (MouseDoubleClick всплывает, SelectedItem корректен); стрелки/пробел — как прежде
+  (Focusable=false); чекбокс-колонки (DataGridTemplateColumn) не затронуты.
+- **Проверка:** сборка 0 ошибок; ручная проверка выделения/копирования — после
+  запуска Katalog.exe.
+
+## 19.10.2026 - KATALOG (WPF): выделение ячейками + копирование полей (KATALOG-COPY v2)
+
+- **Запрос пользователя:** «Сделать возможным выделение не строки, а поля или полей
+  (вертикально и/или горизонтально). Ctrl+C — не вся строка, а только выделенные
+  поля. В меню по правой кнопке мыши — сервис копирования выделенных строк».
+- **Решение (`GridCopy.cs`, v2):**
+  - `SelectionUnit=Cell` + `SelectionMode=Extended` — клик выделяет ячейку;
+    Ctrl+клик добавляет/снимает ячейку; Shift+клик — диапазон «столбец×строки»
+    (прямоугольник от якорной ячейки до текущей, по видимым колонкам и
+    реализованным строкам). Режим принудительно выставляется в `ApplyToColumns`,
+    т.к. локальные `SelectionUnit/SelectionMode` в разметке перекрывают стиль.
+  - Выделение восстанавливается в фазе `PreviewMouseLeftButtonDown`: TextBox в
+    ячейке «съедает» `MouseLeftButtonDown`, и `DataGridCell` до штатной логики
+    не доходит. Клик: `UnselectAll` + `IsSelected=true`; Ctrl — toggle;
+    Shift — `ApplyShiftRange`. Событие НЕ помечается обработанным, чтобы текст
+    в ячейке по-прежнему выделялся мышью.
+  - `grid.Focus()` в обработчике клика — иначе Ctrl+C не доходит до таблицы.
+  - Ctrl+C: если выделен фрагмент текста внутри ячейки (мышью) — копируется
+    фрагмент; иначе штатный буфер DataGrid копирует **только выделенные ячейки**
+    TSV (`ClipboardCopyMode=ExcludeHeader` — без строки заголовков).
+  - Правый клик → меню (общее для грида и для TextBox ячейки, т.к. у TextBox
+    есть штатное темовое меню): «Копировать фрагмент текста» /
+    «Копировать ячейки (Ctrl+C)» / «Копировать выделенные строки»
+    (все видимые колонки строк, содержащих выделенные ячейки, TSV;
+    текст колонки берётся по Binding'у через рефлексию).
+  - `MakeGrid` (динамические таблицы) — явный `GridCopy.ApplyToColumns`.
+  - Прежнее поведение сохранено: двойной клик открывает документ
+    (MouseDoubleClick всплывает, SelectedItem корректен).
+- **Ловушки:** `ContextMenuProperty` в статическом классе не резолвится —
+  нужен `FrameworkElement.ContextMenuProperty`; `Queue<>` в Katalog.App без
+  ImplicitUsings требует `using System.Collections.Generic`.
+- **Проверка:** сборка 0 ошибок; ручная проверка выделения/копирования — после
+  запуска Katalog.exe.
+
+---
+
+## GOVT — баги и уроки (20.10.2026)
+
+Зафиксировано при разработке стандартов GOVT, сервисов DoKit/Leases/CommonRules/registry_gen
+и при переводе ДО `Show-TestMsg` на СТАНДАРТ3. Каждая запись — «что было / почему / как исправлено».
+
+| Bug | Суть | Причина | Исправление |
+|-----|------|---------|-------------|
+| **Bug-GOVT-001** | Контракт CLI (`--version`) отвечал кодом 0, но вывод был ПУСТ | WinExe не имеет своей консоли: `Console.WriteLine` уходит в никуда | `Console.SetOut(new StreamWriter(Console.OpenStandardOutput()){AutoFlush=true})`; `Console.SetError` аналогично |
+| **Bug-GOVT-002** | После добавления `AttachConsole` вывод всё равно терялся | `AttachConsole(ATTACH_PARENT_PROCESS)` **подменяет** перенаправленный поток консолью родителя | Вызывать `AttachConsole` ТОЛЬКО если `GetStdHandle(STD_OUTPUT_HANDLE)` пуст или `-1` (то есть вывода нет) |
+| **Bug-GOVT-003** | `--version`/`--help` открывали окно ДО и «висели» до таймаута | `StartupUri` в `App.xaml` создаёт окно всегда | Убрать `StartupUri`; окно создавать в `App.OnStartup` ПОСЛЕ проверки флагов, `Shutdown(0)` без `Show()` |
+| **Bug-GOVT-004** | Ротация журналов молча не удаляла файлы | Windows **не удаляет открытый** файл (журнал открыт на запись) | Закрывать файл перед ротацией; в самопроверке проверять `left <= KEEP` |
+| **Bug-GOVT-005** | Атомарная запись падала: `PermissionError [WinError 5]` на `os.replace` | Антивирус/индексатор держит файл в момент переименования (KES/Defender) | Повторы: 6 попыток × 50 мс (реализовано в `Service\services\Leases\leases.py`) |
+| **Bug-GOVT-006** | Автопроверка ДО открывала окна и держала их до таймаута | Старые ДО не понимают `--version`/`--help` — просто показывают окно | Запуск ДО только по явному флагу (`docheck --run`), таймаут 10 с, без флага окно не запускается |
+| **Bug-GOVT-007** | Строка реестра «**Leases** (GOVT-09/11)» и каталог `Leases` считались разными сущностями | Сопоставление по slug: суффиксы и скобки в имени ломают совпадение | Связывать по ПУТИ, затем по нормализованному имени (`merge_manual_folders`) |
+| **Bug-GOVT-008** | Каталоги `*-CS` (исходники) и `autotest` (сценарии) считались отдельными сервисами | Сканер считал любой каталог сервисом | Правило: `<X>-CS` при наличии сервиса `X` — не сервис; служебные каталоги в `DIR_SKIP` |
+| **Bug-GOVT-009** | `spec_check` отвергал блоки с id `S5a`: «неверный аргумент блока check: 'a'» | id сценария обязан быть чисто числовым | Использовать `S1..Sn` без буквенных суффиксов |
+| **Bug-GOVT-010** | Вывод `.bat` через PowerShell-pipe приходил кракозябрами, `Select-String` по русскому тексту давал 0 совпадений | Кириллица гасится при передаче через канал | Перенаправлять в файл (`cmd /c "... > файл"`) и читать `Get-Content -Encoding UTF8` |
+| **Bug-GOVT-011** | Путь к exe в журнале был пустым; предупреждение IL3000 | В single-file publish `Assembly.Location` всегда пуст | `AppContext.BaseDirectory` |
+| **Bug-GOVT-012** | Самопроверка DoKit падала: `ValueError: I/O operation on closed file` | Журнал закрывался ДО проверок, использующих журнал | Порядок: сначала проверки с открытым журналом, ротация — в конце, после `close()` |
+| **Bug-GOVT-013** | Проверка обязательных разделов спеки не влияла на код при `--list` | Функция выходила раньше финальной проверки кода | Учитывать: `--list` печатает статус, но код возврата не меняет; для приёмки запускать без `--list` |
+
+**Общий вывод по GOVT-001…013:** три класса ошибок повторяются чаще всего —
+(1) **WinExe/консоль** (001, 002, 011), (2) **Windows-блокировки файлов** (004, 005),
+(3) **сопоставление имён и служебных каталогов** (007, 008). Проверять их первыми.
+
+### Bug-94: Setup-Secrets в режиме --autotest стёр рабочие секреты (20.10.2026)
+
+- **Симптом:** Show-TimeFIX (вкладка «Календарь») — пустая сетка, «событий: 0»; в журнале `C:\AIS\AI\Prod\bin\tech_journal_*.log` — `[EWS] Calendar error: The request failed. Этот хост неизвестен. (test.ews.url:443)`. Дополнительно перестал работать EWS MCP.
+- **Корневая причина:** автотест `C:\AIS\AI\Prod\scripts\autotest\SetupSecrets.autotest` (запуск `Setup-Secrets.exe --autotest`) вызывал РЕАЛЬНОЕ сохранение. В 20.10.2026 10:56:19 тестовые значения были записаны поверх рабочих:
+  - `C:\Users\vchaga\.config\ews-mcp\credentials.env` (URL `https://test.ews.url`, `DOMAIN\user`, пустой пароль);
+  - `C:\AIS\AI\Prod\config\.local_secrets.json` (sybase/vss/jira/openCodeApi);
+  - `C:\Users\vchaga\.ais-secrets\opencode\{jira_token,confluence_password,google_api_key}.txt`.
+  Резервных копий не было; восстановление возможно только повторным вводом значений.
+- **Дополнительные дефекты в TimeFIX:** (1) в `EwsService.cs` вызовы `FindItems`/`Save` не ожидались — библиотека `Microsoft.Exchange.WebServices.NETStandard` 1.1.3 асинхронная, поэтому сетевого вызова не происходило и подключение «успешно» проходило к несуществующему хосту (ложное «Connected»/«Created»); (2) загрузка календаря шла синхронно на потоке UI → окно «зависало».
+- **Что исправлено:** (1) Setup-Secrets — режим `--autotest` пишет в песочницу `C:\AIS\AI\Prod\logs\do\SetupSecrets\autotest_sandbox`, реальные файлы не затрагиваются; запись через `WriteSecretFileSafe()` с бэкапом `.bak_<ГГГГММДД_ЧЧММСС>`; (2) TimeFIX — ожидание задач EWS, `Timeout = 30 с`, свойство `LastError`, загрузка календаря в фоне (`System.Threading.Tasks.Task.Run` + `Dispatcher`), в статусе показывается причина.
+- **Проверка:** автотест Setup-Secrets после правки — 64 шага, 0 провалов, `credentials.env` SHA256 не изменился; Show-TimeFIX — окно отвечает (`Responding=True`), ошибка EWS видна в статусе.
+- **Источники:** `C:\AIS\AI\Prod\scripts\SetupSecrets\MainWindow.xaml.cs`, `C:\AIS\AI\Service\services\TimeFIX\EwsService.cs`, `C:\AIS\AI\Service\services\TimeFIX\MainWindow.xaml.cs`; знания MCP ais-catalog #603, opencode-mcp #199.
+
+### Bug-95: автотест Show-RestoreFromBackup реально восстанавливал файлы в проекте (21.10.2026)
+
+- **Симптом/риск:** найден при сплошном аудите автотестов ДО после инцидента с Setup-Secrets (Bug-94). Сценарий `C:\AIS\AI\Prod\scripts\autotest\Show-RestoreFromBackup.autotest` содержал `click restore_missing` — ДО **фактически восстанавливало файлы** в реальном дереве проекта (`_projectRoot`), меняя его состояние, и проверяло, что счётчик «отсутствуют: 4» стал 0.
+- **Почему это дефект:** тест не должен изменять продакшн. После первого прогона тест сам себя ломает (asserts на «4 отсутствуют» перестают проходить), а восстановление может вернуть намеренно удалённые файлы.
+- **Исправление:** в `C:\AIS\AI\Prod\scripts\Show-RestoreFromBackup-CS\MainWindow.xaml.cs` добавлен флаг `--allow-destructive`; команды `click restore_missing` / `restore_all` в режиме автотеста по умолчанию блокируются с записью `SKIP` в журнал. Сценарий `.autotest` переписан без разрушительного шага (проверки видимости + фильтр + регрессия), бэкап старого сценария рядом (`.bak_<дата>`).
+- **Проверка:** прогон — 0 провалов, восстановление не выполнялось (в журнале только `SKIP`/`log Destructive restore skipped by design`).
+- **Остальные ДО проверены:** `Show-LLMs-CS` (меняет `opencode.jsonc` через `SwitchModelAsync`, но автокоманды click только `sort`/`close` — недостижимо), `Show-Abbreviations-CS` (пишет только трассу) — безопасны.
+- **Правило:** автотест ДО не выполняет реальных записей в проект/секреты; разрушительные операции — только за явным флагом и на копии.
+
+### Bug-96: install.ps1 не запускается в PowerShell 5.1 — «Недопустимая ссылка на переменную» (21.10.2026)
+
+- **Симптом:** `powershell -NoLogo -File C:\AIS\AI\Service\installer\install.ps1 ...` падает с ошибкой парсинга на строке 309: `Write-Log "Доступные резервные копии для $ServiceName:"` — `$ServiceName:` PS 5.1 разбирает как ссылку на диск.
+- **Следствие:** не работают режимы `-ExportFrom`, `-Update`, `-Rollback`, `-Check` — установка/обновление/экспорт сервисов сломаны.
+- **Обход (применён):** перенос исходников между проектом и `Service\services` выполнен вручную (robocopy), см. Bug-94 п.3.
+- **Исправление (предлагается):** `"${ServiceName}:"` вместо `"$ServiceName:"`; в проекте существует аналогичная ошибка в других `.ps1` (Bug-041-класс). **Исправлено 21.10.2026 13:08 (по решению пользователя, вариант A):** строка 309 → `${ServiceName}:`; BOM сохранён; проверено — парсер PS даёт 0 ошибок, режимы `-Check` и `-ExportFrom` (без `-Force`) работают. **Выявлено дополнительно, не менял:** карта сервисов в `Get-ServiceMap` расходится с фактом — цели `mcp`, `lsp`, `scripts\TaskPlan`, `scripts\TimeFIX-CS`, `scripts\PRODOBR`, `.opencode\rules` не существуют, поэтому `-Check` показывает «НЕ УСТАНОВЛЕН» для 6 из 8 сервисов (реально развёрнуты как `Prod\scripts\*-CS`, `Prod\mcp` и т.п.). Раскладку решает задача перестройки сервисов (`Service\docs\govt\13-perestroyka-servisov.md`). Полный перенос install.ps1 на Python — отдельной задачей.
+
+### Bug-97: installer переписан с PowerShell на Python (21.10.2026)
+
+- **Причина:** продолжение Bug-96. Правило проекта запрещает создание и доработку `.ps1` (антивирус массово удаляет PowerShell-скрипты), а `install.ps1` был единственным санкционированным механизмом развёртывания сервисов `Service\services\*`.
+- **Что сделано:**
+  - создан `C:\AIS\AI\Service\installer\install.py` — полный перенос: режимы `-TargetProject`, `-Services`, `-Update`, `-Check`, `-Rollback`, `-ExportFrom`/`-Service`/`-Force`; тот же формат журнала, та же карта сервисов `Get-ServiceMap`;
+  - создан лаунчер `C:\AIS\AI\Service\installer\install.bat` (простой, без `-ExecutionPolicy Bypass`, base64 и скрытого запуска);
+  - `install.ps1` → `install.ps1.deprecated`;
+  - обновлены ссылки: `Service\README.md`, `Service\Specs\README.md`, `Service\docs\index.md` (+ перегенерированы `index.html`/`index.pdf`), `Service\installer\README.md` (переписан, md+html+pdf), `Service\docs\services-registry.md`.
+- **Исправлены два дефекта PS-версии:**
+  1. при экспорте резервная копия указывала на `ServiceRoot\<target>` (несуществующий каталог) и фактически не создавалась — экспорт перезаписывал канон без копии; теперь бэкап делается с `ServiceRoot\<source>` (`<Сервис>_service_<ts>`);
+  2. вывод падал при перенаправлении в канал (`UnicodeEncodeError`: Python брал локальную cp1251) — добавлен принудительный UTF-8 для stdout/stderr.
+- **Новое:** флаги `--dry-run`, `--check-map` (диагностика карты: существуют ли источники/цели), `--with-build-artifacts` (по умолчанию `bin`/`obj`/`__pycache__` не копируются — в PS-версии копировались).
+- **Проверено:** `-CheckMap` (отработал, честно показал расхождение карты), `-Check` (таблица сервисов), `-Update --dry-run` (без записи), `-ExportFrom` без `-Force` (только отчёт), `install.bat` (лаунчер). Вывод — чистый UTF-8 без кракозябр.
+- **Известное расхождение (не менял):** цели карты `mcp`, `lsp`, `scripts\TaskPlan`, `scripts\TimeFIX-CS`, `scripts\PRODOBR`, `.opencode\rules` в проекте не существуют (реально развёрнуты как `Prod\scripts\*-CS`, `Prod\mcp`) → `-Check` показывает «НЕ УСТАНОВЛЕН» для 6 из 8. Раскладку решает `Service\docs\govt\13-perestroyka-servisov.md`. Для проверки: `install.bat -CheckMap -TargetProject <проект>`.
+- **Реестр:** перестроен (75 сущностей). Единственная ошибка линта — чужая: строка `MORDA1` ссылается на ещё не созданный `C:\AIS\AI\Prod\docs\services\morda1.md` (ветка GOVT-13 morda-standart1-migrate); оповещение отправлено через konflikt.
+
+### Bug-98: установщик сервисов переведён в сервис Installer (СТАНДАРТ3) (21.10.2026)
+
+- **Что было:** установщик сервисов AIS Service жил свободными файлами — `Service\installer\install.ps1` (Bug-96: не запускался в PS 5.1), затем `Service\installer\install.py` (рабочий Python-порт, но вне `Service\services\` и вне цикла сервиса, без контракта СТАНДАРТ3 и карточки в реестре). Решение владельца: «вместо него должен быть другой сервис».
+- **Что сделано:** создан сервис `C:\AIS\AI\Service\services\Installer\`:
+  - `installer.py` — режимы установки / обновления / проверки / отката / экспорта / диагностики карты сервисов; контракт СТАНДАРТ3 через библиотеку DoKit (`--version`, `--help`, `--selftest`, `--autotest`, `--journal-dir`, `--json`, `--quiet`; коды возврата 0/1/2/3/4/5); журнал `C:\AIS\AI\Prod\logs\do\Installer\`;
+  - `installer.bat` — ASCII-лаунчер;
+  - `service.yaml`, `version.json`, `autotest\Installer.autotest`, `README.md` (+ `.html`, `.pdf`);
+  - спецификация `C:\AIS\AI\Service\Specs\Installer\service-spec.md` (+ `.html`, `.pdf`).
+- **Исправлены три дефекта предшественников:** (1) при экспорте резервная копия указывала на несуществующий каталог и не создавалась — теперь `<Сервис>_service_<метка>`; (2) вывод падал в канале (`UnicodeEncodeError`, cp1251) — принудительный UTF-8; (3) откат выбирал копию по простому префиксу и мог взять постороннюю папку — строгий шаблон `<Сервис>_(project_|service_)?<ГГГГММДД>_<ЧЧММСС>`.
+- **Проверено:** `--version` rc=0; `--help` rc=0 (содержит `--json`, `--journal-dir`); `--selftest` 11/11 rc=0; `--autotest` rc=0, 0 провалов; `-CheckMap` rc=0; установка в чистый проект (2/2), повторная установка создала `Setup-Secrets_project_<метка>`, откат выполнен по ней, экспорт без `-Force` ничего не изменил.
+- **Реестр:** сервис внесён в ручной реестр (`Service\docs\services-registry.md`), `registry_gen.py build` = 75 сущностей, **lint 0/0/0**, карточка `registry\cards\installer.json`.
+- **Карантин предшественника:** `C:\AIS\AI\Service\installer\` → `C:\AIS\AI\Service\backups\_quarantine\installer_20261021_141132\` (с `README_КАРАНТИН.txt`; сохранены `install.ps1.deprecated`, `install.py`, `install.bat`, а также исходный текст README от 05.08.2026, восстановленный из базы Katalog).
+- **Ссылки обновлены:** `Service\README.md`, `Service\Specs\README.md`, `Service\docs\index.md` (+ перегенерированы html/pdf), `Service\docs\govt\12-struktura-organizacii.md` (каталог `installer\` убран из дерева).
+
+
+### Bug-99: ДО «Документы» — оставались жёсткие квадратные углы окна (23.10.2026)
+
+- **Как было:** замечание 1 пользователя от 23.10.2026 13:32 (`tasks.json`, id=2): «форма окна стала более округлой, но по-прежнему видны жёсткие углы квадратных окон». Скруглялась только рамка `Border` (CornerRadius=18), а само окно оставалось прямоугольным.
+- **Причина:** в `DocViewerWindow.ApplyRoundedRegion()` и `MainWindow.ApplyRoundedRegion()` после успешного `SetWindowRgn` вызывался `DeleteObject(hRgn)`. По документации Microsoft регион, принятый `SetWindowRgn`, **переходит в собственность системы**; удаление его приложением разрушает клип окна, и окно снова рисуется прямоугольником.
+- **Что сделано:**
+  - `DeleteObject` вызывается **только** при отказе `SetWindowRgn` (возврат `0`);
+  - регион пересчитывается при загрузке, `SizeChanged`, `OnStateChanged`, `OnDpiChanged`;
+  - размеры региона переводятся из DIP в физические пиксели (`VisualTreeHelper.GetDpi`);
+  - на Windows 11 дополнительно запрашивается штатное DWM-скругление (`DwmSetWindowAttribute`, `DWMWA_WINDOW_CORNER_PREFERENCE=33`, `DWMWCP_ROUND=2`);
+  - развёрнутое окно — прямоугольник (регион снимается).
+- **Ограничение, зафиксированное в стандарте:** вариант пользователя «сделать слой с квадратными углами прозрачным, оставив пару процентов видимости» технически невозможен при `WebView2` — в слоистом окне (`AllowsTransparency=True`) элемент WebView2 не отрисовывается. Поэтому квадратные углы устранены физическим отсечением региона.
+- **Замечание 2 (то же задание):** контекст поиска, введённый в левой панели окна «Документы», автоматически подставляется в поле поиска правой панели, если оно было пустым (заполненное поле не перезаписывается). Реализация — `DocViewerWindow.MirrorSearchToDocument()`.
+- **Автотест:** добавлены проверки `assert_doc_rounded` (регион окна применён) и `assert_doc_mirror` (перенос контекста) — прогон 73 шага, 0 ошибок.
+- **Проверка:** `dotnet build Release` — 0 ошибок; `--selftest` — код 0; `--autotest` — 73 шага, 0 ошибок, код 0; `docheck --name Show-GovtPult --run` — 12/12; `registry_gen.py lint` — 0 ошибок / 0 замечаний / 0 сирот.
+- **Документация:** `C:\AIS\AI\Prod\docs\services\show-govtpult.md` (+ `.html`, `.pdf`) и `C:\AIS\AI\Service\Specs\STANDART-DOCUMENT-1\service-spec.md` (версия 1.2, новый раздел 10.1, пункты чек-листа 16–17; + `.html`, `.pdf`).
+- **Файлы:** `C:\AIS\AI\Prod\scripts\Show-GovtPult-CS\DocViewerWindow.xaml.cs`, `C:\AIS\AI\Prod\scripts\Show-GovtPult-CS\MainWindow.xaml.cs`, `C:\AIS\AI\Prod\scripts\autotest\Show-GovtPult.autotest`.
+
+### Bug-100: «Документы» — жёсткие (квадратные) углы окна всё ещё видны (4-е замечание) (23.10.2026)
+
+- **Что было:** замечание пользователя от 23.10.2026 14:09 (`tasks.json`, id=3, пункт 4): «По прежнему видны острые углы ДО ДОКУМЕНТЫ… надо сделать так же, как у ДО GOVT. В этом ДО острых углов нет… пишу уже 4-й раз». Bug-99 (регион окна) был применён, но квадратные углы остались.
+- **Корневая причина (найдена измерением, а не догадкой).** Диагностика окна в момент показа (`GetWindowRect` против `DwmGetWindowAttribute(DWMWA_EXTENDED_FRAME_BOUNDS)`) показала: у окна «Документы» прямоугольник окна `(1060,290)-(2380,1110)`, а **рамка DWM** — `(1066,290)-(2374,1104)`, то есть DWM рисовал рамку с тенью ~6 px по краям. У окна GOVT (прозрачное, `AllowsTransparency=True`) рамки DWM нет — прямоугольники совпадали. Рамка DWM появляется потому, что окно **без прозрачности** (`AllowsTransparency=False` — обязательное условие работы WebView2) имеет стиль `WS_THICKFRAME`. Регион окна (`SetWindowRgn`, радиус 18) эту рамку **не отсекает** — её рисует композитор DWM отдельно, поэтому вокруг овальной рамки `Border` были видны квадратные углы. Снимок экрана подтвердил: внешний угол окна — квадратный, тёмная овальная рамка `Border` вписана внутрь с зазором.
+- **Что сделано:**
+  - в `DocViewerWindow` добавлен `SuppressDwmFrame()` — отключение отрисовки non-client области DWM (`DwmSetWindowAttribute`, `DWMWA_NCRENDERING_POLICY=2`, `DWMNCRP_DISABLED=1`); вызывается в `OnSourceInitialized` и в `ApplyRoundedRegion`;
+  - стиль `WS_THICKFRAME` **сохраняется**, поэтому изменение размера с любого края/угла работает штатно (рассматривался и вариант снятия `WS_THICKFRAME` — также убирал рамку, но от него отказались ради гарантированной работы ресайза);
+  - в `MainWindow.ApplyRoundedRegion()` исправлен латентный баг Bug-99-типа: `DeleteObject` вызывается только при отказе `SetWindowRgn` (окно GOVT прозрачное, его скругление даёт прозрачная область вокруг `Border`).
+- **Преграда, объяснённая пользователю:** сделать окно прозрачным («оставить пару процентов видимости») **нельзя** — при `AllowsTransparency=True` WebView2 (построен на `HwndHost`) не отрисовывается: это документированное ограничение WPF, а не недоработка. Поэтому углы убираются рамкой DWM + регионом, а не прозрачностью.
+- **Проверка:** `dotnet build Release` — 0 ошибок / 0 предупреждений; `--selftest` — код 0; `--autotest` — 77 шагов, **0 ошибок**, код 0; измерение DWM: `DWMWA_EXTENDED_FRAME_BOUNDS` = `GetWindowRect` (рамка DWM отсутствует), регион окна — тип 3 (COMPLEXREGION), 1320×820; `docheck --name Show-GovtPult --exe … --run` — **12/12**; `registry_gen.py lint` — 0/0/0.
+- **Замечания 1–3 в том же замечании id=3:**
+  1. текст замечания в таблице «Мои задания» теперь можно выделять и копировать — ячейка «Замечание» построена на поле `TextBox` только для чтения (раньше — текстовый столбец, выделение было невозможно);
+  2. поиск левой панели «Документы» **всегда** переносится в поле поиска правой панели, старый контекст правой стирается (раньше переносился только в пустое поле);
+  3. поиск левой панели идёт по **всему тексту** документа (md/html без тегов), а не только по наименованию — например, `OPENCODE_SESSION_ID` теперь находит документ.
+- **Документация:** `C:\AIS\AI\Prod\docs\services\show-govtpult.md` (+ `.html`, `.pdf`) — раздел «Окно «Документы»» версия 1.3, обновлён раздел о скруглении и о поиске.
+- **Файлы:** `C:\AIS\AI\Prod\scripts\Show-GovtPult-CS\DocViewerWindow.xaml.cs`, `C:\AIS\AI\Prod\scripts\Show-GovtPult-CS\DocViewerWindow.xaml`, `C:\AIS\AI\Prod\scripts\Show-GovtPult-CS\MainWindow.xaml`, `C:\AIS\AI\Prod\scripts\Show-GovtPult-CS\MainWindow.xaml.cs`, `C:\AIS\AI\Prod\scripts\autotest\Show-GovtPult.autotest`.
+
+### Bug-101: Неверное выделение строк и текста в таблицах GOVT (23.10.2026)
+
+- **Что было:** замечание пользователя от 23.10.2026 14:42 (`tasks.json`, id=4): «В ДО GOVT в таблицах текущую строку выделять светло голубым цветом или серым цветом, а выделяемый мышкой контекст выделять чуть темнее — светло синим цветом. Внести это правило и в СТАНДАРТ2». Фактически таблицы использовали системное выделение WPF: тёмно-синий `SystemColors.HighlightBrush` и белый текст, из-за чего текущая строка «кричала», а выделенный мышью фрагмент текста был неотличим по стилю от строки.
+- **Корневая причина:** в `App.xaml` не было собственных стилей `DataGridRow`/`DataGridCell`, а у полей `TextBox` не задавались `SelectionBrush`/`SelectionTextBrush` — работали цвета темы Windows. СТАНДАРТ2 не описывал выделение в таблицах, поэтому правило не было обязательным для новых ДО.
+- **Что сделано:**
+  - в `App.xaml` добавлены общие ресурсы `TableRowSelectedBrush` = `#E3EDF7`, `TextSelectionBrush` = `#B9D5EE`, `SelectionForegroundBrush` = `#1A202C` и стили: триггер `IsSelected` у `DataGridRow` и `DataGridCell` (фон `#E3EDF7`, тёмный текст, прозрачная граница), `TextBox.SelectionBrush`/`SelectionTextBrush`;
+  - правило действует на все таблицы ДО: «Мои задания», «Архив», окно документов, окно таблиц;
+  - в `DocViewerWindow.xaml` локальный `RowStyle` списка документов дополнен тем же триггером (иначе локальный стиль перекрывал общий), стили `Field` и `InfoBox` получили цвета выделения;
+  - в `MainWindow.xaml` стиль `Field` получил цвета выделения; ячейка «Замечание» (TextBox без явного стиля) использует общий стиль приложения.
+- **Правило в стандарте:** `C:\AIS\AI\Service\Specs\STANDART2\service-spec.md` — версия 1.2, новый раздел 8.1 «Выделение строк и текста в таблицах» (таблица цветов + 5 обязательных требований) и пункт 14 чек-листа создания ДО; пересобраны `.html` и `.pdf`.
+- **Проверка:** `dotnet build Release` — 0 ошибок / 0 предупреждений; `--selftest` — код 0; `--autotest` — 79 шагов, **0 ошибок** (новая проверка `assert_table_colors`: «текущая строка #E3EDF7, выделение мышью #B9D5EE, текст #1A202C»); `docheck --name Show-GovtPult --exe … --timeout 180 --run` — **12/12**; `registry_gen.py lint` — 0 ошибок / 0 замечаний / 0 сирот.
+- **Документация:** `C:\AIS\AI\Prod\docs\services\show-govtpult.md` (+ `.html`, `.pdf`) — добавлено правило выделения в таблицах.
+- **Файлы:** `C:\AIS\AI\Prod\scripts\Show-GovtPult-CS\App.xaml`, `C:\AIS\AI\Prod\scripts\Show-GovtPult-CS\MainWindow.xaml`, `C:\AIS\AI\Prod\scripts\Show-GovtPult-CS\MainWindow.xaml.cs`, `C:\AIS\AI\Prod\scripts\Show-GovtPult-CS\DocViewerWindow.xaml`, `C:\AIS\AI\Prod\scripts\autotest\Show-GovtPult.autotest`, `C:\AIS\AI\Service\Specs\STANDART2\service-spec.md`.
+
+### Bug-102: правка ДО «не видна» — сборка падала на занятом exe (23.10.2026)
+
+- **Что было:** замечание GOVT id=13 (поле «Confluence токен (PAT)» в ДО «НАСТРОЙКА СЕКРЕТОВ»). Правка внесена в исходники в 22:43, компиляция в `obj` проходила, но `bin\Release\net6.0-windows\Setup-Secrets.exe` оставался от 21.10.2026. Пользователь в 22:47–22:48 проверял пароль в окне **без** поля токена и получал 401.
+- **Корень:** `dotnet build` не смог скопировать `Setup-Secrets.exe`/`.dll` в `bin` — файлы держал запущенный экземпляр ДО (MSB3027/MSB3021). Сборка возвращала ошибку, но `obj` уже был обновлён, поэтому выглядело как «сборка прошла».
+- **Что сделано:** окна закрыты по точным PID (44404 — рабочая копия, 25232 — канон), сборка выполнена в той же команде после `Stop-Process`, затем `--selftest` (0) и `--autotest` (69 шагов, 0 провалов), ДО открыто заново на новой сборке.
+- **Правило на будущее:** перед сборкой ДО всегда проверять `Get-Process *<ИмяДО>*`; признак «окно на новой сборке» — строка `SizeChanged: 680x580` в журнале (прежняя была 680x520). Ошибка копирования в `bin` — это занятый exe, а не ошибка кода.
+- **Проверка:** `dotnet build -c Release` — 0 ошибок (1 прежнее `CS8600`); `--version` = `1.1.0 (2026-10-23, STANDART3)`; `--selftest` = 0; `--autotest` = 69 шагов, 0 провалов; SHA-256 исходников рабочей копии и канона совпадают, версия 1.2.
+- **Файлы:** `C:\AIS\AI\Prod\scripts\SetupSecrets\MainWindow.xaml`, `C:\AIS\AI\Prod\scripts\SetupSecrets\MainWindow.xaml.cs`, `C:\AIS\AI\Prod\scripts\SetupSecrets\App.xaml.cs`, `C:\AIS\AI\Prod\scripts\autotest\SetupSecrets.autotest`, `C:\AIS\AI\Service\services\Setup-Secrets\version.json`.
+
+### GOVT-103: ДО GOVT — таб РАЗВЕДКА: цикл + предпросмотр md (25.10.2026)
+
+- **Что было:** замечание id=15 — в табе РАЗВЕДКА нет кнопки принудительного запуска цикла, нет данных о прошлых циклах; кнопки «ПРАВИЛА РАЗВЕДКИ/АНАЛИТИКИ» открывали md в Проводнике.
+- **Что сделано:** в табах «Разведка»/«Аналитика» кнопки «ЗАПУСТИТЬ ЦИКЛ» (`kf_claim razvedka_weekly / analitika_weekly`, юнит создаётся при отсутствии, результат с кодом 0 в выводе) и копируемый блок «Недельный цикл» (запуск/результат/ресурсы/найдено и взято в работу/куда перенесено) из `C:\AIS\AI\Service\docs\recon\cycle-state.json` + `cycle-log.jsonl`. Все md/html/pdf-действия открываются предпросмотром (окно «Документы»), не Проводником. Юниты `razvedka_weekly`, `analitika_weekly` — на доске prod.
+- **Где:** `C:\AIS\AI\Prod\scripts\Show-GovtPult-CS\` (MainWindow.xaml.cs, Data.cs, DocViewerWindow.xaml.cs, App.xaml.cs, cycle_claim.py, cycle_report.py), `C:\AIS\AI\Service\docs\recon\`, скиллы `C:\AIS\AI\Prod\.opencode\skills\razvedka\SKILL.md` и `analitika\SKILL.md`, `C:\AIS\AI\Prod\docs\services\show-govtpult.md`.
+- **Проверено:** сборка Release 0/0; `--selftest` 0; `--autotest` 108 шагов / 0 провалов; `docheck --name Show-GovtPult --run` 13/13; `registry_gen.py lint` 0/0/0.
+
+### GOVT-104: СТАНДАРТ2 v1.3 + ДО СОСТОЯНИЕ КООРДИНАЦИИ (25.10.2026)
+
+- **Что было:** замечание id=16 — у ДО СОСТОЯНИЕ КООРДИНАЦИИ острые углы, коричневая шапка, кнопки и ПБ без глянца, хотя промпт «перевести в соответствие СТАНДАРТ2» считался выполненным.
+- **Причина (две):** (а) ярлык `C:\Users\vchaga\Desktop\AI\KONFLIKT GUI.lnk` → `C:\AIS\AI\Konflikt\gui\konflikt-gui.bat` → `gui-wpf\publish\KonfliktGUI.exe` — публикация была от 23.10 16:51, исходники новее; (б) безрамочное НЕпрозрачное окно без отключения рамки DWM/региона — DWM рисует прямоугольную акцентную рамку (это ≪острые углы≫ и ≪коричневый TITLE≫).
+- **Что сделано:** единая хром-логика `WindowChrome.Apply` для всех 5 окон (радиус 18/14, `DWMWA_NCRENDERING_POLICY=DWMNCRP_DISABLED` + `CreateRoundRectRgn`), шапка `#807080B0`, глянцевые кнопки 120×44 и глянцевый ПБ; publish пересобрана. СТАНДАРТ2 → v1.3 (§4.1, §5.1, §13 чек-лист измерений). DoKit: правило docheck №13 + `win_shape_probe.py`. Доп.: кнопки ДО переведены с MCP-синтаксиса на CLI (`status --project prod` и др.); путь `opencode-cli.exe` исправлен на `...\Programs\@opencodedesktop\resources\opencode-cli.exe`.
+- **Где:** `C:\AIS\AI\Konflikt\gui-wpf\` (MainWindow, Helpers\WindowChrome.cs, CommandRunner.cs, ParticipantsWindow и др.), `C:\AIS\AI\Service\Specs\STANDART2\service-spec.md` (v1.3, +html+pdf), `C:\AIS\AI\Service\services\DoKit\` (docheck.py, win_shape_probe.py), `C:\AIS\AI\Prod\.opencode\skills\arhitektura\SKILL.md`.
+- **Проверено:** `--selftest` 8/8; `--autotest` 0 провалов; замер живого окна 1100×720 — рамка DWM отсутствует, регион радиус 18, `WS_THICKFRAME=true`; `docheck --all` — не пройдено 0; `registry_gen.py lint` 0/0/0.
+
+### GOVT-105: определение нужной модели LLM при выполнении промпта (25.10.2026)
+
+- **Что было:** замечание id=17 — при выполнении промптов «В табе РАЗВЕДКА — …» выбиралась дорогая LLM DeepSeek V4 Pro, хотя были доступны более экономные и достаточно мощные DeepSeek V4 Flash, Qwen3.8 Flash, GLM 5.3 Flash, DeepSeek V4.1 Flash. Вопрос: чем обоснован выбор и нет ли бага в определении нужной модели.
+- **Причина (четыре):** (R1) кнопка «ЗАПУСТИТЬ ОБРАБОТКУ» в ДО GOVT-пульт вызывает `llm_runner.py` с `--type spec` (порог `rating ≥ 9`), поэтому DeepSeek V4 Flash (8), Qwen3.8 Flash (7), GLM 5.3 Flash (7) структурно не попадают в пул кандидатов — под порог проходит только DeepSeek V4.1 Flash (9), а следующая по цене — DeepSeek V4 Pro; (R2) `classify()` объявлял сбой при любом «ошибка»/«error:» в тексте — успешные прогоны помечались `error` и раннер эскалировал на дорогую модель; (R3) `check_model()` помечал модель исчерпанной при любом ненулевом коде (в `llm_state.json` 5 моделей `health-check failed` с интервалом 1 секунда, что при реальном ответе модели невозможно); (R4) решения о выборе/пропуске не журналировались — на вопрос «почему дорогая модель» не было фактического ответа.
+- **Что сделано:** в `C:\AIS\AI\Service\services\LLMBudget\llm_runner.py` (бэкап `llm_runner.py.bak_20261025_004500`) `classify(out, rc)` судит по коду возврата (`rc=0` → успех, сбой только по явным маркерам исчерпания/закольцовки или ненулевому коду); `check_model()` считает отказом только явный лимит/таймаут; `_in_live()` терпим к суффиксу id провайдера; добавлен журнал решений `C:\AIS\data\llm\runner_decisions.log`; убран ложный маркер `"402 "`. Создан `C:\AIS\AI\Service\services\LLMBudget\test_llm_runner.py` (14 проверок).
+- **Правило:** результат прогона LLM классифицировать по коду возврата, а не по подстрокам в тексте отчёта; «исчерпанной» помечать модель только по явному маркеру квоты; tier задачи должен соответствовать её сути (диспетчеризация и отчёты — `impl`/`routine`, не `spec`); любой выбор модели обязан оставлять трассировку причин.
+- **Проверено:** `python -m py_compile llm_runner.py` — код 0; `python test_llm_runner.py` — **14 OK / 0 FAIL**, код 0; отчёт `C:\AIS\AI\Service\docs\govt-remark-17-model-selection-2026-10-25.md` (+html+pdf); `tasks.json` id=17 → «Готово»; знания сохранены в MCP ais-catalog #650 и opencode-mcp #277.
+- **Осталось (по команде пользователя):** R1 — снизить tier кнопки «ЗАПУСТИТЬ ОБРАБОТКУ» с `--type spec` на `--type impl` в `C:\AIS\AI\Prod\scripts\Show-GovtPult-CS\MainWindow.xaml.cs` (строка 1419); требует пересборки ДО и закрытия окна.
+
+### GOVT-106: все ДО NEXT4 приведены к СТАНДАРТ2 (25.10.2026)
+
+- **Что было:** замечание id=19 — «Все ДО NEXT4 (и главное `N4.Rudiment.exe`, и вспомогательные — типа ДО ЦЕПОЧКА) привести в соответствие с СТАНДАРТ2 (кнопки — овальность, блеск, 3D, цветовой градиент; овальное окно; Title синего цвета)». Ни одно из 17 окон NEXT4 не применяло §4.1/§5/§6/§7 стандарта: системная шапка красилась акцентом (коричневым), углы прямые, кнопки плоские (локальные стили `ToolBtn`/`ActionBtn`/`WarnBtn`/`NavBtn` — только сплошная заливка), прогресс-бар одноцветный (`StdProgress`, Height 16).
+- **Что сделано:** создан канон `C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Standard2\` — `Std2Theme.xaml` (глянцевые кнопки 3-stop + блик 7px, глянцевый ПБ `#2A5080→#87CEEB`, овальные поля, выделение таблиц §8.1) и `Std2Chrome.cs` (`Std2Chrome.Apply` — отключение рамки DWM `DWMWA_NCRENDERING_POLICY`, регион `CreateRoundRectRgn`+`SetWindowRgn` 18/14, ресайз `WM_NCHITTEST`; `Std2TitleBar` — шапка `#807080B0`, 3D-заголовок, кнопки `━ ☐ ✕`). Тема разложена в `<Проект>\Theme\` (реальные файлы, чтобы docheck видел признаки в исходниках ДО). Разметка 17 окон переведена в безрамочный режим и обёрнута в овальную рамку с шапкой; локальные стили кнопок заменены общими глянцевыми; главные кнопки диалогов — 120×44 Primary/Secondary; тёмные полосы-«шапки» внутри содержимого стали светлыми панелями `#D8E2EC`; `StdProgress` заменён на `Std2ProgressBar`.
+- **Попутно исправлено (окна не открывались):** `N4.GUI` — `NullReferenceException` в `ApplyPbFilter`/`ApplySqlFilter`/`LinkFilter` (фильтр срабатывал до загрузки данных, `CollectionViewSource.GetDefaultView(null)` → `null`); `N4.JFR.Flusher.Gui` — `InvalidOperationException`: `TextBox.Text` привязан `Mode=TwoWay` к свойствам только для чтения `WarnAfterSec`/`DeadAfterSec` (3 привязки переведены в `OneWay`).
+- **Правило:** безрамочное НЕпрозрачное окно обязано применять `Std2Chrome.Apply` (регион + отключение рамки DWM), иначе DWM рисует прямоугольную акцентную рамку — «острые углы» и «коричневая шапка»; состояние «окно соответствует СТАНДАРТ2» подтверждать замером (`win_shape_probe.py`), а не разметкой.
+- **Проверено:** сборка 4 ДО — 0 ошибок (428/130/72/0 предупреждений, прежние); замер `win_shape_probe.py` — у `N4.Rudiment`, `N4.Rudiment.Team`, `N4.GUI`, `N4.JFR.Flusher.Gui` кадр DWM = окно, регион тип 3, угол (2,2) вне региона, кромка внутри, `WS_THICKFRAME` есть; `N4.Rudiment --selftest` — 9/11 OK, 2 пропуска (данные), 0 провалов, код 0; `docheck` правило «форма окна» — OK (7/8/1/1 окон); снимок окна `C:\AIS\AI\Prod\logs\do\N4.Rudiment\shape_live.png` — шапка `172,182,208`, заголовок `#1A3A60`, панель под шапкой `#D8E2EC`.
+- **Где:** `C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Standard2\` (канон, скрипты `sync_theme.py`, `apply_std2.py`, `fix_std2_details.py`, `fix_dialog_buttons.py`, `inject_chrome_apply.py`), `...\N4.Rudiment\`, `...\N4.Rudiment.Team\`, `...\N4.GUI\`, `...\N4.JFR.Flusher.Gui\`; документация `C:\AIS\AI\Prod\docs\services\n4-dialogs-standart2.md` (+`.html`,`.pdf`).
+- **Осталось (не относится к замечанию):** перевод ДО NEXT4 на полный контракт СТАНДАРТ3 (`--version`/`--help`, сценарий `.autotest`, отчёт тестов, короткое имя в `do-file-mapping.md`) — `docheck` показывает эти пункты как «НЕТ».

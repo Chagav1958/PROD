@@ -1,7 +1,7 @@
 <Window x:Class="SetupSecrets.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="НАСТРОЙКА СЕКРЕТОВ" Height="520" Width="680"
+        Title="НАСТРОЙКА СЕКРЕТОВ" Height="580" Width="680"
         WindowStartupLocation="CenterScreen" Topmost="True"
         ResizeMode="CanResizeWithGrip" Background="#E8ECF0"
         AllowsTransparency="True" WindowStyle="None"
@@ -89,7 +89,7 @@
                 <TabItem Header="OpenCode / MCP (вне Git)">
                     <Grid Margin="10">
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <Grid Grid.Row="0"><Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition Width="320"/></Grid.ColumnDefinitions>
                             <TextBlock Text="Jira PAT-токен:" VerticalAlignment="Center" FontWeight="Bold"/>
@@ -100,11 +100,15 @@
                             <TextBox x:Name="tbOcConfPass" Grid.Column="1" Margin="5"/>
                         </Grid>
                         <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition Width="320"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="Confluence токен (PAT):" VerticalAlignment="Center" FontWeight="Bold"/>
+                            <TextBox x:Name="tbOcConfToken" Grid.Column="1" Margin="5"/>
+                        </Grid>
+                        <Grid Grid.Row="3"><Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition Width="320"/></Grid.ColumnDefinitions>
                             <TextBlock Text="Google API-ключ:" VerticalAlignment="Center" FontWeight="Bold"/>
                             <TextBox x:Name="tbOcGoogleKey" Grid.Column="1" Margin="5"/>
                         </Grid>
-                        <TextBlock Grid.Row="3" Margin="0,12,0,0" TextWrapping="Wrap" FontSize="11" Foreground="#555"
-                                   Text="Хранится в %USERPROFILE%\.ais-secrets\opencode (вне репозитория). Записывается без BOM. После сохранения перезапустите OpenCode."/>
+                        <TextBlock Grid.Row="4" Margin="0,12,0,0" TextWrapping="Wrap" FontSize="11" Foreground="#555"
+                                   Text="Confluence: пароль (Basic) и токен (PAT, Bearer) — заполняйте тот способ, который принимает сервер. Хранится в %USERPROFILE%\.ais-secrets\opencode (вне репозитория). Записывается без BOM. После сохранения перезапустите OpenCode."/>
                     </Grid>
                 </TabItem>
             </TabControl>

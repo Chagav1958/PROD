@@ -1,0 +1,324 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>spec</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>JFR-flusher-gui — диалоговое окно просмотра и управления службой `N4JFRFlusher`</h1>
+<br>
+<p>&gt; <strong>Связано с:</strong> <a href="file:///C:/AIS/AI/Prod/openspec/changes/JFR-flusher/spec.md">JFR-flusher</a> (сам сервис, R1–R9 — реализован и <strong>запущен 21.10.2026 14:19</strong> как служба Windows <code>N4JFRFlusher</code>).</p>
+<p>&gt; <strong>Дата составления:</strong> 21.10.2026 &#183; <strong>Статус:</strong> задание (ТЗ) на реализацию, ожидает утверждения.</p>
+<p>&gt; <strong>Кодировка файла:</strong> UTF-8 без BOM.</p>
+<p>&gt; <strong>Рабочая БД сервиса:</strong> <code>C:\AIS\data\domain\ais-domain.db</code> (WAL).</p>
+<p>&gt; <strong>Класс изделия:</strong> ДО (диалоговое окно) — WPF-приложение, C# / .NET 6.</p>
+<br>
+<p>---</p>
+<br>
+<h2>1. Цель</h2>
+<br>
+<p>Дать пользователю <strong>одно окно</strong>, в котором видно &#171;жив ли flusher&#187; и можно им управлять, без CMD, <code>sc.exe</code>, NSSM и ручного чтения лога.</p>
+<br>
+<p>Сейчас, чтобы понять состояние сервиса, нужно выполнить 4 разных действия в консоли:</p>
+<br>
+<pre>
+sc.exe query N4JFRFlusher
+
+type C:\AIS\AI\Prod\NEXT\NEXT4\logs\jfr_flusher.log
+
+python -c &quot;…select * from next4_jfr_heartbeat…&quot;
+
+dir C:\AIS\data\domain\ais-domain.db-wal
+
+</pre>
+<br>
+<p>ДО сводит это в один экран и добавляет безопасные действия: старт, стоп, рестарт, разовый flush, смена интервала, включение/выключение аренды.</p>
+<br>
+<p><strong>Главный критерий пользы:</strong> за 5 секунд после открытия окна пользователь отвечает на вопросы:</p>
+<p>1. Служба работает или стоит?</p>
+<p>2. Когда был последний checkpoint и что он сделал с WAL?</p>
+<p>3. Есть ли конфликты писателей (<code>busy</code>) и &#171;не сжался WAL&#187; (<code>WARN</code>)?</p>
+<p>4. Что нужно сделать, если что-то не так?</p>
+<br>
+<p>---</p>
+<br>
+<h2>2. Что есть сегодня (факты, на которые опирается ДО)</h2>
+<br>
+<table><tr><th>Компонент</th><th>Фактическое значение</th></tr><tr><td>Имя службы (канон)</td><td><code>N4JFRFlusher</code> — <strong>без пробелов</strong>; GUI NSSM с другим именем использовать нельзя (21.10.2026 дубль <code>N4 JFR Flusher</code> уже приводил к двум daemon&#39;ам)</td></tr><tr><td>Бинарь</td><td><code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.JFR.Flusher\bin\Release\net6.0\N4.JFR.Flusher.exe</code></td></tr><tr><td>Параметры запуска</td><td><code>--daemon --interval-sec 60</code> (сейчас без <code>--with-lease</code>)</td></tr><tr><td>Тип запуска</td><td>AUTO_START, Log on = LocalSystem, AppExit = Restart (NSSM 2.24)</td></tr><tr><td>Менеджер службы</td><td>NSSM 2.24: <code>C:\tools\nssm-2.24\win64\nssm.exe</code></td></tr><tr><td>Параметры в реестре</td><td><code>HKLM\SYSTEM\CurrentControlSet\Services\N4JFRFlusher\Parameters</code> → <code>Application</code>, <code>AppParameters</code>, <code>AppDirectory</code>, <code>AppExit\Default</code></td></tr><tr><td>Лог</td><td><code>C:\AIS\AI\Prod\NEXT\NEXT4\logs\jfr_flusher.log</code> (append, UTF-8 без BOM, редиректа stdout нет)</td></tr><tr><td>БД heartbeat</td><td><code>C:\AIS\data\domain\ais-domain.db</code>, таблица <code>next4_jfr_heartbeat(id,last_run_at,wal_size_before,wal_size_after,checkpointed_frames)</code>, <code>id=1</code></td></tr><tr><td>WAL-файл</td><td><code>C:\AIS\data\domain\ais-domain.db-wal</code></td></tr><tr><td>Скрипты (существуют)</td><td><code>install-nssm.bat</code>, <code>uninstall-nssm.bat</code>, <code>restart-nssm.bat</code>, <code>smoke-nssm.bat</code>, <code>install-via-schtasks.bat</code>, <code>install-elevated.bat</code>, <code>uninstall-elevated.bat</code>, <code>README.txt</code></td></tr><tr><td>Права</td><td>чтение статуса/лога/БД — <strong>без</strong> администратора; старт/стоп/рестарт/смена параметров — <strong>только</strong> администратор</td></tr></table>
+<br>
+<h3>Формат строк лога (что ДО обязан разбирать)</h3>
+<br>
+<pre>
+# JFR-flusher log, started at 2026-10-21 14:19:21.535, pid=38792, daemon
+
+ok before=0 after=0 ckpt=0 busy=0 ms=46 note=OK
+
+ok before=4152 after=0 ckpt=0 busy=0 ms=6 note=OK
+
+# JFR-flusher stopped at 2026-10-21 14:19:16.679, iterations=3, exitCode=0
+
+warn before=4096 after=4096 ckpt=0 busy=1 ms=812 note=BUSY (concurrent writer detected)
+
+warn ... note=WARN: wal_size did not shrink
+
+lease_acquire ok actor=N4-FLUSHER resource=C:\AIS\data\domain\ais-domain.db
+
+lease_renew ok actor=N4-FLUSHER
+
+lease_release ok actor=N4-FLUSHER
+
+</pre>
+<br>
+<p>Типы строк: <code># started</code>, <code># stopped</code>, <code>ok …</code>, <code>warn …</code>, <code>lease_*</code>, и <code>warn lease_cmd_failed …</code> / <code>warn leases_unavailable: …</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>3. Требования</h2>
+<br>
+<h3>R1. Изделие и размещение</h3>
+<br>
+<p>- <strong>R1.1.</strong> Новый проект <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.JFR.Flusher.Gui\N4.JFR.Flusher.Gui.csproj</code>:</p>
+<p>  - <code>OutputType=WinExe</code>, <code>TargetFramework=net6.0-windows</code>, <code>UseWPF=true</code>, <code>AssemblyName=N4.JFR.Flusher.Gui</code>.</p>
+<p>  - Зависимости: <code>Microsoft.Data.Sqlite</code> (как в flusher), <code>System.ServiceProcess.ServiceController</code> (управление службой). Сторонние UI-библиотеки <strong>не подключать</strong>.</p>
+<p>  - <code>InvariantGlobalization=false</code>, русский интерфейс.</p>
+<p>- <strong>R1.2.</strong> Код ДО <strong>не дублирует</strong> логику flusher&#39;а и не пишет в <code>ais-domain.db</code>. Он только читает состояние и отдаёт команды.</p>
+<p>- <strong>R1.3.</strong> Жёсткие пути не &#171;зашивать&#187; россыпью: единый класс <code>JfrPaths</code> (пути к exe, логу, БД, NSSM) + переопределение через <code>appsettings.json</code> рядом с exe (UTF-8 без BOM).</p>
+<p>- <strong>R1.4.</strong> Запуск: <code>N4.JFR.Flusher.Gui.exe</code> (ярлык на рабочем столе — опционально, по команде пользователя).</p>
+<br>
+<h3>R2. Определение прав и повышение</h3>
+<br>
+<p>- <strong>R2.1.</strong> При старте ДО определяет, запущено ли оно с правами администратора (<code>WindowsPrincipal.IsInRole(Administrator)</code>).</p>
+<p>- <strong>R2.2.</strong> Без прав: <strong>просмотр работает полностью</strong>, кнопки управления (<code>Старт</code>, <code>Стоп</code>, <code>Рестарт</code>, <code>Применить настройки</code>) — disabled, рядом подпись: &#171;Управление требует прав администратора&#187;.</p>
+<p>- <strong>R2.3.</strong> Кнопка &#171;Перезапустить как администратор&#187;: <code>Process.Start</code> самого себя с <code>Verb=runas</code>, текущее окно закрывается. <strong>Никакого синтетического ввода</strong> (правило AGENTS.md: не перехватывать мышь/клавиатуру); UAC подтверждает пользователь.</p>
+<p>- <strong>R2.4.</strong> Если пользователь отменил UAC — ДО остаётся в режиме просмотра, показывает нейтральное сообщение, не падает.</p>
+<br>
+<h3>R3. Экран «Состояние» (главный)</h3>
+<br>
+<p>Обязательные блоки:</p>
+<br>
+<p>- <strong>R3.1. Служба:</strong> имя <code>N4JFRFlusher</code>, состояние SCM (<code>RUNNING</code> / <code>STOPPED</code> / <code>START_PENDING</code> …), тип запуска (AUTO/Manual/Disabled), учётная запись (LocalSystem), PID процесса, время старта процесса.</p>
+<p>- <strong>R3.2. Параметры запуска:</strong> <code>Application</code>, <code>AppParameters</code>, <code>AppDirectory</code>, <code>AppExit</code> — из реестра NSSM Parameters (значения показывать как есть, чтобы сразу видеть <code>--interval-sec</code> и наличие <code>--with-lease</code>).</p>
+<p>- <strong>R3.3. Heartbeat:</strong> <code>last_run_at</code>, &#171;возраст&#187; heartbeat в секундах (<code>now − last_run_at</code>), <code>wal_size_before</code>, <code>wal_size_after</code>, <code>checkpointed_frames</code>. Источник — read-only подключение к <code>ais-domain.db</code>.</p>
+<p>- <strong>R3.4. WAL сейчас:</strong> размер <code>ais-domain.db-wal</code> в байтах и в КиБ, время последнего изменения файла.</p>
+<p>- <strong>R3.5. Вердикт здоровья</strong> — крупная цветная плашка с текстом и коротким пояснением. Правила:</p>
+<br>
+<table><tr><th>Условие</th><th>Плашка</th><th>Пояснение в UI</th></tr><tr><td>служба не <code>RUNNING</code></td><td>🔴 &#171;Остановлен&#187;</td><td>&#171;Служба не запущена. Нажмите Старт (нужен администратор)&#187;</td></tr><tr><td><code>RUNNING</code>, возраст heartbeat ≤ <code>WARN_AFTER</code></td><td>🟢 &#171;Работает штатно&#187;</td><td>&#171;Последний checkpoint N сек назад, WAL сокращён&#187;</td></tr><tr><td><code>RUNNING</code>, возраст &gt; <code>WARN_AFTER</code> и ≤ <code>DEAD_AFTER</code></td><td>🟡 &#171;Нет свежего heartbeat&#187;</td><td>&#171;Проверьте лог: возможен BUSY или зависание&#187;</td></tr><tr><td><code>RUNNING</code>, возраст &gt; <code>DEAD_AFTER</code> или heartbeat отсутствует</td><td>🔴 &#171;Не отвечает&#187;</td><td>&#171;Служба запущена, но не пишет heartbeat — смотреть лог&#187;</td></tr></table>
+<br>
+<p>  Пороги: <code>WARN_AFTER = max(2 &#215; interval, 120 с)</code>, <code>DEAD_AFTER = max(5 &#215; interval, 300 с)</code>; настраиваются в ДО (R6.10), <code>interval</code> берётся из <code>AppParameters</code> (по умолчанию 60). Нижние границы 120/300 с защищают от ложных тревог при малом интервале и от &#171;слепоты&#187; при большом.</p>
+<p>- <strong>R3.5.1. Независимые проверки &#171;Не отвечает&#187;</strong> — выполняются <strong>всегда</strong>, даже если пользователь выставил очень большие пороги:</p>
+<p>  1. SCM = <code>RUNNING</code>, но строки <code>next4_jfr_heartbeat(id=1)</code> нет вообще → 🔴 &#171;Не отвечает (нет heartbeat)&#187;;</p>
+<p>  2. SCM = <code>RUNNING</code>, но процесс службы не найден в системе → 🔴 &#171;Не отвечает (процесс отсутствует)&#187;;</p>
+<p>  3. SCM = <code>START_PENDING</code>/<code>STOP_PENDING</code> дольше 30 с → 🟡 &#171;Завис в переходе состояния&#187;.</p>
+<p>  Эти три проверки не зависят от <code>WARN_AFTER</code>/<code>DEAD_AFTER</code> и не отключаются настройками.</p>
+<table><tr><th>за последние 10 итераций <code>busy=1</code> чаще 30 %</th><th>🟠 &#171;Конфликт писателей&#187;</th><th>&#171;Идёт snapshot/reindex; рассмотреть <code>--with-lease</code>&#187;</th></tr><tr><td>за 24 ч есть <code>WARN: wal_size did not shrink</code></td><td>🟡 &#171;WAL не сжимается&#187;</td><td>&#171;Проверить активные writer&#39;ы и интервал&#187;</td></tr></table>
+<br>
+<p>  Значение <code>interval</code> берётся из <code>AppParameters</code> (по умолчанию 60).</p>
+<p>- <strong>R3.6. Кнопки:</strong> <code>Обновить</code> (F5), <code>Старт</code>, <code>Стоп</code>, <code>Рестарт</code>, <code>Разовый flush (--once-flush)</code>, <code>Открыть лог</code>, <code>Открыть папку логов</code>, <code>Копировать диагностику</code>.</p>
+<p>  - <code>Копировать диагностику</code> кладёт в буфер обмена текстовый отчёт: статус SCM, параметры NSSM, heartbeat, размер WAL, вердикт, последние 20 строк лога.</p>
+<p>- <strong>R3.7.</strong> Автообновление: таймер 5 сек (настраиваемый 2–60), при этом не более одного чтения БД одновременно; при <code>SQLITE_BUSY</code> — показать &#171;н/д (БД занята)&#187;, не задерживать UI.</p>
+<br>
+<h3>R4. Экран «Журнал»</h3>
+<br>
+<p>- <strong>R4.1.</strong> Таблица последних N строк (по умолчанию 500, максимум 5000) с колонками: <code>время</code>, <code>тип</code> (ok/warn/lease/#), <code>before</code>, <code>after</code>, <code>ckpt</code>, <code>busy</code>, <code>ms</code>, <code>note</code>.</p>
+<p>- <strong>R4.2.</strong> Фильтры: &#171;только warn&#187;, &#171;только busy&#187;, поиск по подстроке, период (последний час / 24 часа / всё).</p>
+<p>- <strong>R4.3.</strong> Чтение файла <strong>без блокировки писателя</strong>: открывать с <code>FileShare.ReadWrite | FileShare.Delete</code>; читать с конца (tail), не загружать файл целиком в память при больших размерах.</p>
+<p>- <strong>R4.4.</strong> Подсветка строк: <code>warn</code> — оранжевый фон, <code>busy=1</code> — красный текст, <code>#</code> — серый курсив.</p>
+<p>- <strong>R4.5.</strong> Кнопка &#171;Открыть полный лог&#187; (ассоциированное приложение) и &#171;Скопировать выделенные строки&#187;.</p>
+<br>
+<h3>R5. Экран «Метрики»</h3>
+<br>
+<p>- <strong>R5.1.</strong> Период: последние 24 часа (переключатель 1 ч / 24 ч / 7 дней).</p>
+<p>- <strong>R5.2.</strong> Счётчики: всего итераций, <code>ok</code>, <code>warn</code>, <code>busy</code>, <code>WARN: wal_size did not shrink</code>, <code>lease_acquire failed-fallback</code>, среднее и максимальное <code>ms</code>, <strong>отдельно — &#171;ручные прогоны&#187;</strong> (сессии <code># started … once-flush</code>), которые исключаются из расчёта доли сокращений WAL.</p>
+<p>- <strong>R5.3.</strong> Доля итераций, где WAL сократился (<code>after &lt; before</code>) — в процентах; это ключевой показатель здоровья.</p>
+<p>- <strong>R5.4.</strong> Простой график (встроенный <code>Polyline</code>, без библиотек): <code>wal_size_before</code> по итерациям за период; подпись оси — время.</p>
+<p>- <strong>R5.5.</strong> Сводка &#171;сессий daemon&#187;: количество строк <code># started</code> за период, суммарные <code>iterations</code> из последней пары started/stopped.</p>
+<p>- <strong>R5.6.</strong> Разбор лога — потоковый, в фоновой задаче; UI не блокируется, есть индикатор &#171;читаю…&#187;.</p>
+<br>
+<h3>R6. Экран «Настройки» (управление)</h3>
+<br>
+<p>- <strong>R6.1. Интервал</strong> (<code>--interval-sec</code>), допустимо 5–3600, целое. Показывать текущее значение из AppParameters.</p>
+<p>- <strong>R6.2. Аренда</strong> — checkbox &#171;Держать аренду БД (<code>--with-lease</code>)&#187; + поле <code>--actor</code> (по умолчанию <code>N4-FLUSHER</code>).</p>
+<p>  - Состояние checkbox берётся из наличия <code>--with-lease</code> в <code>AppParameters</code>; вкл/выкл применяется только через &#171;Применить&#187; (R6.3), т.к. аргументы читаются службой при старте.</p>
+<p>  - <strong>Предварительная проверка доступности аренды:</strong> ДО проверяет наличие <code>C:\AIS\AI\Service\services\Leases\leases.py</code> и Python <code>C:\AIS\AI\Konflikt\.venv\Scripts\python.exe</code> и показывает строку &#171;Аренда: доступна / недоступна (нет leases.py|python)&#187;.</p>
+<p>  - При попытке включить при недоступных компонентах — предупреждение: &#171;flusher запустится, но в логе будет <code>lease_acquire failed-fallback</code>, аренда не удержится&#187;. Разрешить или отменить — выбор пользователя.</p>
+<p>  - В блоке состояния (R3) показывать <strong>текущее</strong> состояние аренды по последней строке лога: <code>lease_acquire ok|failed-fallback</code>, <code>lease_renew</code>, <code>lease_release</code>.</p>
+<p>  - <strong>Нюанс кода:</strong> продление аренды выполняется раз в 60 с <strong>независимо от <code>interval-sec</code></strong> (в <code>Program.cs</code> — отдельный счётчик <code>renewEveryTicks</code>); отображать это подсказкой у checkbox, чтобы не путать с периодом checkpoint&#39;ов.</p>
+<p>  - Включение аренды означает: на время работы flusher&#39;а <code>maint snapshot</code>/<code>reindex</code> ждут освобождения (<code>--ttl 5</code>), а сам flusher при занятой БД получает BUSY реже.</p>
+<p>- <strong>R6.3. Применение настроек — три явных режима:</strong></p>
+<p>  1. <strong>&#171;Применить и перезапустить&#187;</strong> (по умолчанию) — <code>nssm set N4JFRFlusher AppParameters &quot;&lt;собранная строка&gt;&quot;</code> → <code>nssm restart N4JFRFlusher</code>; простой ≈3–5 с (в замере 21.10.2026: stop <code>14:19:16.679</code> → start <code>14:19:21.535</code>);</p>
+<p>  2. <strong>&#171;Применить к следующему запуску&#187;</strong> — только <code>nssm set</code>, без рестарта (новые параметры вступят в силу после перезагрузки или ручного старта; полезно во время <code>maint snapshot</code>/<code>reindex</code>);</p>
+<p>  3. &#171;Отмена&#187;.</p>
+<p>  Оба режима требуют администратора.</p>
+<p>- <strong>R6.3.1.</strong> ДО <strong>само</strong> собирает строку аргументов из полей, произвольный ввод запрещён. Допустимый шаблон: <code>--daemon --interval-sec &lt;N&gt; [--with-lease --actor &lt;NAME&gt;]</code>. Ввод <code>--once-flush</code> в параметры службы запрещён жёстко: при <code>AppExit=Restart</code> это дало бы бесконечный цикл рестартов и спам в лог.</p>
+<p>- <strong>R6.3.2.</strong> До применения — показывать итоговую строку аргументов и предупреждение: &#171;служба будет перезапущена, простой ~5 с&#187;.</p>
+<p>- <strong>R6.3.3.</strong> После применения — <strong>двухступенчатая проверка</strong>:</p>
+<p>  1. перечитать реестр и показать фактические <code>AppParameters</code> (должны совпасть с собранной строкой);</p>
+<p>  2. для режима &#171;Применить и перезапустить&#187; — проверить <strong>фактический ритм heartbeat</strong>: дождаться двух новых строк <code>ok …</code> в логе и сравнить интервал с ожидаемым. Допуск: &#177;20 % или &#177;5 с (что больше). Результат показать явно: &#171;Интервал подтверждён: 120 с (замер 118 с)&#187; либо &#171;Не подтверждён: ожидали 120 с, получили 60 с — проверьте AppParameters&#187;.</p>
+<p>- <strong>R6.4.</strong> Перед изменением — бэкап текущих параметров в <code>C:\AIS\AI\Prod\NEXT\NEXT4\logs\jfr_flusher_gui_params.json</code> (UTF-8 без BOM), с датой.</p>
+<p>- <strong>R6.5.</strong> Валидация: не давать применить пустой/битый интервал, <code>actor</code> без пробелов; показывать итоговую строку аргументов до применения.</p>
+<p>- <strong>R6.6.</strong> Кнопка &#171;Откатить параметры из бэкапа&#187; (последний бэкап), тоже с подтверждением и рестартом.</p>
+<p>- <strong>R6.7.</strong> &#171;Удалить службу&#187; — только в раскрытом блоке &#171;Опасные действия&#187;, двойное подтверждение с вводом слова <code>УДАЛИТЬ</code>, выполняет <code>scripts\uninstall-nssm.bat</code> (или <code>nssm remove N4JFRFlusher confirm</code>). По умолчанию — свернуто.</p>
+<p>- <strong>R6.8.</strong> Никаких изменений в файлы проекта, в <code>Program.cs</code>, в <code>N4.Next4Tools</code> — только параметры SCM.</p>
+<p>- <strong>R6.9. Значок в трее</strong> — checkbox &#171;Показывать значок в трее&#187; (по умолчанию <strong>включён</strong>). При выключении: значок убирается, окно при закрытии завершает процесс полностью (фоновых процессов не остаётся). Настройка сохраняется в <code>ui.json</code> (R9.3).</p>
+<p>- <strong>R6.10. Пороги heartbeat</strong> — два числовых поля: &#171;жёлтый через, с&#187; (по умолчанию <code>max(2 &#215; interval, 120)</code>) и &#171;красный через, с&#187; (по умолчанию <code>max(5 &#215; interval, 300)</code>). Валидация: 30–86400 с, жёлтый &lt; красный. Хранятся в <code>ui.json</code>, на службу не влияют. Рядом — подсказка с рассчитанными значениями для текущего <code>interval</code>.</p>
+<br>
+<h3>R7. Действия: контракт</h3>
+<br>
+<table><tr><th>Действие</th><th>Что делает ДО</th><th>Админ</th><th>Риск</th></tr><tr><td>Обновить</td><td>перечитывает SCM, реестр, лог, heartbeat, WAL</td><td>нет</td><td>нет</td></tr><tr><td>Старт</td><td><code>ServiceController.Start()</code> + ожидание <code>RUNNING</code> ≤ 15 с</td><td>да</td><td>низкий</td></tr><tr><td>Стоп</td><td><code>Stop()</code> + ожидание <code>STOPPED</code> ≤ 30 с (daemon завершает текущую итерацию)</td><td>да</td><td>низкий: flusher дописывает heartbeat и выходит</td></tr><tr><td>Рестарт</td><td><code>Stop()</code> → <code>Start()</code></td><td>да</td><td>низкий</td></tr><tr><td>Разовый flush</td><td>запуск <code>N4.JFR.Flusher.exe --once-flush</code>, захват кода возврата и последней строки лога</td><td>нет</td><td><strong>средний:</strong> одновременно со службой — два писателя; SQLite сериализует, данные не портятся, но возможны <code>BUSY</code>, код 2 и искажение суточной статистики</td></tr><tr><td>Смена параметров</td><td><code>nssm set</code> + <code>nssm restart</code></td><td>да</td><td>средний: неверный интервал меняет поведение</td></tr><tr><td>Удалить службу</td><td><code>uninstall-nssm.bat</code> / <code>nssm remove</code></td><td>да</td><td>высокий: служба исчезает, нужна переустановка</td></tr></table>
+<br>
+<p>- <strong>R7.1.</strong> Каждое действие — с подтверждением (кроме &#171;Обновить&#187;); результат показывается в строке состояния окна и пишется в журнал ДО (R10).</p>
+<p>- <strong>R7.2.</strong> Таймауты: если SCM не перешёл в целевое состояние — показать фактическое состояние и код ошибки, не &#171;вешать&#187; окно (операции — в <code>async</code>/<code>Task.Run</code>).</p>
+<p>- <strong>R7.3.</strong> При <code>--once-flush</code> во время работающей службы — диалог из трёх кнопок:</p>
+<p>  1. <strong>&#171;Остановить службу и выполнить&#187;</strong> (по умолчанию, рекомендовано) + галочка &#171;Вернуть службу в работу после прогона&#187; (включена);</p>
+<p>  2. &#171;Выполнить параллельно — возможен BUSY&#187; (разрешено; результат показывается как есть, включая код 2 и строку <code>warn … busy=1</code>);</p>
+<p>  3. &#171;Отмена&#187;.</p>
+<p>- <strong>R7.3.1.</strong> Ручные прогоны учитываются отдельным счётчиком &#171;ручные прогоны&#187; и <strong>исключаются</strong> из суточной статистики (R5), чтобы <code># started/# stopped</code> от ручного запуска не искажали &#171;долю итераций с сокращением WAL&#187;.</p>
+<p>- <strong>R7.3.2.</strong> Если в момент запроса активна N4-аренда (<code>maint snapshot</code>/<code>reindex</code>), ДО предупреждает: &#171;Идёт snapshot/reindex — параллельный flush почти наверняка получит BUSY&#187; и предлагает &#171;Подождать / Всё равно выполнить / Отмена&#187;.</p>
+<br>
+<h3>R8. Ограничения и безопасность</h3>
+<br>
+<p>- <strong>R8.1.</strong> ДО <strong>не создаёт</strong> <code>.ps1</code> (правило AGENTS.md) и не запускает PowerShell-скрипты; только exe/bat/NSSM/SCM API.</p>
+<p>- <strong>R8.2.</strong> ДО не применяет синтетический ввод (мышь/клавиатура) и не активирует чужие окна.</p>
+<p>- <strong>R8.3.</strong> Подключение к <code>ais-domain.db</code> — <strong>только read-only</strong> (<code>Mode=ReadOnly</code>), <code>busy_timeout=5000</code>; при BUSY — &#171;н/д&#187;, без ретраев, влияющих на flusher.</p>
+<p>- <strong>R8.4.</strong> Работа только с фиксированным именем службы <code>N4JFRFlusher</code>; создание служб из ДО запрещено.</p>
+<p>- <strong>R8.5.</strong> Секретов в ДО нет; ничего не пишется в git-конфиги.</p>
+<br>
+<h3>R9. Оформление и локализация</h3>
+<br>
+<p>- <strong>R9.1.</strong> Интерфейс полностью русский; латиница — только технические идентификаторы (<code>N4JFRFlusher</code>, <code>--once-flush</code>).</p>
+<p>- <strong>R9.2.</strong> Светлая тема, тёмный текст; крупная плашка вердикта; читаемость при 100 % и 150 % масштабе (DPI-aware).</p>
+<p>- <strong>R9.3.</strong> Окно ≥ 900&#215;600, запоминание размера и позиции между запусками (в <code>%APPDATA%\N4.JFR.Flusher.Gui\ui.json</code>, UTF-8 без BOM).</p>
+<p>- <strong>R9.4.</strong> Все <code>.cs</code> — UTF-8 без BOM; сообщения об ошибках — по-русски, с указанием, что делать.</p>
+<br>
+<h3>R10. Журнал действий ДО</h3>
+<br>
+<p>- <strong>R10.1.</strong> Файл <code>C:\AIS\AI\Prod\NEXT\NEXT4\logs\jfr_flusher_gui.log</code> (append, UTF-8 без BOM): кто/когда/что нажал, какие команды ушли в SCM/NSSM, коды возврата.</p>
+<p>- <strong>R10.2.</strong> Ротация: при размере &gt; 2 МБ переименовать в <code>jfr_flusher_gui.1.log</code> (хранить 1 архив).</p>
+<p>- <strong>R10.3.</strong> Сбой записи журнала не должен ломать UI.</p>
+<br>
+<h3>R11. Документация</h3>
+<br>
+<p>- <strong>R11.1.</strong> <code>C:\AIS\AI\Prod\NEXT\NEXT4\Describe\JFR-flusher-gui_ИНСТРУКЦИЯ.md</code> — как открыть, что означают плашки, что делать при каждом вердикте (тройной формат: <code>.md</code> + <code>.html</code> + <code>.pdf</code>).</p>
+<p>- <strong>R11.2.</strong> Строка в <code>C:\AIS\AI\Service\docs\services-registry.md</code> — <code>N4 JFR Flusher (ДО)</code> со статусом и путём.</p>
+<p>- <strong>R11.3.</strong> Знание в <code>opencode-mcp</code> (теги <code>JFR-flusher-gui</code>, <code>WPF</code>, <code>NSSM</code>, <code>service-control</code>).</p>
+<br>
+<p>---</p>
+<br>
+<h3>R12. Значок в системном трее</h3>
+<br>
+<p>- <strong>R12.1.</strong> Значок в области уведомлений с цветом вердикта (R3.5): 🟢 работает, 🟡 предупреждение, 🟠 конфликт писателей, 🔴 остановлен/не отвечает.</p>
+<p>- <strong>R12.2.</strong> Всплывающая подсказка: <code>N4JFRFlusher — &lt;вердикт&gt;</code>, состояние SCM, возраст heartbeat, размер WAL. Обновляется с тем же таймером, что и окно (по умолчанию 5 с), без открытия окна.</p>
+<p>- <strong>R12.3.</strong> Контекстное меню: &#171;Открыть окно&#187;, &#171;Обновить&#187;, &#171;Старт&#187;/&#171;Стоп&#187; (только при наличии прав администратора, иначе disabled), &#171;Разовый flush…&#187;, &#171;Выход&#187;.</p>
+<p>- <strong>R12.4.</strong> Двойной клик по значку — открыть/активировать окно.</p>
+<p>- <strong>R12.5.</strong> Отключается в настройках ДО (R6.9). При отключённом значке приложение не остаётся в памяти после закрытия окна.</p>
+<p>- <strong>R12.6.</strong> Значок не перехватывает ввод и не активирует чужие окна; это только индикатор и меню.</p>
+<br>
+<p>---</p>
+<br>
+<h2>4. Приёмка (сценарии)</h2>
+<br>
+<p>- <strong>S1.</strong> Запуск без администратора: окно открывается, статус <code>RUNNING</code>, heartbeat и размер WAL видны, кнопки управления disabled с подсказкой. Ошибок в журнале ДО нет.</p>
+<p>- <strong>S2.</strong> &#171;Перезапустить как администратор&#187;: UAC → окно открывается снова, права распознаны, кнопки активны; при отмене UAC окно не падает.</p>
+<p>- <strong>S3.</strong> <code>Стоп</code> (админ): состояние <code>STOPPED</code> ≤ 30 с; в логе flusher&#39;а появилась строка <code># stopped …, exitCode=0</code>.</p>
+<p>- <strong>S4.</strong> <code>Старт</code>: <code>RUNNING</code>; не позднее <code>interval + 5</code> с появляется новая строка <code>ok …</code> и обновляется <code>last_run_at</code>.</p>
+<p>- <strong>S5.</strong> <code>Рестарт</code>: PID меняется, в логе новый <code># JFR-flusher log, started …</code>.</p>
+<p>- <strong>S6.</strong> <code>Разовый flush</code> при остановленной службе: код 0, новая строка в логе, heartbeat обновился; при работающей службе — диалог выбора, поведение по выбору.</p>
+<p>- <strong>S7.</strong> Настройки: интервал 120 → в реестре <code>AppParameters</code> содержит <code>--interval-sec 120</code>, после рестарта итерации идут раз в ~2 минуты; бэкап параметров создан.</p>
+<p>- <strong>S8.</strong> Включение аренды: <code>AppParameters</code> содержит <code>--with-lease --actor N4-FLUSHER</code>; при отсутствии <code>leases.py</code> в логе <code>lease_acquire failed-fallback</code>, ДО показывает предупреждение, служба не падает.</p>
+<p>- <strong>S9.</strong> Журнал: 500 последних строк, фильтры &#171;только warn&#187;/поиск/период работают; при активной записи в лог чтение не блокирует daemon (новые строки появляются).</p>
+<p>- <strong>S10.</strong> Метрики за 24 ч: счётчики <code>busy</code> и <code>WARN: wal_size did not shrink</code> совпадают с ручным подсчётом по файлу; &#171;доля итераций с сокращением WAL&#187; рассчитана верно; график строится.</p>
+<p>- <strong>S11.</strong> Негатив: при занятой БД (<code>maint snapshot</code>) блок heartbeat показывает &#171;н/д (БД занята)&#187;, UI не зависает, flusher не затронут.</p>
+<p>- <strong>S12.</strong> Проверка кодировок: <code>.cs</code> UTF-8 без BOM; <code>ui.json</code>/<code>appsettings.json</code> без BOM; кириллица в UI и в журнале ДО читается.</p>
+<p>- <strong>S13.</strong> Проверка запретов: в проекте нет <code>.ps1</code>; ДО не вызывает синтетический ввод; при удалении службы требуется ввод слова <code>УДАЛИТЬ</code>.</p>
+<p>- <strong>S14.</strong> Трей: значок присутствует, цвет соответствует вердикту, подсказка показывает статус и возраст heartbeat; двойной клик открывает окно; меню &#171;Стоп&#187;/&#171;Старт&#187; работает от администратора и disabled без прав. Выключение галочки &#171;Показывать значок в трее&#187; убирает значок; после закрытия окна процесс ДО в памяти отсутствует.</p>
+<p>- <strong>S15.</strong> Пороги heartbeat: при <code>interval=5</code> плашка остаётся зелёной до 120 с, при <code>interval=600</code> — жёлтая после 20 мин; ручная установка порогов 60/180 с в настройках применяется немедленно (без рестарта ДО) и пересчитывает вердикт. Дополнительно: удалить строку <code>next4_jfr_heartbeat</code> (или остановить процесс вручную при <code>RUNNING</code> в SCM) → плашка &#171;Не отвечает&#187; появляется независимо от выставленных порогов (R3.5.1).</p>
+<p>- <strong>S16.</strong> Режимы применения настроек: &#171;Применить и перезапустить&#187; → <code>AppParameters</code> в реестре обновились, в логе новый <code># started</code>, простой ≤ 10 с, ДО показал &#171;Интервал подтверждён&#187; по замеру двух новых итераций; &#171;Применить к следующему запуску&#187; → реестр обновлён, PID не менялся; попытка ввести <code>--once-flush</code> в аргументы службы заблокирована; при несовпадении фактического интервала ДО показывает &#171;Не подтверждён&#187; с ожидаемым и фактическим значением.</p>
+<p>- <strong>S17.</strong> Разовый flush при работающей службе: выбор &#171;Остановить и выполнить&#187; → служба <code>STOPPED</code>, прогон <code>exit 0</code>, служба возвращена в <code>RUNNING</code>; выбор &#171;Параллельно&#187; → результат показан как есть (в т.ч. код 2 и <code>busy=1</code>), ручной прогон не попал в суточную статистику.</p>
+<br>
+<p>---</p>
+<br>
+<h2>5. Этапы реализации (для оценки)</h2>
+<br>
+<table><tr><th>Этап</th><th>Содержание</th><th>Результат</th></tr><tr><td>Э1</td><td>Каркас WPF, <code>JfrPaths</code>, чтение SCM + реестра NSSM, права администратора</td><td>окно показывает статус и параметры</td></tr><tr><td>Э2</td><td>Чтение heartbeat (read-only SQLite) + размер WAL + вердикт (R3.5)</td><td>главный экран с плашкой</td></tr><tr><td>Э3</td><td>Экран &#171;Журнал&#187; (tail, фильтры, подсветка)</td><td>просмотр лога без CMD</td></tr><tr><td>Э4</td><td>Действия: старт/стоп/рестарт/<code>--once-flush</code>, журнал ДО</td><td>управление работает</td></tr><tr><td>Э5</td><td>Экран &#171;Метрики&#187; (счётчики + график)</td><td>суточная статистика по спеке JFR-flusher</td></tr><tr><td>Э6</td><td>Экран &#171;Настройки&#187; (<code>nssm set</code> + три режима применения + бэкап/откат), пороги heartbeat, checkbox аренды, галочка трея, опасные действия</td><td>настройки из окна</td></tr><tr><td>Э6б</td><td>Значок в трее (цвет вердикта, подсказка, меню, двойной клик)</td><td>контроль без открытия окна</td></tr><tr><td>Э7</td><td>Инструкция md/html/pdf, строка в реестре сервисов, знание в MCP</td><td>приёмка S1–S13</td></tr></table>
+<br>
+<p><strong>Порядок для дешёвой LLM:</strong> Э1→Э2→Э3 дают 80 % пользы (только просмотр) и не требуют админ-прав; Э4–Э6 — управление; Э7 — документация.</p>
+<br>
+<p>---</p>
+<br>
+<h2>6. Что НЕ входит (out of scope)</h2>
+<br>
+<p>- ❌ Изменение кода <code>N4.JFR.Flusher</code> (<code>Program.cs</code>), <code>N4.Next4Tools</code>, <code>Reader</code>/<code>Maintenance</code>/<code>McpServer</code>.</p>
+<p>- ❌ Создание/регистрация служб из ДО, смена имени службы, установка NSSM.</p>
+<p>- ❌ Мониторинг других сервисов (это отдельный <code>ServicesRegistry</code>), Prometheus/Grafana, трейи/уведомления в Windows.</p>
+<p>- ❌ Запись в <code>ais-domain.db</code> (в том числе &#171;починить WAL&#187; из UI).</p>
+<p>- ❌ Работа с арендами <code>leases.py</code> напрямую (только через параметры flusher&#39;а).</p>
+<p>- ❌ Задачи SYBASE-<em> / SUPRT-</em> и любые <code>.ps1</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>7. Файлы</h2>
+<br>
+<p><strong>Новые (проект ДО):</strong></p>
+<br>
+<p>- <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.JFR.Flusher.Gui\N4.JFR.Flusher.Gui.csproj</code></p>
+<p>- <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.JFR.Flusher.Gui\App.xaml</code> / <code>App.xaml.cs</code></p>
+<p>- <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.JFR.Flusher.Gui\MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code></p>
+<p>- <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.JFR.Flusher.Gui\Services\ServiceControl.cs</code> (SCM + NSSM)</p>
+<p>- <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.JFR.Flusher.Gui\Services\LogReader.cs</code></p>
+<p>- <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.JFR.Flusher.Gui\Services\HeartbeatReader.cs</code></p>
+<p>- <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.JFR.Flusher.Gui\Services\Metrics.cs</code></p>
+<p>- <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.JFR.Flusher.Gui\JfrPaths.cs</code></p>
+<p>- <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.JFR.Flusher.Gui\appsettings.json</code></p>
+<br>
+<p><strong>Изменяемые:</strong></p>
+<br>
+<p>- <code>C:\AIS\AI\Service\docs\services-registry.md</code> — строка <code>N4 JFR Flusher (ДО)</code>.</p>
+<br>
+<p><strong>Документация:</strong></p>
+<br>
+<p>- <code>C:\AIS\AI\Prod\NEXT\NEXT4\Describe\JFR-flusher-gui_ИНСТРУКЦИЯ.md</code> (+ <code>.html</code>, <code>.pdf</code>).</p>
+<br>
+<p><strong>Читаемые (только чтение):</strong></p>
+<br>
+<p>- <code>C:\AIS\AI\Prod\NEXT\NEXT4\logs\jfr_flusher.log</code></p>
+<p>- <code>C:\AIS\data\domain\ais-domain.db</code> (таблица <code>next4_jfr_heartbeat</code>)</p>
+<p>- <code>C:\AIS\data\domain\ais-domain.db-wal</code></p>
+<p>- <code>HKLM\SYSTEM\CurrentControlSet\Services\N4JFRFlusher\Parameters</code></p>
+<br>
+<p>---</p>
+<br>
+<h2>8. Принятые решения по открытым вопросам (21.10.2026)</h2>
+<br>
+<p>Решения зафиксированы пользователем; детали внесены в требования.</p>
+<br>
+<h3>8.1. Разовый flush при работающей службе — **разрешить, безопасным маршрутом по умолчанию**</h3>
+<br>
+<p>Механика: <code>--once-flush</code> — та же итерация, что у daemon&#39;а (writer-соединение, <code>PRAGMA wal_checkpoint(TRUNCATE)</code>, heartbeat). При живой службе в БД стремятся два писателя; SQLite сериализует их, <strong>порча данных невозможна</strong>, но второй получит <code>SQLITE_BUSY (code 5)</code> → <code>warn … busy=1</code> и код возврата 2.</p>
+<br>
+<p>Пример: daemon в 14:20:21 сделал <code>ok before=4152 after=0</code>; ручной flush в 14:20:22 при активной транзакции даст <code>warn … ckpt=0 busy=1 ms=812 note=BUSY</code>, heartbeat перезапишется (id=1) — безвредно.</p>
+<br>
+<p>Решение: диалог &#171;Остановить службу и выполнить&#187; (по умолчанию, + галочка &#171;вернуть как было&#187;) / &#171;Выполнить параллельно — возможен BUSY&#187; / &#171;Отмена&#187;; ручные прогоны — отдельный счётчик и исключение из суточной статистики; при активном <code>snapshot/reindex</code> — дополнительное предупреждение. Требования: R7.3, R7.3.1, R7.3.2, S17.</p>
+<br>
+<h3>8.2. Значок в трее — **нужен, с возможностью отключения в ДО**</h3>
+<br>
+<p>Цвет = вердикт, подсказка = статус + возраст heartbeat + размер WAL, меню = открыть/обновить/старт/стоп/разовый flush/выход, двойной клик = окно. Галочка &#171;Показывать значок в трее&#187; (по умолчанию включена); при выключении приложение завершается вместе с окном. Требования: R12 (R12.1–R12.6), R6.9, S14.</p>
+<br>
+<h3>8.3. Порог «нет свежего heartbeat» — **настраиваемый, с нижними границами**</h3>
+<br>
+<p>Порог &#171;только 2&#215;/5&#215; от интервала&#187; ломается на краях: при <code>interval=5</code> — ложные тревоги (10/25 с), при <code>interval=600</code> — служба мертва 19 минут, а плашка зелёная, при <code>interval=3600</code> — сутки без checkpoint выглядят нормой.</p>
+<br>
+<p>Решение: <code>WARN_AFTER = max(2 &#215; interval, 120 с)</code>, <code>DEAD_AFTER = max(5 &#215; interval, 300 с)</code>; оба значения редактируются в настройках ДО (30–86400 с, жёлтый &lt; красный), по умолчанию — рассчитанные по интервалу. Примеры: interval 5 → 120/300; 60 → 120/300; 600 → 1200/3000; 3600 → 7200/18000. Независимо от порогов работают проверки R3.5.1: нет строки heartbeat при <code>RUNNING</code> → &#171;Не отвечает (нет heartbeat)&#187;; процесс не найден → &#171;Не отвечает (процесс отсутствует)&#187;; застрял в <code>START_PENDING</code>/<code>STOP_PENDING</code> &gt; 30 с → &#171;Завис в переходе состояния&#187;. Требования: R3.5, R3.5.1, R6.10, S15.</p>
+<br>
+<h3>8.4. Смена интервала — **авто-рестарт разрешён, но тремя режимами**</h3>
+<br>
+<p>Без рестарта невозможно: аргументы читаются один раз в <code>Main</code>, файла конфигурации и перечитывания нет — работающий процесс продолжит спать по старому интервалу. Рестарт через NSSM = Ctrl+C → graceful stop (дописать heartbeat, освободить аренду, <code># stopped …, exitCode=0</code>) → start; замеренный простой ≈4,9 с.</p>
+<br>
+<p>Риск-пример: <code>--once-flush</code> в <code>AppParameters</code> при <code>AppExit=Restart</code> → бесконечный цикл рестартов и спам в лог. Поэтому ДО собирает аргументы само по шаблону <code>--daemon --interval-sec &lt;N&gt; [--with-lease --actor &lt;NAME&gt;]</code>, произвольный ввод запрещён.</p>
+<br>
+<p>Решение: диалог &#171;Применить и перезапустить&#187; (по умолчанию) / &#171;Применить к следующему запуску&#187; (без рестарта, удобно во время snapshot/reindex) / &#171;Отмена&#187;; до применения — итоговая строка аргументов и &#171;простой ~5 с&#187;; после — сверка <code>AppParameters</code> в реестре и <strong>проверка фактического ритма heartbeat</strong> по двум новым итерациям (допуск &#177;20 % или &#177;5 с, что больше) с явным выводом &#171;подтверждён / не подтверждён&#187;. Требования: R6.3, R6.3.1, R6.3.2, R6.3.3, S16.</p>
+<br>
+<h3>8.5. Аренда — **управляется checkbox в ДО**</h3>
+<br>
+<p>Checkbox &#171;Держать аренду БД (<code>--with-lease</code>)&#187; + поле <code>--actor</code>; состояние читается из <code>AppParameters</code>, применяется через &#171;Применить&#187; (нужен рестарт). Предварительная проверка <code>leases.py</code> и Python с явным статусом &#171;доступна/недоступна&#187;; при недоступности — предупреждение <code>lease_acquire failed-fallback</code>. В состоянии показывать последнюю строку аренды из лога. Нюанс: <code>lease_renew</code> идёт раз в 60 с независимо от <code>interval-sec</code>. Требования: R6.2, S8.</p>
+<br>
+</body></html>

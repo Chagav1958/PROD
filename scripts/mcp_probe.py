@@ -21,7 +21,8 @@ import urllib.request
 
 BASE = "http://127.0.0.1:8080/mcp"
 SERVERS = ["ais-catalog", "ais-objects", "opencode-mcp", "rules-mcp",
-           "sybase-docs", "ai-agents", "ews", "atlassian", "konflikt"]
+           "sybase-docs", "ai-agents", "ews", "atlassian", "konflikt",
+           "ais-links", "katalog-mcp"]
 
 _n = [0]
 

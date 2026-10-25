@@ -1,0 +1,151 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>n4-dialogs-standart2</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>Все ДО NEXT4 — приведение к СТАНДАРТ2 (замечание GOVT id=19)</h1>
+<br>
+<p><strong>Дата:</strong> 25.10.2026</p>
+<p><strong>Замечание:</strong> <code>C:\AIS\data\govt-pult\tasks.json</code>, запись <code>Id=19</code> от 25.10.2026 16:54</p>
+<p><strong>Статус:</strong> выполнено, проверено машинными измерениями</p>
+<p><strong>Стандарт:</strong> <code>C:\AIS\AI\Service\Specs\STANDART2\service-spec.md</code> (версия 1.3)</p>
+<br>
+<p>---</p>
+<br>
+<h2>1. Что просил пользователь (дословно)</h2>
+<br>
+<p>&gt; Все ДО NEXT4 (и главное <code>N4.Rudiment.exe</code> и вспомогательные — типа ДО ЦЕПОЧКА …) —</p>
+<p>&gt; привести в соответствие с СТАНДАРТ2 (особенно на кнопки — овальность, блеск, 3D,</p>
+<p>&gt; цветовой градиент. Овальное окно, Title — синего цвета …).</p>
+<br>
+<p>Из замечания следуют четыре обязательных требования:</p>
+<br>
+<table><tr><th>№</th><th>Требование</th><th>Раздел СТАНДАРТ2</th></tr><tr><td>1</td><td>Овальное окно, без квадратных углов и без системной (акцентной, коричневой) рамки</td><td>&#167;4.1, &#167;4.2</td></tr><tr><td>2</td><td>Шапка (Title) светло-синяя, заголовок тёмно-синий с 3D-тенью</td><td>&#167;5, &#167;5.1</td></tr><tr><td>3</td><td>Кнопки овальные, с блеском, 3D и цветовым градиентом (синие, зелёные, красные)</td><td>&#167;6</td></tr><tr><td>4</td><td>Прогресс-бар и выделение строк таблиц — по стандарту</td><td>&#167;7, &#167;8.1</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>2. Причина прежнего вида (почему «не как в СТАНДАРТ2»)</h2>
+<br>
+<p>В окнах NEXT4 не было ни одного из механизмов стандарта:</p>
+<br>
+<p>1. окно имело системную рамку и системную шапку — её цвет берётся из акцента рабочего</p>
+<p>   места (на рабочем месте пользователя — коричневый), а углы остаются прямыми;</p>
+<p>2. кнопки были &#171;плоскими&#187;: локальные стили <code>ToolBtn</code> / <code>ActionBtn</code> / <code>WarnBtn</code> / <code>NavBtn</code></p>
+<p>   задавали только сплошной цвет, без градиента, блика и скругления;</p>
+<p>3. прогресс-бар был одноцветным (<code>StdProgress</code>: Height 16, Foreground <code>#2D7D2D</code>);</p>
+<p>4. фоном шапки внутри содержимого служила тёмно-синяя полоса <code>#1A3A60</code> с белым текстом.</p>
+<br>
+<p>Отдельно: у безрамочного <strong>непрозрачного</strong> окна (<code>WindowStyle=None</code>, <code>AllowsTransparency=False</code>)</p>
+<p>композитор DWM всё равно рисует прямоугольную non-client рамку и красит её системным</p>
+<p>акцентом. Регион окна (<code>SetWindowRgn</code>) её не отсекает — поэтому одних <code>CornerRadius</code></p>
+<p>в разметке недостаточно (это же было причиной замечаний id=3 и id=16).</p>
+<br>
+<p>---</p>
+<br>
+<h2>3. Что сделано</h2>
+<br>
+<h3>3.1. Общая тема NEXT4 (единый источник истины)</h3>
+<br>
+<p>Создан канон <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Standard2\</code>:</p>
+<br>
+<table><tr><th>Файл</th><th>Назначение</th></tr><tr><td><code>Std2Theme.xaml</code></td><td>общая тема: глянцевые кнопки (синяя, зелёная, красная, светлая, нейтральная), глянцевый прогресс-бар, овальные поля, цвета выделения строк таблиц (&#167;8.1), подсказки</td></tr><tr><td><code>Std2Chrome.cs</code></td><td><code>Std2Chrome.Apply(окно)</code> — отключение рамки DWM (<code>DWMWA_NCRENDERING_POLICY</code>), физический регион окна (<code>CreateRoundRectRgn</code> + <code>SetWindowRgn</code>, радиус 18/14), ресайз <code>WM_NCHITTEST</code>; <code>Std2TitleBar</code> — шапка <code>#807080B0</code> с 3D-заголовком и кнопками <code>━ ☐ ✕</code></td></tr><tr><td><code>sync_theme.py</code></td><td>копирование канона в проекты (<code>&lt;Проект&gt;\Theme\</code>), режим <code>--check</code></td></tr><tr><td><code>apply_std2.py</code></td><td>приведение разметки окон: безрамочный режим, обёртка с овальной рамкой, шапка, перевод локальных стилей кнопок на глянцевые</td></tr><tr><td><code>fix_std2_details.py</code></td><td>тёмные полосы-&#171;шапки&#187; → светлые панели <code>#D8E2EC</code>; <code>StdProgress</code> → глянцевый <code>Std2ProgressBar</code></td></tr><tr><td><code>fix_dialog_buttons.py</code></td><td>главные кнопки диалогов (OK/Отмена) → 120&#215;44 Primary/Secondary</td></tr><tr><td><code>inject_chrome_apply.py</code></td><td>явный вызов <code>Std2Chrome.Apply(this)</code> в код-бихайнде каждого окна</td></tr><tr><td><code>backup_&lt;метка&gt;\</code></td><td>резервные копии исходной разметки до правки</td></tr></table>
+<br>
+<p>Тема копируется в каждый проект как <code>&lt;Проект&gt;\Theme\Std2Theme.xaml</code> и</p>
+<p><code>&lt;Проект&gt;\Theme\Std2Chrome.cs</code> (реальные файлы, не ссылки) — так машинная проверка</p>
+<p>DoKit (<code>docheck</code>, правило &#171;форма окна&#187;) находит признаки региона окна и отключения</p>
+<p>рамки DWM в исходниках самого ДО.</p>
+<br>
+<h3>3.2. Окна, приведённые к стандарту (17 окон в 4 ДО)</h3>
+<br>
+<table><tr><th>ДО</th><th>Окна</th></tr><tr><td><code>N4.Rudiment</code> (главное)</td><td><code>MainWindow</code>, <code>ChainWindow</code> (ДО ЦЕПОЧКА), <code>EditObjectWindow</code>, <code>ExportOptionsWindow</code>, <code>ReconWindow</code>, <code>SelfTestWindow</code>, <code>SourcesWindow</code></td></tr><tr><td><code>N4.Rudiment.Team</code></td><td><code>MainWindow</code>, <code>ChainWindow</code>, <code>ConflictsWindow</code>, <code>EditObjectWindow</code>, <code>ExportOptionsWindow</code>, <code>JournalWindow</code>, <code>SourcesWindow</code>, <code>UpdateWindow</code></td></tr><tr><td><code>N4.GUI</code></td><td><code>MainWindow</code></td></tr><tr><td><code>N4.JFR.Flusher.Gui</code></td><td><code>MainWindow</code></td></tr></table>
+<br>
+<p>В каждом окне:</p>
+<br>
+<p>1. <code>WindowStyle=&quot;None&quot;</code>, <code>AllowsTransparency=&quot;False&quot;</code>, <code>Topmost=&quot;False&quot;</code>, <code>ShowInTaskbar=&quot;True&quot;</code>;</p>
+<p>2. корневой <code>Border CornerRadius=&quot;18&quot; BorderBrush=&quot;#1A3A60&quot;</code> и сетка <code>40 / *</code>;</p>
+<p>3. первая строка — <code>std2:Std2TitleBar</code> (шапка <code>#807080B0</code>, 3D-заголовок, подзаголовок,</p>
+<p>   кнопки <code>━ ☐ ✕</code> 40&#215;36, перетаскивание и двойной щелчок для разворота);</p>
+<p>4. локальные стили кнопок переведены на общие глянцевые: <code>ToolBtn</code> → синяя,</p>
+<p>   <code>ActionBtn</code> → зелёная, <code>WarnBtn</code> → красная, <code>NavBtn</code> → светлая;</p>
+<p>   <code>PrimaryButton</code>/<code>DangerButton</code>/<code>DisabledButton</code> ДО JFR — так же;</p>
+<p>5. главные кнопки диалогов (&#171;OK — применить&#187;, &#171;Экспорт&#187;, &#171;Отмена&#187;) — 120&#215;44</p>
+<p>   Primary/Secondary по &#167;6;</p>
+<p>6. тёмно-синие полосы внутри содержимого заменены светлыми панелями <code>#D8E2EC</code></p>
+<p>   с текстом <code>#1A3A60</code> (шапку теперь рисует только <code>Std2TitleBar</code>);</p>
+<p>7. прогресс-бар — глянцевый <code>Std2ProgressBar</code> (&#167;7: трек <code>#E2E8F0 → #CBD5E0</code>,</p>
+<p>   индикатор <code>#2A5080 → #87CEEB</code>, блик сверху).</p>
+<br>
+<h3>3.3. Попутно исправленные дефекты (без них окна не открывались)</h3>
+<br>
+<table><tr><th>Дефект</th><th>Причина</th><th>Исправление</th></tr><tr><td><code>N4.GUI</code> падал при запуске (<code>NullReferenceException</code>)</td><td>фильтр <code>ApplyPbFilter</code> / <code>ApplySqlFilter</code> / <code>LinkFilter</code> выполнялся до загрузки данных: <code>CollectionViewSource.GetDefaultView(null)</code> возвращает <code>null</code></td><td>добавлена защита <code>if (Grid?.ItemsSource == null) return;</code> и проверка <code>view == null</code></td></tr><tr><td><code>N4.JFR.Flusher.Gui</code> — окно не появлялось, в журнале <code>InvalidOperationException</code></td><td><code>TextBox.Text</code> привязан <code>Mode=TwoWay</code> к свойствам только для чтения (<code>WarnAfterSec</code>, <code>DeadAfterSec</code>)</td><td>привязки переведены в <code>Mode=OneWay</code> (3 шт.), новых ошибок в журнале нет</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>4. Проверка (цифры, а не обещания)</h2>
+<br>
+<h3>4.1. Сборка</h3>
+<br>
+<table><tr><th>Проект</th><th>Ошибок</th><th>Предупреждений</th></tr><tr><td><code>N4.Rudiment</code></td><td>0</td><td>428 (прежние, <code>CS8618</code>/<code>CS0067</code>)</td></tr><tr><td><code>N4.Rudiment.Team</code></td><td>0</td><td>130</td></tr><tr><td><code>N4.GUI</code></td><td>0</td><td>72</td></tr><tr><td><code>N4.JFR.Flusher.Gui</code></td><td>0</td><td>0</td></tr></table>
+<br>
+<p>Перед каждой сборкой запущенные экземпляры закрывались (иначе MSB3027 — занятый <code>exe</code>).</p>
+<br>
+<h3>4.2. Форма окна (внешний замер `win_shape_probe.py`)</h3>
+<br>
+<table><tr><th>ДО</th><th>Кадр DWM = окно (рамки нет)</th><th>Регион окна</th><th>Угол (2,2)</th><th>Кромка (ш/2, 2)</th><th><code>WS_THICKFRAME</code></th></tr><tr><td><code>N4.Rudiment</code></td><td>да</td><td>тип 3 (COMPLEX), есть</td><td>вне региона (срезан)</td><td>внутри</td><td>есть</td></tr><tr><td><code>N4.Rudiment.Team</code></td><td>да</td><td>есть</td><td>вне региона</td><td>внутри</td><td>есть (профиль угла: x=18 → y=0)</td></tr><tr><td><code>N4.GUI</code></td><td>да</td><td>тип 3, есть</td><td>вне региона</td><td>внутри</td><td>есть</td></tr><tr><td><code>N4.JFR.Flusher.Gui</code></td><td>да</td><td>тип 3, 1100&#215;750</td><td>вне региона</td><td>внутри</td><td>есть (итог: &#171;СООТВЕТСТВУЕТ СТАНДАРТ2&#187;)</td></tr></table>
+<br>
+<h3>4.3. Шапка и содержимое (снимок окна `N4.Rudiment`, пиксели)</h3>
+<br>
+<table><tr><th>Точка</th><th>Цвет</th><th>Что это</th></tr><tr><td>y=10–20</td><td><code>172,182,208</code></td><td>шапка <code>#807080B0</code> поверх фона (светло-синяя)</td></tr><tr><td>y=30</td><td><code>26,58,96</code> (<code>#1A3A60</code>)</td><td>3D-заголовок шапки</td></tr><tr><td>y=60</td><td><code>216,226,236</code> (<code>#D8E2EC</code>)</td><td>светлая панель под шапкой (бывшая тёмная полоса)</td></tr></table>
+<br>
+<h3>4.4. Самопроверка и машинный контроль</h3>
+<br>
+<table><tr><th>Проверка</th><th>Результат</th></tr><tr><td><code>N4.Rudiment.exe --selftest</code></td><td>9/11 проверок OK, пропущено 2 (данные), провалов <strong>0</strong>, код 0</td></tr><tr><td><code>docheck</code> правило 13 &#171;форма окна&#187;</td><td>OK: <code>N4.Rudiment</code> — 7 окон, <code>N4.Rudiment.Team</code> — 8, <code>N4.GUI</code> — 1, <code>N4.JFR.Flusher.Gui</code> — 1</td></tr></table>
+<br>
+<h3>4.5. Сборка, которую запускает ярлык</h3>
+<br>
+<p>Проверено, что ярлыки пользователя ведут именно на обновлённые сборки:</p>
+<br>
+<table><tr><th>Ярлык</th><th>Цель</th><th>Состояние</th></tr><tr><td><code>C:\Users\vchaga\Desktop\AI\N4.Rudiment.lnk</code>, <code>N4. Разработка.lnk</code>, <code>N4. Ведущий.lnk</code></td><td><code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment\bin\Release\net6.0-windows\N4.Rudiment.exe</code></td><td>пересобрана 25.10.2026</td></tr><tr><td><code>C:\Users\vchaga\Desktop\AI\N4.Team.lnk</code></td><td><code>C:\AIS\Tools\N4.Rudiment.Team\N4.Rudiment.Team.exe</code></td><td>перепубликована (self-contained, win-x64) и разложена; прежняя копия сохранена как <code>N4.Rudiment.Team.exe.bak_20261025</code>; замер: &#171;СООТВЕТСТВУЕТ СТАНДАРТ2&#187;</td></tr><tr><td><code>C:\Users\vchaga\Desktop\AI\N4.GUI.exe.lnk</code>, <code>N4.JFR.Flusher.Gui.exe.lnk</code>, <code>N4.Rudiment.Team.exe.lnk</code></td><td><code>...\bin\Release\net6.0-windows\...</code></td><td>пересобраны 25.10.2026</td></tr></table>
+<br>
+<h3>4.6. Что осталось по `docheck` (не относится к замечанию id=19)</h3>
+<br>
+<p>У ДО NEXT4 изначально нет частей контракта СТАНДАРТ3: <code>--version/--help</code>,</p>
+<p>сценарий <code>.autotest</code>, карточка документации в <code>Prod\docs\services</code>, короткое имя</p>
+<p>в <code>do-file-mapping.md</code>, файл отчёта тестов. Это отдельная задача (перевод NEXT4 ДО</p>
+<p>на СТАНДАРТ3), на внешний вид окон не влияет.</p>
+<br>
+<p>---</p>
+<br>
+<h2>5. Как поддерживать</h2>
+<br>
+<p>1. Править тему <strong>только</strong> в каноне <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Standard2\</code>.</p>
+<p>2. Разложить по проектам: <code>python &quot;C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Standard2\sync_theme.py&quot;</code></p>
+<p>   (проверка расхождений: <code>--check</code>, код 2 — есть расхождения).</p>
+<p>3. Новое окно NEXT4: обернуть содержимое в <code>Border CornerRadius=&quot;18&quot;</code> + сетку <code>40 / *</code>,</p>
+<p>   первой строкой поставить <code>&lt;std2:Std2TitleBar .../&gt;</code>, подключить</p>
+<p>   <code>xmlns:std2=&quot;clr-namespace:N4.Standard2&quot;</code>, в конструкторе вызвать</p>
+<p>   <code>N4.Standard2.Std2Chrome.Apply(this)</code>.</p>
+<p>4. Кнопки — только общие стили (<code>Std2PrimaryButton</code>, <code>Std2SecondaryButton</code>,</p>
+<p>   <code>Std2ToolButton</code> и цветные варианты); &#171;плоских&#187; локальных заливок не добавлять.</p>
+<p>5. Перед сборкой закрывать запущенный экземпляр ДО; после сборки измерять окно</p>
+<p>   (<code>win_shape_probe.py</code>) и прогонять <code>--selftest</code> и <code>docheck</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>6. Файлы</h2>
+<br>
+<p>- Канон темы: <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Standard2\</code></p>
+<p>- Разметка окон: <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment\*.xaml</code>,</p>
+<p>  <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment.Team\*.xaml</code>,</p>
+<p>  <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.GUI\MainWindow.xaml</code>,</p>
+<p>  <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.JFR.Flusher.Gui\MainWindow.xaml</code></p>
+<p>- Сборки: <code>...\N4.Rudiment\bin\Release\net6.0-windows\N4.Rudiment.exe</code>,</p>
+<p>  <code>...\N4.Rudiment.Team\bin\Release\net6.0-windows\N4.Rudiment.Team.exe</code>,</p>
+<p>  <code>...\N4.GUI\bin\Release\net6.0-windows\N4.GUI.exe</code>,</p>
+<p>  <code>...\N4.JFR.Flusher.Gui\bin\Release\net6.0-windows\N4.JFR.Flusher.Gui.exe</code></p>
+<p>- Снимки и журналы: <code>C:\AIS\AI\Prod\logs\do\N4.Rudiment\</code>,</p>
+<p>  <code>C:\AIS\AI\Prod\logs\do\N4.GUI\</code>, <code>C:\AIS\AI\Prod\logs\do\N4.JFR.Flusher\</code></p>
+<br>
+</body></html>

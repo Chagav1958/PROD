@@ -1,0 +1,209 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>wiki-output-technologies</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>Технологии вывода информации в Wiki (проект AIS / NEXT4)</h1>
+<br>
+<p><strong>Документ:</strong> описание способов выгрузки таблицы &#171;Таблицы для системы AIS&#187; на страницу Confluence</p>
+<p>(страница <code>985143066</code>, <code>https://wiki.renins.com</code>). Для каждого способа — назначение, достоинства,</p>
+<p>недостатки, скриншот, а также где и какие параметры задавать.</p>
+<br>
+<p><strong>Дата:</strong> 14.10.2026. <strong>Объект:</strong> сервис <code>N4.WikiPublish</code> (C#) + ДО <code>N4.Rudiment</code> (WPF).</p>
+<br>
+<p>---</p>
+<br>
+<h2>0. Задача</h2>
+<br>
+<p>На странице wiki размещается таблица каталога (~2200 строк, 19 колонок). Требования пользователя:</p>
+<br>
+<p>1. <strong>Фиксированный (sticky) заголовок</strong> — при прокрутке строк шапка таблицы остаётся видимой</p>
+<p>   (как закреплённая область в Excel);</p>
+<p>2. <strong>Сортировка кликом</strong> по заголовку столбца;</p>
+<p>3. Удобный просмотр: широкая и контрастная полоса прокрутки, показ количества строк,</p>
+<p>   один вертикальный скроллбар.</p>
+<br>
+<p>Реализованы <strong>три технологии вывода</strong>, переключаемые параметром <code>--wiki-format</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>1. Диагностика окружения: какие макросы доступны</h2>
+<br>
+<p>Ключевой момент: в Confluence есть или нет готовых табличных макросов. Проверено запросом к REST</p>
+<p>(<code>POST /rest/api/contentbody/convert/view</code>) — если макрос не установлен, ответ содержит признак</p>
+<p><code>unknown-macro</code> (на странице это &#171;Неизвестный макрос&#187;).</p>
+<br>
+<table><tr><th>Макрос</th><th>Статус в <code>wiki.renins.com</code></th></tr><tr><td><code>html</code></td><td><strong>ДОСТУПЕН</strong></td></tr><tr><td><code>table-plus</code></td><td>НЕДОСТУПЕН</td></tr><tr><td><code>advanced-tables</code></td><td>НЕДОСТУПЕН</td></tr><tr><td><code>table-transformer</code></td><td>НЕДОСТУПЕН</td></tr><tr><td><code>datatable</code></td><td>НЕДОСТУПЕН</td></tr><tr><td><code>sortable-table</code></td><td>НЕДОСТУПЕН</td></tr><tr><td><code>filter-table</code></td><td>НЕДОСТУПЕН</td></tr><tr><td><code>grid</code></td><td>НЕДОСТУПЕН</td></tr><tr><td><code>csv</code></td><td>НЕДОСТУПЕН</td></tr><tr><td>доступны также: <code>panel</code>, <code>info</code>, <code>note</code>, <code>warning</code>, <code>tip</code>, <code>expand</code>, <code>column</code>, <code>section</code>, <code>excerpt</code>, <code>include</code>, <code>report-table</code>, <code>chart</code>, <code>anchor</code>, <code>toc</code></td><td>ДОСТУПНЫ</td></tr></table>
+<br>
+<p><strong>Вывод:</strong> готового сортируемого табличного макроса в этом Confluence нет. Единственный способ</p>
+<p>получить фиксированный заголовок и сортировку — макрос <code>html</code> с собственным CSS/JS.</p>
+<p>Поэтому режимы <code>baseline</code> и <code>premium</code> построены на макросе <code>html</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>2. Технология 1 — Native (простая выгрузка)</h2>
+<br>
+<p><strong>Назначение:</strong> то, как таблица выгружалась изначально — обычная нативная таблица Confluence.</p>
+<br>
+<p><strong>Как формируется:</strong> <code>&lt;table class=&quot;wrapped&quot;&gt;</code> (storage Confluence). Никаких скриптов и макросов.</p>
+<br>
+<p>!<a href="screenshots/wiki-native.png">Native — простая нативная таблица</a></p>
+<br>
+<p><strong>Достоинства</strong></p>
+<p>- Максимально совместимо: работает всегда, ничего не требует (ни макросов, ни CDN);</p>
+<p>- Нативный вид Confluence, правится встроенным редактором;</p>
+<p>- Нет зависимости от внешних ресурсов и JS.</p>
+<br>
+<p><strong>Недостатки</strong></p>
+<p>- Нет фиксированного заголовка (при прокрутке шапка уходит вверх);</p>
+<p>- Нет сортировки по клику, нет фильтров и пагинации;</p>
+<p>- &#171;Простыня&#187; на ~2200 строк — ориентироваться трудно;</p>
+<p>- Полоса прокрутки — системная (узкая, малоконтрастная).</p>
+<br>
+<p><strong>Что нужно сделать / где параметры</strong></p>
+<p>- Отдельных параметров нет.</p>
+<p>- В ДО: вкладка <strong>🛰 Wiki</strong> → выбрать <strong>&#171;Простая (native, как сейчас)&#187;</strong>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>3. Технология 2 — Baseline (фиксированный заголовок + сортировка, без внешних библиотек)</h2>
+<br>
+<p><strong>Назначение:</strong> лёгкий интерактив <strong>без CDN и без сторонних библиотек</strong> — для изолированных сетей.</p>
+<br>
+<p><strong>Как формируется:</strong> макрос <code>html</code> Confluence + собственный CSS/JS:</p>
+<p>- <code>position:sticky</code> для строки заголовка → фиксированная шапка;</p>
+<p>- клик по заголовку столбца → сортировка (▲/▼), числовая или строковая;</p>
+<p>- контейнер с прокруткой и <strong>одним</strong> вертикальным скроллбаром;</p>
+<p>- строка-счётчик &#171;Отображено строк: X из Y&#187;.</p>
+<br>
+<p>!<a href="screenshots/wiki-baseline.png">Baseline — фиксированный заголовок и сортировка без внешних библиотек</a></p>
+<br>
+<p><strong>Достоинства</strong></p>
+<p>- Фиксированный заголовок и сортировка кликом — без CDN и сторонних библиотек;</p>
+<p>- Работает в изолированной сети / при блокировке внешних ресурсов;</p>
+<p>- Один вертикальный скроллбар (страница не прокручивается);</p>
+<p>- Широкая и контрастная полоса прокрутки; показывается число строк;</p>
+<p>- Требует только макрос <code>html</code> (доступен).</p>
+<br>
+<p><strong>Недостатки</strong></p>
+<p>- Нет фильтров по столбцам и пагинации (только сортировка);</p>
+<p>- Нет экспорта/группировки;</p>
+<p>- Сортировка &#171;наивная&#187;: числовая/строковая эвристика по тексту ячейки;</p>
+<p>- Требует включённого макроса <code>html</code> в Confluence.</p>
+<br>
+<p><strong>Что нужно сделать / где параметры</strong></p>
+<p>- Обязательно: наличие макроса <code>html</code> в Confluence (в <code>wiki.renins.com</code> есть).</p>
+<p>- В ДО: вкладка <strong>🛰 Wiki</strong> → выбрать <strong>&#171;Baseline (sticky+сортировка, без CDN)&#187;</strong> →</p>
+<p>  задать <strong>&#171;Высота окна, строк (baseline)&#187;</strong>: <code>50 / 500 / 1000 / 2500</code>.</p>
+<p>- CLI: <code>N4.WikiPublish.exe --wiki-format baseline --window-rows 50</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>4. Технология 3 — Premium (Tabulator.js)</h2>
+<br>
+<p><strong>Назначение:</strong> полноценный интерактивный просмотр — максимальные возможности.</p>
+<br>
+<p><strong>Как формируется:</strong> макрос <code>html</code> + библиотека <strong>Tabulator 6.2</strong> (JS/CSS). Возможности:</p>
+<p>- фиксированный заголовок; сортировка кликом; <strong>фильтры по каждому столбцу</strong>;</p>
+<p>- <strong>пагинация</strong> с выбором размера страницы; перенос (перетаскивание) колонок; экспорт;</p>
+<p>- счётчик &#171;Отображено строк: X из Y&#187; (обновляется при фильтрации) + пагинатор &#171;Показано X–Y из Z&#187;.</p>
+<br>
+<p>!<a href="screenshots/wiki-premium.png">Premium — Tabulator: фильтры, пагинация, фиксированный заголовок</a></p>
+<br>
+<p><strong>Достоинства</strong></p>
+<p>- Всё сразу: фиксированный заголовок, сортировка, фильтры, пагинация, перенос колонок, экспорт;</p>
+<p>- Лучший UX на больших таблицах (~2200 строк): фильтр по столбцу мгновенно сокращает выборку;</p>
+<p>- Выбор размера страницы <code>50 / 500 / 1000 / 2500</code>;</p>
+<p>- Показывает, сколько строк осталось после фильтра.</p>
+<br>
+<p><strong>Недостатки</strong></p>
+<p>- Нужен макрос <code>html</code> (доступен) и <strong>внешний ресурс</strong> — библиотека Tabulator:</p>
+<p>  - либо <strong>CDN</strong> <code>cdn.jsdelivr.net</code> (доступен, CSP у wiki не установлен);</p>
+<p>  - либо <strong>вложение</strong> Confluence (файлы <code>tabulator.min.js/.css</code> на странице) — для закрытых сетей;</p>
+<p>- Чуть тяжелее страница (библиотека ~120 КБ + CSS ~25 КБ);</p>
+<p>- При блокировке выбранного источника (CDN) таблица не инициализируется.</p>
+<br>
+<p><strong>Что нужно сделать / где параметры</strong></p>
+<p>- Обязательно: наличие макроса <code>html</code> (есть).</p>
+<p>- Выбрать источник библиотеки:</p>
+<p>  - <strong>CDN</strong> — по умолчанию, ничего дополнительно не требуется (проверено: <code>cdn.jsdelivr.net</code> доступен,</p>
+<p>    HTTP 200);</p>
+<p>  - <strong>Вложение Confluence</strong> — файлы <code>tabulator.min.js</code> и <code>tabulator.min.css</code> кладутся рядом с</p>
+<p>    <code>N4.WikiPublish.exe</code> (скачать: <code>Script\download_tabulator.py</code>); при выгрузке они загружаются</p>
+<p>    как вложения страницы и подключаются по адресу <code>/download/attachments/&lt;pageId&gt;/...</code>.</p>
+<p>- В ДО: вкладка <strong>🛰 Wiki</strong> → выбрать <strong>&#171;Premium (Tabulator)&#187;</strong> →</p>
+<p>  <strong>PAGE SIZE (premium)</strong> <code>50 / 500 / 1000 / 2500</code> (по умолчанию 2500) →</p>
+<p>  <strong>Tabulator</strong>: <code>CDN</code> или <code>Вложение Confluence</code>.</p>
+<p>- CLI: <code>N4.WikiPublish.exe --wiki-format premium --page-size 500 --tabulator-source cdn</code></p>
+<p>  (или <code>--tabulator-source attachment</code>).</p>
+<br>
+<p>---</p>
+<br>
+<h2>5. Сравнение технологий</h2>
+<br>
+<table><tr><th>Критерий</th><th>Native</th><th>Baseline</th><th>Premium (Tabulator)</th></tr><tr><td>Фиксированный заголовок</td><td>—</td><td>✅</td><td>✅</td></tr><tr><td>Сортировка кликом</td><td>—</td><td>✅</td><td>✅</td></tr><tr><td>Фильтры по столбцам</td><td>—</td><td>—</td><td>✅</td></tr><tr><td>Пагинация</td><td>—</td><td>—</td><td>✅</td></tr><tr><td>Перенос колонок / экспорт</td><td>—</td><td>—</td><td>✅</td></tr><tr><td>Число отображаемых строк</td><td>—</td><td>✅</td><td>✅ (+ остаток при фильтре)</td></tr><tr><td>Один вертикальный скроллбар</td><td>—</td><td>✅</td><td>✅</td></tr><tr><td>Широкая контрастная полоса прокрутки</td><td>—</td><td>✅</td><td>✅</td></tr><tr><td>Нужен макрос <code>html</code></td><td>—</td><td>✅ (доступен)</td><td>✅ (доступен)</td></tr><tr><td>Нужен внешний CDN/библиотека</td><td>—</td><td>—</td><td>CDN или вложение</td></tr><tr><td>Работает в закрытой сети</td><td>✅</td><td>✅</td><td>✅ (через вложение)</td></tr><tr><td>Риск &#171;не заработает&#187;</td><td>нет</td><td>низкий</td><td>средний (CDN/макрос)</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>6. Параметры: что и где указывать</h2>
+<br>
+<h3>6.1 В диалоговом окне (рекомендуемый способ)</h3>
+<p>ДО <code>N4.Rudiment</code> → вкладка <strong>🛰 Wiki</strong>:</p>
+<br>
+<table><tr><th>Элемент окна</th><th>Значение</th><th>Для чего</th></tr><tr><td><strong>Экспорт wiki</strong></td><td>Простая (native) / Baseline (sticky+сортировка, без CDN) / Premium (Tabulator)</td><td>выбор технологии</td></tr><tr><td><strong>PAGE SIZE (premium)</strong></td><td>50 / 500 / 1000 / 2500 (по умолчанию 2500)</td><td>строк на странице пагинации (Tabulator)</td></tr><tr><td><strong>Высота окна, строк (baseline)</strong></td><td>50 / 500 / 1000 / 2500</td><td>высота окна (в строках) для baseline</td></tr><tr><td><strong>Tabulator</strong></td><td>CDN (cdn.jsdelivr.net) / Вложение Confluence (attachment)</td><td>откуда брать библиотеку (premium)</td></tr><tr><td><strong>Режим</strong></td><td>Заменить / Добавить</td><td>заменить содержимое страницы или дописать</td></tr><tr><td><strong>URL страницы wiki</strong></td><td>адрес страницы Confluence</td><td>куда выгружать (по умолчанию 985143066)</td></tr></table>
+<br>
+<p>Кнопки: <strong>📄 Сохранить HTML (просмотр)</strong> — сформировать локальный файл для проверки;</p>
+<p><strong>📤 Выгрузить в wiki</strong> — сначала просмотр, затем подтверждение и запись на страницу;</p>
+<p><strong>♻ Восстановить прежнюю</strong> — откат страницы из архива.</p>
+<br>
+<h3>6.2 В командной строке (сервис `N4.WikiPublish`)</h3>
+<br>
+<table><tr><th>Параметр</th><th>Значения</th><th>По умолчанию</th><th>Назначение</th></tr><tr><td><code>--wiki-format</code></td><td><code>native</code> / <code>baseline</code> / <code>premium</code></td><td><code>native</code></td><td>технология вывода</td></tr><tr><td><code>--window-rows</code></td><td><code>50 / 500 / 1000 / 2500</code></td><td><code>2500</code></td><td>высота окна (baseline)</td></tr><tr><td><code>--page-size</code></td><td><code>50 / 500 / 1000 / 2500</code></td><td><code>2500</code></td><td>размер страницы (premium)</td></tr><tr><td><code>--tabulator-source</code></td><td><code>cdn</code> / <code>attachment</code></td><td><code>cdn</code></td><td>источник Tabulator (premium)</td></tr><tr><td><code>--mode</code></td><td><code>replace</code> / <code>append</code></td><td><code>replace</code></td><td>заменить или дописать</td></tr><tr><td><code>--url</code></td><td>адрес страницы</td><td>985143066</td><td>целевая страница</td></tr><tr><td><code>--html-out</code></td><td>путь</td><td>—</td><td>сохранить локальный HTML для просмотра</td></tr><tr><td><code>--body-out</code></td><td>путь</td><td>—</td><td>сохранить реальное body.storage (отладка)</td></tr><tr><td><code>--dry-run</code></td><td>—</td><td>да</td><td>сформировать без отправки</td></tr><tr><td><code>--apply</code></td><td>—</td><td>—</td><td>отправить на страницу</td></tr><tr><td><code>--backup-only</code></td><td>—</td><td>—</td><td>сохранить бэкап страницы без отправки</td></tr><tr><td><code>--list-backups</code></td><td>—</td><td>—</td><td>список архивов прежних версий</td></tr><tr><td><code>--restore &lt;файл&gt;</code></td><td>—</td><td>—</td><td>восстановить страницу из архива</td></tr></table>
+<br>
+<p>Примеры:</p>
+<br>
+<pre>
+N4.WikiPublish.exe --dry-run  --wiki-format baseline --window-rows 50 --html-out out.html
+
+N4.WikiPublish.exe --dry-run  --wiki-format premium  --page-size 500 --tabulator-source cdn
+
+N4.WikiPublish.exe --apply    --wiki-format premium  --tabulator-source attachment
+
+N4.WikiPublish.exe --list-backups
+
+N4.WikiPublish.exe --restore &quot;C:\AIS\AI\Prod\NEXT\NEXT4\temp\wiki_backups\page_before_....json&quot;
+
+</pre>
+<br>
+<p>---</p>
+<br>
+<h2>7. Как выгрузить в wiki (пошагово)</h2>
+<br>
+<p>1. Открыть ДО <code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment\bin\Release\net6.0-windows\N4.Rudiment.exe</code>.</p>
+<p>2. Вкладка <strong>🛰 Wiki</strong>.</p>
+<p>3. Выбрать технологию: <strong>Простая / Baseline / Premium</strong>.</p>
+<p>4. Задать параметры: <strong>PAGE SIZE</strong> (premium) и/или <strong>Высота окна</strong> (baseline); при Premium — <strong>Tabulator</strong> (CDN/Вложение).</p>
+<p>5. Нажать <strong>📄 Сохранить HTML (просмотр)</strong> — откроется локальный файл; убедиться, что заголовок фиксируется и сортировка работает.</p>
+<p>6. Нажать <strong>📤 Выгрузить в wiki</strong> → подтвердить запись (создаётся бэкап прежней версии).</p>
+<p>7. При необходимости откатить: <strong>♻ Восстановить прежнюю</strong>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>8. Рекомендации</h2>
+<br>
+<p>- <strong>Premium (Tabulator)</strong> — лучший вариант для повседневного просмотра: фиксированный заголовок,</p>
+<p>  сортировка, <strong>фильтры</strong> и <strong>пагинация</strong> (при 2200 строках это единственный по-настоящему удобный режим).</p>
+<p>  Источник — <strong>CDN</strong> (проверено: доступен, CSP не мешает); при закрытой сети — <strong>вложение</strong>.</p>
+<p>- <strong>Baseline</strong> — когда нужен минимализм или запрещены внешние библиотеки: те же фиксированный заголовок</p>
+<p>  и сортировка, но без CDN.</p>
+<p>- <strong>Native</strong> — только как нейтральный &#171;сырой&#187; вид/резервный вариант.</p>
+<br>
+<p>---</p>
+<br>
+<h2>9. Файлы</h2>
+<br>
+<table><tr><th>Что</th><th>Путь</th></tr><tr><td>Сервис выгрузки</td><td><code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.WikiPublish\Program.cs</code></td></tr><tr><td>ДО (выбор режима)</td><td><code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment\MainWindow.xaml</code></td></tr><tr><td>ДО (логика)</td><td><code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\N4.Rudiment\MainWindow.xaml.cs</code></td></tr><tr><td>Скачивание Tabulator</td><td><code>C:\AIS\AI\Prod\NEXT\NEXT4\Script\download_tabulator.py</code></td></tr><tr><td>Локальные превью</td><td><code>C:\AIS\AI\Prod\NEXT\NEXT4\temp\wiki4_premium.html</code>, <code>wiki5_baseline.html</code></td></tr><tr><td>Архивы страницы</td><td><code>C:\AIS\AI\Prod\NEXT\NEXT4\temp\wiki_backups\page_before_*.json</code></td></tr><tr><td>Скриншоты</td><td><code>C:\AIS\AI\Prod\docs\screenshots\wiki-native.png</code>, <code>wiki-baseline.png</code>, <code>wiki-premium.png</code></td></tr></table>
+<br>
+</body></html>

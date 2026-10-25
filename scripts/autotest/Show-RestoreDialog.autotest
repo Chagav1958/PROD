@@ -1,0 +1,24 @@
+# Show-RestoreDialog — сценарий автотеста (СТАНДАРТ3, GOVT-02 §4)
+# Запуск: Show-RestoreDialog.exe --autotest "<этот файл>"
+# Этап 1: открытие
+log проверка открытия
+assert_log INFO=Window constructed
+assert_log INFO=Loaded 0 snapshots
+assert_visible txtDate
+assert_visible lstSnapshots
+assert_visible lblStatus
+assert_visible pbRestore
+assert_visible btnRestore
+assert_visible btnCancel
+assert_visible btnMinimize
+assert_visible btnMaximize
+assert_visible btnClose
+# Этап 2: новая функциональность (выбор снапшота и дата)
+set_date 20261020_120000
+log проверка ввода даты
+assert_text txtDate=20261020_120000
+# Этап 3: регрессия (базовые функции не сломаны)
+resize 640,520
+assert_visible btnRestore
+assert_file C:\AIS\AI\Prod\scripts\Show-RestoreDialog.exe
+assert_exit 0

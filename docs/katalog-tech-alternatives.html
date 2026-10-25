@@ -1,0 +1,81 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>katalog-tech-alternatives</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>Альтернативные технологии для KATALOG</h1>
+<br>
+<h2>Вердикт по GBrain</h2>
+<br>
+<p><strong>GBrain не подходит как замена KATALOG</strong> — это персональная memory-слоя для LLM-агентов (markdown + PGLite + граф связей), а не file-catalog витрина. KATALOG решает другую задачу: реестр 49 сущностей PROD, GUI на 6 вкладок, сканирование ФС, рекомендации по наведению порядка. У GBrain нет аналога WPF-витрины, нет сканера ФС, нет CLI <code>update/list/recommend/export</code>.</p>
+<br>
+<p>Косвенная польза: <strong>подключить GBrain как MCP к OpenCode</strong> (есть в официальной доке <code>docs/mcp/OPENCODE.md</code>):</p>
+<pre>
+opencode mcp add gbrain --env GBRAIN_HOME=$HOME -- &quot;$(command -v gbrain)&quot; serve --surface full
+
+</pre>
+<p>Бонусы:</p>
+<p>- Антивирусная проблема JSON-кэша не возникает вовсе — GBrain пишет в <code>~/.gbrain/</code>, а не в <code>C:\AIS\AI\data\</code>.</p>
+<p>- Долговременная память агента между сессиями (не теряем контекст KATALOG).</p>
+<p>- <code>gbrain think &quot;что у нас в Prod для PB-отчётов&quot;</code> — синтезированный ответ с цитатами.</p>
+<br>
+<p>Минусы:Bun runtime overhead; PGLite + embeddings на диске; требует свой setup (не .NET). Запуск <strong>отдельной фичей</strong> OpenCode, не часть KATALOG.</p>
+<br>
+<h2>Таблица альтернатив</h2>
+<br>
+<h3>Категория A: замена SQLite внутри KATALOG</h3>
+<br>
+<table><tr><th>Технология</th><th>Что даёт</th><th>Плюсы</th><th>Минусы</th><th>Для KATALOG</th></tr><tr><td><strong>DuckDB + FTS5</strong></td><td>OLAP-движок с полнотекстовым поиском</td><td>10-50&#215; быстрее SQLite на сканах; аналитические отчёты GO</td><td>Не для point lookups; multi-writer ограничен</td><td>⭐ Аналитика &quot;сколько сервисов с .ps1&quot;</td></tr><tr><td><strong>SQLite FTS5</strong></td><td>Полнотекстовый поиск в текущей SQLite</td><td>Минимальный код: <code>CREATE VIRTUAL TABLE entity_fts USING fts5(...)</code></td><td>Ломает текущую схему (миграция)</td><td>⭐ Замена LIKE-фильтра</td></tr><tr><td><strong>LanceDB</strong></td><td>Локальная векторная БД</td><td>Семантический поиск без облака</td><td>Embedder ~50MB (sentence-transformers)</td><td>⭐ V1.4</td></tr><tr><td><strong>sqlite-vec</strong></td><td>Вектор-расширение для SQLite</td><td>Гибрид FTS5 + vector в одной БД</td><td>Доп. расширение</td><td>⭐ Лучший баланс</td></tr></table>
+<br>
+<h3>Категория B: граф-БД вместо SQLite</h3>
+<br>
+<table><tr><th>Технология</th><th>Что даёт</th><th>Плюсы</th><th>Минусы</th><th>Для KATALOG</th></tr><tr><td><strong>Kuzu</strong></td><td>Embedded граф (C++)</td><td>Лёгкий, DuckDB-стиль; property-graph; Cypher</td><td>Не prod-ready в 2026, ранний</td><td>⭐ V2.0: граф связей &quot;кто-от-кого-зависит&quot;</td></tr><tr><td><strong>LadybugDB</strong></td><td>Embedded граф (Go)</td><td>Лёгкий, похож на Neo4j</td><td>Тоже ранний</td><td>⭐ Альтернатива</td></tr><tr><td><strong>ArcadeDB</strong></td><td>Multi-model (граф + документ + KV + поиск)</td><td>25M+ nodes; быстрее Neo4j; MIT</td><td>JVM overhead для 49 entities</td><td>⚠ Overkill</td></tr><tr><td><strong>FalkorDB</strong></td><td>Граф поверх Redis</td><td>RediSearch встроен</td><td>Зависит от Redis</td><td>❌ Не используется</td></tr><tr><td><strong>Neo4j Community Edition</strong></td><td>Зрелая граф-БД</td><td>Cypher; vector search; tooling</td><td>JVM overhead; тяжёлый desktop</td><td>❌ Overkill</td></tr></table>
+<br>
+<h3>Категория C: витрины поверх ФС (НЕ для KATALOG)</h3>
+<br>
+<table><tr><th>Технология</th><th>Для чего</th><th>Вердикт</th></tr><tr><td><strong>Spacedrive</strong></td><td>Local file manager с виртуальной FS</td><td>⚠ 2.0 Beta ноябрь 2026 — рано интегрировать</td></tr><tr><td><strong>TagSpaces</strong></td><td>GUI tagger файлов</td><td>❌ Дублирует KATALOG</td></tr><tr><td><strong>TMSU</strong></td><td>FUSE tag-filesystem</td><td>❌ Только Linux</td></tr><tr><td><strong>Obsidian + Dataview</strong></td><td>Markdown-вики с индексами</td><td>⚠ Сложно автоматизировать scan</td></tr></table>
+<br>
+<h3>Категория D: AI-слои</h3>
+<br>
+<table><tr><th>Технология</th><th>Что даёт</th><th>Для KATALOG</th></tr><tr><td><strong>GBrain</strong></td><td>Persistent agent brain (markdown + PGLite + граф)</td><td>⚠ Подключить как MCP к OpenCode, не замена</td></tr><tr><td><strong>Graphiti</strong></td><td>Temporal knowledge graph (Python)</td><td>⭐ Если делаем граф версий</td></tr><tr><td><strong>Cognee</strong></td><td>Knowledge engine (vector + graph)</td><td>⭐ Для рекомендательного движка</td></tr></table>
+<br>
+<h2>Приоритезированный план</h2>
+<br>
+<table><tr><th>Шаг</th><th>Что</th><th>Когда</th><th>Усилие</th><th>Эффект</th></tr><tr><td>1</td><td>Markdown-кэш в data/descriptions/ (вместо JSON)</td><td>v1.2</td><td>2 часа</td><td>Устраняет 2 из 4 причин AV-атаки</td></tr><tr><td>2</td><td>Починить кодировку в ExtractDoc + ExtractMcp (BOM → UTF-8 → CP1251 fallback)</td><td>v1.2</td><td>1 час</td><td>Устраняет кракозябры</td></tr><tr><td>3</td><td>SQLite FTS5 для entity/doc/services</td><td>v1.3</td><td>3-4 часа</td><td>Полнотекстовый поиск без JSON-кэша</td></tr><tr><td>4</td><td>LanceDB / sqlite-vec для embeddings</td><td>v1.4</td><td>1 день</td><td>Семантический поиск &quot;по смыслу&quot;</td></tr><tr><td>5</td><td>DuckDB + FTS5 для CLI-отчётов</td><td>v1.4</td><td>4 часа</td><td>Аналитика типа OLAP</td></tr><tr><td>6</td><td>Kuzu граф связей (опционально)</td><td>v2.0</td><td>1 неделя</td><td>&quot;что использует Katalog&quot;, &quot;от чего зависит PB_LSP&quot;</td></tr><tr><td>7</td><td>Подключить GBrain к OpenCode как MCP</td><td>отдельная фича</td><td>30 мин</td><td>Память агента между сессиями</td></tr></table>
+<br>
+<h2>Чего НЕ делать</h2>
+<br>
+<p>- ❌ Neo4j — JVM overhead не оправдан для 49 сущностей.</p>
+<p>- ❌ GBrain как основной каталог — overhead от Bun + PGLite не оправдан.</p>
+<p>- ❌ Spacedrive 2.0 — Beta ноябрь 2026, слишком рано.</p>
+<p>- ❌ Obsidian/TMSU/TagSpaces — дублируют KATALOG.</p>
+<br>
+<h2>Полный путь файла</h2>
+<br>
+<p><code>C:\AIS\AI\Prod\docs\katalog-tech-alternatives.md</code></p>
+<br>
+<h2>Резюме для пользователя</h2>
+<br>
+<p><strong>GBrain не подходит как основной каталог</strong> — это персональная memory для LLM-агента, не file-catalog. Наша задача KATALOG решается эффективнее текущим стеком (SQLite) + точечными улучшениями:</p>
+<br>
+<p>1. <strong>Сейчас</strong> — Markdown-кэш вместо JSON (убивает 2 причины AV-атаки) + починить кодировку (EncodeSafeReader)</p>
+<p>2. <strong>v1.3</strong> — SQLite FTS5 (полнотекстовый поиск)</p>
+<p>3. <strong>v1.4</strong> — LanceDB или sqlite-vec (семантический поиск)</p>
+<p>4. <strong>v2.0</strong> — Kuzu как граф связей (опционально)</p>
+<p>5. <strong>отдельная фича</strong> — подключить GBrain как MCP к OpenCode для долговременной памяти агента</p>
+<br>
+<p><strong>Технологии-изгои</strong> (не подходят для KATALOG):</p>
+<p>- Neo4j — JVM overhead для 49 entities</p>
+<p>- ArcadeDB / FalkorDB — overkill</p>
+<p>- Spacedrive 2.0 — Beta ноябрь 2026, рано</p>
+<p>- TagSpaces / TMSU / Obsidian — дублируют KATALOG</p>
+<br>
+<p><strong>Технологии-лидеры</strong> (рекомендуются):</p>
+<p>- <strong>SQLite FTS5</strong> — мгновенно, минимальный код</p>
+<p>- <strong>sqlite-vec</strong> — гибрид FTS5 + embeddings в одной БД</p>
+<p>- <strong>Kuzu</strong> — embedded граф БД (C++) заменяет наши SQL JOIN-ы на Cypher</p>
+<p>- <strong>GBrain</strong> — как MCP к OpenCode (не как замена)</p>
+<br>
+</body></html>

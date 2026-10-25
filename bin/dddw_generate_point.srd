@@ -1,0 +1,46 @@
+HA$PBExportHeader$dddw_generate_point.srd
+release 12.5;
+datawindow(units=0 timer_interval=0 color=1073741824 brushmode=0 transparency=0 gradient.angle=0 gradient.color=8421504 gradient.focus=0 gradient.repetition.count=0 gradient.repetition.length=100 gradient.repetition.mode=0 gradient.scale=100 gradient.spread=100 gradient.transparency=0 picture.blur=0 picture.clip.bottom=0 picture.clip.left=0 picture.clip.right=0 picture.clip.top=0 picture.mode=0 picture.scale.x=100 picture.scale.y=100 picture.transparency=0 processing=1 HTMLDW=no print.printername="" print.documentname="" print.orientation = 0 print.margin.left = 110 print.margin.right = 110 print.margin.top = 96 print.margin.bottom = 96 print.paper.source = 0 print.paper.size = 0 print.canusedefaultprinter=yes print.prompt=no print.buttons=no print.preview.buttons=no print.cliptext=no print.overrideprintjob=no print.collate=yes print.background=no print.preview.background=no print.preview.outline=yes hidegrayline=no showbackcoloronxp=no picture.file="" grid.lines=0 )
+header(height=0 color="536870912" transparency="0" gradient.color="8421504" gradient.transparency="0" gradient.angle="0" brushmode="0" gradient.repetition.mode="0" gradient.repetition.count="0" gradient.repetition.length="100" gradient.focus="0" gradient.scale="100" gradient.spread="100" )
+summary(height=0 color="536870912" transparency="0" gradient.color="8421504" gradient.transparency="0" gradient.angle="0" brushmode="0" gradient.repetition.mode="0" gradient.repetition.count="0" gradient.repetition.length="100" gradient.focus="0" gradient.scale="100" gradient.spread="100" )
+footer(height=0 color="536870912" transparency="0" gradient.color="8421504" gradient.transparency="0" gradient.angle="0" brushmode="0" gradient.repetition.mode="0" gradient.repetition.count="0" gradient.repetition.length="100" gradient.focus="0" gradient.scale="100" gradient.spread="100" )
+detail(height=80 color="536870912" transparency="0" gradient.color="8421504" gradient.transparency="0" gradient.angle="0" brushmode="0" gradient.repetition.mode="0" gradient.repetition.count="0" gradient.repetition.length="100" gradient.focus="0" gradient.scale="100" gradient.spread="100" )
+table(column=(type=char(5) updatewhereclause=yes name=sname dbname="sName" )
+ column=(type=char(99) updatewhereclause=yes name=sdescribe dbname="sDescribe" )
+ retrieve="  SELECT '$$HEX3$$120441043504$$ENDHEX$$' as sName,'                                                                                                   ' as sDescribe
+	Union
+  Select '$$HEX2$$21042004$$ENDHEX$$0','$$HEX13$$1a0430043604340430044f042000410440043504340430042000$$ENDHEX$$'
+	Union
+  Select '$$HEX2$$21042004$$ENDHEX$$1','$$HEX20$$1f0435044004320430044f0420004104400435043404300420003c04350441044f04460430042000$$ENDHEX$$'
+	Union
+  Select '$$HEX2$$21042004$$ENDHEX$$2','$$HEX20$$120442043e04400430044f0420004104400435043404300420003c04350441044f04460430042000$$ENDHEX$$'
+	Union
+  Select '$$HEX2$$21042004$$ENDHEX$$3','$$HEX20$$22044004350442044c044f0420004104400435043404300420003c04350441044f04460430042000$$ENDHEX$$'
+	Union
+  Select '$$HEX2$$21042004$$ENDHEX$$4','$$HEX23$$270435044204320451044004420430044f0420004104400435043404300420003c04350441044f04460430042000$$ENDHEX$$'
+	Union
+  Select '$$HEX2$$21042004$$ENDHEX$$23','$$HEX29$$120442043e04400430044f0420003804200042044004350442044c044f0420004104400435043404300420003c04350441044f04460430042000$$ENDHEX$$'
+	Union
+  Select '$$HEX2$$21042004$$ENDHEX$$24','$$HEX32$$120442043e04400430044f04200038042000470435044204320451044004420430044f0420004104400435043404300420003c04350441044f04460430042000$$ENDHEX$$'
+	Union
+  Select '$$HEX2$$21042004$$ENDHEX$$34','$$HEX32$$22044004350442044c044f04200038042000470435044204320451044004420430044f0420004104400435043404300420003c04350441044f04460430042000$$ENDHEX$$'
+	Union
+  Select '$$HEX2$$21042004$$ENDHEX$$234','$$HEX6$$120442043e04400430044f04$$ENDHEX$$, $$HEX32$$42044004350442044c044f04200038042000470435044204320451044004420430044f0420004104400435043404300420003c04350441044f04460430042000$$ENDHEX$$'
+	Union
+  Select '$$HEX3$$1d0435044204$$ENDHEX$$','$$HEX53$$1a043e043c043804410441043804380420003f043e0420004d04420438043c042000310440043e043a043504400430043c0420003d043504200034043e043b0436043d044b0420003f043e043f0430043404300442044c042000320420003e0442044704350442042000$$ENDHEX$$'
+" )
+text(band=header alignment="2" text="Sname" border="0" color="33554432" x="14" y="8" height="52" width="206" html.valueishtml="0"  name=sname_t visible="1"  font.face="MS Sans Serif" font.height="-8" font.weight="400"  font.family="2" font.pitch="2" font.charset="204" background.mode="1" background.color="536870912" background.transparency="0" background.gradient.color="8421504" background.gradient.transparency="0" background.gradient.angle="0" background.brushmode="0" background.gradient.repetition.mode="0" background.gradient.repetition.count="0" background.gradient.repetition.length="100" background.gradient.focus="0" background.gradient.scale="100" background.gradient.spread="100" tooltip.backcolor="134217752" tooltip.delay.initial="0" tooltip.delay.visible="32000" tooltip.enabled="0" tooltip.hasclosebutton="0" tooltip.icon="0" tooltip.isbubble="0" tooltip.maxwidth="0" tooltip.textcolor="134217751" tooltip.transparency="0" transparency="0" )
+text(band=header alignment="2" text="Sdescribe" border="0" color="33554432" x="233" y="8" height="52" width="1659" html.valueishtml="0"  name=sdescribe_t visible="1"  font.face="MS Sans Serif" font.height="-8" font.weight="400"  font.family="2" font.pitch="2" font.charset="204" background.mode="1" background.color="536870912" background.transparency="0" background.gradient.color="8421504" background.gradient.transparency="0" background.gradient.angle="0" background.brushmode="0" background.gradient.repetition.mode="0" background.gradient.repetition.count="0" background.gradient.repetition.length="100" background.gradient.focus="0" background.gradient.scale="100" background.gradient.spread="100" tooltip.backcolor="134217752" tooltip.delay.initial="0" tooltip.delay.visible="32000" tooltip.enabled="0" tooltip.hasclosebutton="0" tooltip.icon="0" tooltip.isbubble="0" tooltip.maxwidth="0" tooltip.textcolor="134217751" tooltip.transparency="0" transparency="0" )
+column(band=detail id=1 alignment="0" tabsequence=32766 border="0" color="33554432" x="14" y="8" height="64" width="206" format="[general]" html.valueishtml="0"  name=sname visible="1" edit.limit=8 edit.case=any edit.focusrectangle=no edit.autoselect=yes edit.autohscroll=yes  font.face="MS Sans Serif" font.height="-8" font.weight="400"  font.family="2" font.pitch="2" font.charset="204" background.mode="1" background.color="536870912" background.transparency="0" background.gradient.color="8421504" background.gradient.transparency="0" background.gradient.angle="0" background.brushmode="0" background.gradient.repetition.mode="0" background.gradient.repetition.count="0" background.gradient.repetition.length="100" background.gradient.focus="0" background.gradient.scale="100" background.gradient.spread="100" tooltip.backcolor="134217752" tooltip.delay.initial="0" tooltip.delay.visible="32000" tooltip.enabled="0" tooltip.hasclosebutton="0" tooltip.icon="0" tooltip.isbubble="0" tooltip.maxwidth="0" tooltip.textcolor="134217751" tooltip.transparency="0" transparency="0" )
+column(band=detail id=2 alignment="0" tabsequence=32766 border="0" color="33554432" x="233" y="8" height="64" width="1659" format="[general]" html.valueishtml="0"  name=sdescribe visible="1" edit.limit=99 edit.case=any edit.focusrectangle=no edit.autoselect=yes edit.autohscroll=yes  font.face="MS Sans Serif" font.height="-8" font.weight="400"  font.family="2" font.pitch="2" font.charset="204" background.mode="1" background.color="536870912" background.transparency="0" background.gradient.color="8421504" background.gradient.transparency="0" background.gradient.angle="0" background.brushmode="0" background.gradient.repetition.mode="0" background.gradient.repetition.count="0" background.gradient.repetition.length="100" background.gradient.focus="0" background.gradient.scale="100" background.gradient.spread="100" tooltip.backcolor="134217752" tooltip.delay.initial="0" tooltip.delay.visible="32000" tooltip.enabled="0" tooltip.hasclosebutton="0" tooltip.icon="0" tooltip.isbubble="0" tooltip.maxwidth="0" tooltip.textcolor="134217751" tooltip.transparency="0" transparency="0" )
+htmltable(border="1" )
+htmlgen(clientevents="1" clientvalidation="1" clientcomputedfields="1" clientformatting="0" clientscriptable="0" generatejavascript="1" encodeselflinkargs="1" netscapelayers="0" pagingmethod=0 generatedddwframes="1" )
+xhtmlgen() cssgen(sessionspecific="0" )
+xmlgen(inline="0" )
+xsltgen()
+jsgen()
+export.xml(headgroups="1" includewhitespace="0" metadatatype=0 savemetadata=0 )
+import.xml()
+export.pdf(method=0 distill.custompostscript="0" xslfop.print="0" )
+export.xhtml()
+ 

@@ -1,0 +1,4 @@
+# Deprecated: перенесено на Python (Prod-GUI_STANDARD2.py)
+# Старое окно МОРДА2 переведено на Python/tkinter.
+# Запуск через bat-лаунчер: C:\AIS\AI\Prod\bin\Prod-GUI_STANDART2.bat
+# Для запуска старой версии используйте восстановление из архива.

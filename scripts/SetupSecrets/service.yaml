@@ -1,0 +1,24 @@
+name: Setup-Secrets
+kind: service
+status: active
+purpose: "WPF-утилита для безопасного управления секретами (EWS, Sybase, VSS, Jira, OpenCode, Confluence, Google API). Контракт СТАНДАРТ3 через DoKit. Заменяет install.ps1 (Bug-96)."
+languages:
+  - csharp
+entry_points:
+  - "C:\\AIS\\AI\\Service\\services\\Setup-Secrets\\SetupSecrets.csproj"
+launchers:
+  - "C:\\AIS\\AI\\Service\\services\\Setup-Secrets\\bin\\Release\\net6.0-windows\\Setup-Secrets.exe"
+canonical_path: "C:\\AIS\\AI\\Service\\services\\Setup-Secrets"
+docs:
+  - "C:\\AIS\\AI\\Service\\services\\Setup-Secrets\\README.md"
+specs:
+  - "C:\\AIS\\AI\\Service\\Specs\\Setup-Secrets\\service-spec.md"
+depends:
+  services: []
+  datastores: []
+standards:
+  - GOVT-02
+  - GOVT-13
+owner: не указан
+notes: "1.1 (21.10.2026): режим --autotest в песочнице, бэкапы .bak_ перед записью. Защита от перезаписи секретов автотестом."
+updated: 2026-10-21

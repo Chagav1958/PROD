@@ -22,6 +22,11 @@ namespace N4.Rudiment.Team
                                 string isProxy = "", string proxyTarget = "", string statusOverride = "")
         {
             InitializeComponent();
+            // СТАНДАРТ2 §4.1: овальные края безрамочного НЕпрозрачного окна —
+            // CreateRoundRectRgn + SetWindowRgn (регион окна) и отключение рамки DWM
+            // (DWMWA_NCRENDERING_POLICY = DWMNCRP_DISABLED). Повторный вызов безопасен.
+            N4.Standard2.Std2Chrome.Apply(this);
+
             HeaderText.Text = $"Редактирование объекта: {name}";
             TbName.Text = name;
             CbApproved.IsChecked = approved;

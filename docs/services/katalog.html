@@ -248,7 +248,15 @@ doc(                        -- документ (md/html/pdf/docx/chm) — бы�
 
   archive_reason,           -- ПОЧЕМУ убран из актуальных (текстом, для пользователя)
 
-  source_kind, size_bytes)
+  source_kind, size_bytes,
+
+  body)                     -- тело документа (KATALOG-FULLTEXT): текст, извлечённый
+
+                             -- TextExtractor (html/md/pdf/docx/xlsx/xls/doc/txt),
+
+                             -- обрезанный до лимита bodyLimit (по умолчанию 100 000
+
+                             -- символов); индексируется в doc_fts (колонка body)
 
 doc_group(                  -- агрегат для GUI: одна карточка = одна строка
 
@@ -322,14 +330,19 @@ doc_group(                  -- агрегат для GUI: одна карточ�
 <h2>8. Обновление каталога (команда)</h2>
 <br>
 <p>- <strong>WPF:</strong> кнопка &#171;Обновить&#187; / F5 → асинхронное сканирование (прогресс-бар), затем перезаполнение таблиц.</p>
-<p>- <strong>CLI:</strong> <code>katalog.exe update [--full]</code> (по умолчанию инкрементально по <code>last_modified</code>/<code>exists</code>).</p>
+<p>- <strong>CLI:</strong> <code>katalog.exe update [--full] [--body-limit N]</code> (по умолчанию инкрементально по <code>last_modified</code>/<code>exists</code>).</p>
+<p>- <strong><code>--body-limit N</code></strong> (KATALOG-FULLTEXT, R4): лимит символов тела документа в колонке</p>
+<p>  <code>doc.body</code> (по умолчанию 100 000; значение сохраняется в <code>settings.json</code> → <code>bodyLimit</code>).</p>
 <p>- <strong>Пересчёт — только по явной команде/кнопке.</strong> Автоматический фоновый пересчёт по таймеру НЕ предусмотрен (решено 23.09.2026).</p>
 <p>- <strong>Инкрементальный алгоритм:</strong> пройти дерево → для каждой сущности/артефакта сравнить с <code>catalog.db</code> →</p>
 <p>  - новый путь → INSERT;</p>
 <p>  - пропавший путь → DELETE (или пометить <code>exists_flag=0</code>);</p>
 <p>  - изменившийся → UPDATE;</p>
 <p>  - итог в <code>scan_run</code> (добавлено/удалено/изменено).</p>
-<p>- <strong>Полное пересканирование</strong> (<code>--full</code>) — пересборка с нуля.</p>
+<p>- <strong>Полное пересканирование</strong> (<code>--full</code>) — пересборка с нуля. Если файл <code>catalog.db</code> занят</p>
+<p>  другим процессом (MCP-сервис каталога / открытый WPF) — вместо сбоя выполняется полная</p>
+<p>  очистка содержимого через SQLite (схема сохраняется, <code>VACUUM</code> освобождает место, данные</p>
+<p>  наполняются заново).</p>
 <br>
 <p>---</p>
 <br>
@@ -539,5 +552,38 @@ katalog redesc [--limit N]         # перечитать заголовки и 
 <h2>15. Принятые решения</h2>
 <br>
 <table><tr><th>#</th><th>Вопрос</th><th>Решение</th></tr><tr><td>1</td><td>Пересчёт каталога</td><td>Только по кнопке/команде (<code>KATALOG -Update</code> / F5). Фонового авто-пересчёта по таймеру нет.</td></tr><tr><td>2</td><td>MCP-серверы</td><td>Отдельный тип <code>mcp-server</code>, группа &#171;Интеграции / MCP-серверы&#187;. Не относятся к &#171;Сервисам&#187; (запуск не двойным кликом, а через <code>opencode.jsonc</code>/<code>.mcp.json</code>).</td></tr><tr><td>3</td><td>Источник цели/параметров</td><td>Гибрид: авто-скан (существование/пути/состояние) + курируемый sidecar <code>data/overrides.json</code>; разовый импорт из <code>services_catalog.md</code>/<code>docs/services/*.md</code>; <code>services_catalog.md</code> далее генерируется.</td></tr><tr><td>4</td><td>Нераспознанные сущности (<code>raw</code>)</td><td>Вкладка &#171;На разбор&#187; + ручная пометка (сохраняется в <code>overrides.json</code>); лёгкие эвристики (<code>SYBASE-*</code>/<code>SUPRT-*</code> → артефакт задачи, <code>Download</code>/<code>Temp</code>/<code>Logs</code> → <code>temp</code>).</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>16. Полный текст документов (KATALOG-FULLTEXT, 19.10.2026)</h2>
+<br>
+<p>Поиск ищет <strong>по телу документа</strong>, а не только по заголовку и описанию — так же, как</p>
+<p>Confluence. Спека: <code>C:\AIS\AI\Prod\openspec\changes\KATALOG-FULLTEXT\spec.md</code>.</p>
+<br>
+<h3>16.1 Что изменилось</h3>
+<br>
+<table><tr><th>Объект</th><th>Изменение</th></tr><tr><td><code>doc.body</code></td><td>новая колонка: текст документа, обрезанный до <code>bodyLimit</code> (100 000 символов)</td></tr><tr><td><code>doc_fts</code></td><td>пересоздан как <code>fts5(key, title, description, body)</code>; триггеры переносят тело; snippet берётся из body</td></tr><tr><td><code>Katalog.Core\TextExtractor.cs</code></td><td>извлечение текста: html/htm/xhtml (снятие тегов), md/txt/csv (умный декодер), pdf (эвристика по потокам), docx/xlsx/xlsm (ZipArchive + XmlReader), xls/doc (грубое извлечение) — без внешних библиотек</td></tr><tr><td><code>Scanner.AddFile</code></td><td>при сканировании заполняет <code>Doc.Body</code> (кроме шума, страниц CHM и <code>.chm</code>)</td></tr><tr><td><code>Db.DocText</code></td><td>текст для эмбеддинга дополнен телом — семантический поиск работает по содержимому (R7)</td></tr><tr><td><code>ContextSearch.CodeExt</code></td><td>добавлены <code>.html</code>, <code>.htm</code>, <code>.xhtml</code> — живой поиск (<code>context --all</code>) обходит и wiki-страницы (R8)</td></tr><tr><td><code>DescriptionCache</code></td><td>заголовок Confluence-HTML: <code>&lt;h1&gt;</code> → <code>&lt;title&gt;</code> → <code>og:title</code> → хлебные крошки → первый осмысленный абзац; версия кэша v16 (R9)</td></tr><tr><td><code>Db.FtsAttempts</code> / <code>SearchLike</code></td><td>запросы с <code>_</code> (например <code>tur_risk</code>) — сначала точная фраза &#171;&quot;tur risk&quot;&#187;, затем FTS-попытки, затем <code>LIKE</code> по title/description/body (R10)</td></tr></table>
+<br>
+<h3>16.2 Как устроено</h3>
+<br>
+<p>- <strong>Извлечение текста</strong> — <code>TextExtractor.Extract(path)</code>: расширение файла определяет</p>
+<p>  ветку; результат нормализуется (пробелы) и обрезается до <code>bodyLimit</code>. Ошибки чтения</p>
+<p>  дают пустое тело — поиск работает как раньше (совместимость, R11).</p>
+<p>- <strong>Запись</strong> — тело пишется в <code>doc.body</code> при INSERT/UPDATE, триггеры <code>doc_fts_*</code></p>
+<p>  переносят его в полнотекстовый индекс. Повторный <code>update</code> без изменений файлов тело</p>
+<p>  не перечитывает (инкрементальность, S6).</p>
+<p>- <strong>Миграция старых баз</strong> — <code>Db.MigrateDocFts()</code>: если у существующей <code>doc_fts</code> нет</p>
+<p>  колонки <code>body</code>, таблица и триггеры <strong>удаляются и создаются заново</strong> с переиндексацией</p>
+<p>  из <code>doc</code> (<code>CREATE TRIGGER IF NOT EXISTS</code> старые триггеры не обновляет — ловушка спеки).</p>
+<p>- <strong>Ограничение объёма (R12)</strong> — <code>bodyLimit</code> защищает от гигантских HTML; рост <code>catalog.db</code></p>
+<p>  при приёмке 19.10.2026: 190 МБ → 389 МБ (+199 МБ, в пределах порога +1,5 ГБ).</p>
+<br>
+<h3>16.3 Результаты приёмки (19.10.2026)</h3>
+<br>
+<p>- <code>katalog search &quot;tur_risk&quot;</code> находит wiki-страницы по телу (было 0 результатов), в том</p>
+<p>  числе <code>data\wiki\966532453.html</code> и <code>wiki_pages\966532453__Таблицы_для_TIM.html</code>.</p>
+<p>- <code>katalog context &quot;tur_risk&quot; --all</code> находит и индексные документы, и живые <code>.html</code>-файлы.</p>
+<p>- Осмысленные заголовки wiki-доков: было 6–8%, стало 49%.</p>
+<p>- Тела заполнены у 4 394 документов из 51 216 (73,5 млн символов; максимум 100 000 — лимит работает).</p>
 <br>
 </body></html>

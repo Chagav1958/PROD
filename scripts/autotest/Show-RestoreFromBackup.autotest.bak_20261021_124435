@@ -1,0 +1,52 @@
+# Автотест Show-RestoreFromBackup (СТАНДАРТ3)
+# 3 этапа: открытие -> новая функциональность -> регрессия
+
+# === ЭТАП 1: ОТКРЫТИЕ ===
+log === STAGE 1: OPENING ===
+assert_visible dgFiles
+assert_visible txtSearch
+assert_visible lblSummary
+assert_visible pbRestore
+assert_visible btnRestoreMissing
+assert_visible btnRestoreAll
+assert_visible btnCancel
+assert_visible btnMinimize
+assert_visible btnMaximize
+assert_visible btnCloseTitle
+assert_rows 39
+assert_text lblSummary=Всего: 39 | Отсутствует: 4 | Восстановлено: 0
+log Window opened, all elements visible
+
+# === ЭТАП 2: НОВАЯ ФУНКЦИОНАЛЬНОСТЬ (поиск/фильтр, восстановление) ===
+log === STAGE 2: NEW FUNCTIONALITY ===
+set_search bin
+wait 100
+assert_rows 6
+assert_text txtSearch=bin
+log Filter by 'bin' applied
+
+set_search .ps1
+wait 100
+assert_rows 26
+assert_text txtSearch=.ps1
+log Filter by '.ps1' applied
+
+set_search 
+wait 100
+assert_rows 39
+assert_text txtSearch=
+log Filter cleared
+
+click restore_missing
+wait 1500
+assert_log INFO=Restore complete
+assert_text lblSummary=Всего: 39 | Отсутствует: 0 | Восстановлено: 4
+log Restore missing completed
+
+# === ЭТАП 3: РЕГРЕССИЯ (базовые функции) ===
+log === STAGE 3: REGRESSION ===
+click cancel
+wait 200
+log Regression: close button works
+
+assert_exit 0

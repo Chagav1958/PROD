@@ -1,0 +1,167 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "disabled_providers": ["anthropic"],
+  // AI-AGENTS П2 (23.09.2026): инструментальный запрет .ps1 — текстовое правило
+  // «НЕ СОЗДАВАТЬ .ps1» (KES удаляет PowerShell-скрипты) подкреплено отказом
+  // платформы: write/edit/patch не смогут создать или править *.ps1 ни в одном проекте.
+  "permissions": [
+    { "action": "edit", "resource": "*.ps1", "effect": "deny" }
+  ],
+  "provider": {
+    "google": {
+      "options": {
+        "apiKey": "{file:~/.ais-secrets/opencode/google_api_key.txt}"
+      },
+      "blacklist": [
+        "gemini-3.1-pro-preview-customtools",
+        "gemini-3.1-flash-lite-image",
+        "gemini-2.5-flash-image",
+        "gemini-3-pro-image",
+        "gemini-3.1-pro-preview",
+        "gemini-2.5-computer-use-preview-10-2025",
+        "gemini-3.1-flash-live-preview",
+        "gemini-2.5-pro-preview-tts",
+        "gemini-3.1-flash-lite-preview",
+        "gemini-2.5-flash-preview-tts",
+        "gemini-embedding-001",
+        "gemini-3.1-flash-image",
+        "gemini-3-pro-image-preview",
+        "gemini-3.1-flash-tts-preview",
+        "gemma-4-31b-it",
+        "gemma-4-26b-a4b-it",
+        "gemini-embedding-2",
+        "gemini-3.5-live-translate-preview",
+        "gemini-2.5-pro",
+        "gemini-3.1-flash-image-preview",
+        "gemini-omni-flash-preview"
+      ]
+    },
+    "opencode": {
+      "whitelist": [
+        "deepseek-v4-pro",
+        "deepseek-v4-flash",
+        "deepseek-v4.1-flash",
+        "deepseek-v4-flash-vision-exp",
+        "kimi-k3",
+        "kimi-k2.6",
+        "glm-5.3",
+        "glm-5.2",
+        "glm-5.1",
+        "glm-5.3-flash",
+        "minimax-m3",
+        "minimax-m2.7",
+        "qwen3.8-flash",
+        "mimo-v2.6-flash-free",
+        "mimo-v2.5-free",
+        "ling-3.0-flash-fin-free",
+        "nemotron-3.5-lightning-free",
+        "nemotron-3-ultra-free",
+        "big-pickle"
+      ]
+    },
+    "opencode-go": {
+      "whitelist": [
+        "deepseek-v4-flash",
+        "deepseek-v4.1-flash",
+        "deepseek-v4-pro",
+        "glm-5.3-flash",
+        "glm-5.3",
+        "glm-5.2",
+        "glm-5.1",
+        "kimi-k2.6",
+        "kimi-k2.7-code",
+        "kimi-k3",
+        "minimax-m3",
+        "mimo-v2.6-flash",
+        "mimo-v2.5",
+        "qwen3.8-flash",
+        "qwen3.7-max",
+        "qwen3.7-plus",
+        "qwen3.6-plus",
+        "longcat-2.0",
+        "hy3",
+        "hy4-preview"
+      ]
+    }
+  },
+  "model": "opencode/deepseek-v4-pro",
+  "small_model": "opencode/deepseek-v4-flash",
+  "mcp": {
+    "atlassian": {
+      "type": "local",
+      "command": ["C:\\AIS\\AI\\atlassian-mcp\\.venv\\Scripts\\mcp-atlassian.exe"],
+      "enabled": true,
+      "environment": {
+        "JIRA_URL": "https://mytask.renins.com",
+        "JIRA_PERSONAL_TOKEN": "{file:~/.ais-secrets/opencode/jira_token.txt}",
+        "CONFLUENCE_URL": "https://wiki.renins.com",
+        "CONFLUENCE_PERSONAL_TOKEN": "",
+        "CONFLUENCE_USERNAME": "vchaga",
+        "CONFLUENCE_API_TOKEN": "{file:~/.ais-secrets/opencode/confluence_password.txt}",
+        "READ_ONLY_MODE": "true",
+        "ENABLED_TOOLS": "confluence_search,confluence_get_page,jira_search,jira_get_issue"
+      }
+    },
+    "sybase-docs": {
+      "type": "local",
+      "command": ["C:\\AIS\\AI\\sybase-docs-mcp\\venv\\Scripts\\python.exe", "-m", "sybase_mcp.server"],
+      "enabled": true,
+      "cwd": "C:\\AIS\\AI\\sybase-docs-mcp",
+      "environment": {
+        "DOCS_ROOT": "C:\\AIS\\AI\\sybase-docs-mcp",
+        "SYBOOKS_DB_PATH": "C:\\AIS\\AI\\SyBooks\\sybooks.db",
+        "PYTHONUNBUFFERED": "1"
+      }
+    },
+    "rules-mcp": {
+      "type": "local",
+      "command": ["C:\\AIS\\AI\\sybase-docs-mcp\\venv\\Scripts\\python.exe", "C:\\AIS\\AI\\rules-mcp\\run.py"],
+      "enabled": true
+    },
+    "ais-objects": {
+      "type": "local",
+      "command": ["C:\\AIS\\AI\\Prod\\scripts\\ais_objects_mcp\\.venv\\Scripts\\python.exe", "C:\\AIS\\AI\\Prod\\scripts\\ais_objects_mcp\\server.py"],
+      "enabled": true
+    },
+    "ais-catalog": {
+      "type": "local",
+      "command": ["C:\\AIS\\AI\\Prod\\scripts\\ais_catalog_mcp\\.venv\\Scripts\\python.exe", "C:\\AIS\\AI\\Prod\\scripts\\ais_catalog_mcp\\server.py"],
+      "enabled": true
+    },
+    "opencode-mcp": {
+      "type": "local",
+      "command": ["C:\\AIS\\AI\\Prod\\scripts\\opencode_mcp\\.venv\\Scripts\\python.exe", "C:\\AIS\\AI\\Prod\\scripts\\opencode_mcp\\server.py"],
+      "enabled": true
+    },
+    "ai-agents": {
+      "type": "local",
+      "command": ["C:\\AIS\\AI\\sybase-docs-mcp\\venv\\Scripts\\python.exe", "C:\\AIS\\AI\\Prod\\scripts\\aiagents_mcp\\run.py"],
+      "enabled": true
+    },
+    "ews": {
+      "type": "local",
+      "command": ["C:\\AIS\\AI\\Prod\\ews-mcp\\.venv\\Scripts\\python.exe", "C:\\AIS\\AI\\Prod\\ews-mcp\\run_server.py"],
+      "cwd": "C:\\AIS\\AI\\Prod\\ews-mcp",
+      "environment": {
+        "EWS_AUTH_TYPE": "ntlm",
+        "EWS_INSECURE_SKIP_VERIFY": "true",
+        "TIMEZONE": "Europe/Moscow",
+        "MCP_TRANSPORT": "stdio"
+      },
+      "enabled": true,
+      "timeout": 120000
+    },
+    "konflikt": {
+      "type": "local",
+      "command": ["C:\\Program Files\\Python312\\python.exe", "C:\\AIS\\AI\\Konflikt\\mcp_server.py"],
+      "cwd": "C:\\AIS\\AI\\Konflikt",
+      "enabled": true
+    }
+  },
+  "lsp": {
+    "pb_lsp": {
+      "command": ["C:\\AIS\\AI\\PB_LSP\\bin\\LspProxy.exe", "--pipe"],
+      "extensions": [".srw", ".sru", ".srd", ".srf", ".srm", ".srs", ".sql"]
+    }
+  }
+}

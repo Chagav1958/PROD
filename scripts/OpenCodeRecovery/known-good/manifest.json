@@ -1,0 +1,8 @@
+{
+  "captured": "2026-10-19 20:23:54",
+  "files": [
+    { "name": "opencode.global.jsonc", "target": "C:\\Users\\vchaga\\.config\\opencode\\opencode.jsonc", "sha256": "31430D3284D458D87EAF52BCC6898005A62FEC6DD6AB4B6A8660EBAE2BD0A522" },
+    { "name": "opencode.prod.copy.jsonc", "target": "C:\\AIS\\AI\\Prod\\.config\\opencode\\opencode.jsonc", "sha256": "31430D3284D458D87EAF52BCC6898005A62FEC6DD6AB4B6A8660EBAE2BD0A522" },
+    { "name": "opencode.prod.jsonc", "target": "C:\\AIS\\AI\\Prod\\opencode.jsonc", "sha256": "2E07965379BEFE1E7D41BB5D365597927AFFDA4095C6D13F2105FA2CB3CF71E5" }
+  ]
+}

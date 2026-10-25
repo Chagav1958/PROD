@@ -1,0 +1,157 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>show-taskplan</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>Show-TaskPlan — Лаунчер TaskPlan GUI (СТАНДАРТ3)</h1>
+<br>
+<p><strong>Версия:</strong> 1.0.0 (2026-10-20, STANDART3)</p>
+<p><strong>Короткое имя:</strong> <code>TASKPL</code></p>
+<p><strong>Задача:</strong> TASKPLAN-001</p>
+<p><strong>Исполняемый файл:</strong> <code>C:\AIS\AI\Prod\scripts\Show-TaskPlan.exe</code></p>
+<p><strong>Исходный код:</strong> <code>C:\AIS\AI\Prod\scripts\Show-TaskPlan-CS\</code></p>
+<br>
+<p>---</p>
+<br>
+<h2>Назначение</h2>
+<br>
+<p>Show-TaskPlan — это C# WPF диалоговое окно (ДО), служащее лаунчером для основного интерфейса TaskPlan (<code>Show-TaskPlanGUI.pyw</code>). Окно отображает статус запуска и предоставляет кнопки &#171;Запустить&#187; и &#171;Отмена&#187;.</p>
+<br>
+<p>Является частью проекта <strong>TaskPlan</strong> (планировщик задач с 4 вкладками: &#171;Список задач&#187;, &#171;Управление&#187;, &#171;Тесты&#187;, &#171;Импорт из TASK&#187;).</p>
+<br>
+<p>---</p>
+<br>
+<h2>Контракт командной строки (СТАНДАРТ3, GOVT-02 §3)</h2>
+<br>
+<table><tr><th>Флаг</th><th>Назначение</th></tr><tr><td><code>--version</code></td><td>Вывести версию и дату сборки (окно не открывается)</td></tr><tr><td><code>-h</code> / <code>--help</code></td><td>Вывести справку (окно не открывается)</td></tr><tr><td><code>--selftest</code></td><td>Проверить себя: окно строится, все элементы на месте (окно не показывается, код возврата 0/4)</td></tr><tr><td><code>--autotest &lt;файл&gt;</code></td><td>Прогон сценария автотеста с проверками</td></tr><tr><td><code>--journal-dir &lt;каталог&gt;</code></td><td>Переопределить каталог журналов (по умолчанию <code>C:\AIS\AI\Prod\logs\do\Show-TaskPlan\</code>)</td></tr><tr><td><code>--json</code></td><td>Машиночитаемый вывод (JSON Lines) для ОБР</td></tr><tr><td><code>--quiet</code></td><td>Не показывать окно (только логи)</td></tr><tr><td><code>--no-topmost</code></td><td>Не поднимать окно поверх остальных (для автотестов)</td></tr></table>
+<br>
+<h3>Коды возврата</h3>
+<br>
+<table><tr><th>Код</th><th>Значение</th></tr><tr><td>0</td><td>Успех</td></tr><tr><td>1</td><td>Ошибка выполнения (в т.ч. провал проверки автотеста)</td></tr><tr><td>2</td><td>Ошибка аргументов</td></tr><tr><td>3</td><td>Отказ (сработал guard)</td></tr><tr><td>4</td><td>Не прошёл <code>--selftest</code></td></tr><tr><td>5</td><td>Таймаут</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>Технический журнал (СТАНДАРТ3 §5)</h2>
+<br>
+<p><strong>Каталог:</strong> <code>C:\AIS\AI\Prod\logs\do\Show-TaskPlan\</code></p>
+<p><strong>Файл:</strong> <code>tech_journal_&lt;ГГГГММДД&gt;_&lt;ЧЧММСС&gt;.log</code></p>
+<p><strong>Формат:</strong> <code>[ЧЧ:ММ:СС.ммм] [УРОВЕНЬ] сообщение</code></p>
+<p><strong>Уровни:</strong> <code>DEBUG</code>, <code>INFO</code>, <code>CLICK</code>, <code>AUTOTEST</code>, <code>WARN</code>, <code>ERROR</code></p>
+<p><strong>Ротация:</strong> последние 5 файлов (файлы закрываются перед удалением)</p>
+<p><strong>JSON Lines:</strong> при флаге <code>--json</code> дублируется в <code>tech_journal_&lt;штамп&gt;.jsonl</code></p>
+<p><strong>Секреты:</strong> пароли маскируются как <code>pwd=***</code></p>
+<br>
+<h3>Обязательные записи при запуске</h3>
+<br>
+<p>1. <code>Window constructed</code></p>
+<p>2. <code>EXE path: &lt;AppContext.BaseDirectory&gt;</code></p>
+<p>3. <code>Args: &lt;полная командная строка&gt;</code></p>
+<p>4. <code>Loaded &lt;N&gt; rows</code> (если применимо)</p>
+<p>5. <code>Journal: &lt;путь к файлу журнала&gt;</code></p>
+<br>
+<p>---</p>
+<br>
+<h2>Автотест с проверками (СТАНДАРТ3 §4)</h2>
+<br>
+<p><strong>Сценарий:</strong> <code>C:\AIS\AI\Prod\scripts\autotest\Show-TaskPlan.autotest</code></p>
+<p><strong>Трасса:</strong> <code>autotest_trace.json</code> (в каталоге журнала)</p>
+<br>
+<h3>Команды</h3>
+<p>- <code>log &lt;текст&gt;</code> — запись в журнал</p>
+<p>- <code>wait &lt;мс&gt;</code> — пауза</p>
+<p>- <code>click &lt;start|cancel|min|max|close&gt;</code> — клик по кнопке</p>
+<p>- <code>resize &lt;W&gt;,&lt;H&gt;</code> — изменение размера окна</p>
+<p>- <code>close</code> — закрытие окна</p>
+<br>
+<h3>Ассерты</h3>
+<p>- <code>assert_visible &lt;имя&gt;</code> — элемент виден</p>
+<p>- <code>assert_text &lt;имя&gt;=&lt;значение&gt;</code> — текст элемента</p>
+<p>- <code>assert_log &lt;УРОВЕНЬ&gt;=&lt;подстрока&gt;</code> — запись в журнале</p>
+<p>- <code>assert_file &lt;путь&gt;</code> — файл существует</p>
+<p>- <code>assert_exit &lt;код&gt;</code> — ожидаемый код возврата</p>
+<br>
+<h3>3 этапа (по GOVT-02)</h3>
+<p>1. <strong>Открытие</strong> — проверка построения окна, элементов, журнала</p>
+<p>2. <strong>Новая функциональность</strong> — проверка специфичных функций (клики, статус)</p>
+<p>3. <strong>Регрессия</strong> — базовые функции не сломаны (resize, кнопки, файл exe)</p>
+<br>
+<p>---</p>
+<br>
+<h2>Сборка</h2>
+<br>
+<pre>
+# Перед сборкой закрыть запущенный exe
+
+Get-Process Show-TaskPlan -ErrorAction SilentlyContinue | Stop-Process -Force
+
+Start-Sleep -Milliseconds 400
+
+
+
+# Сборка single-file
+
+dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true
+
+</pre>
+<br>
+<p><strong>Результат:</strong> <code>bin\Release\net6.0-windows\win-x64\publish\Show-TaskPlan.exe</code></p>
+<p><strong>Установка:</strong> копировать в <code>C:\AIS\AI\Prod\scripts\Show-TaskPlan.exe</code> (старый сохранить как <code>.bak_&lt;дата&gt;</code>)</p>
+<br>
+<p>---</p>
+<br>
+<h2>Дизайн (СТАНДАРТ2)</h2>
+<br>
+<p>- Цвет фона: <code>#E8ECF0</code></p>
+<p>- Заголовок: градиент <code>#807080B0</code>, закругление 17,17,0,0</p>
+<p>- Окно: <code>AllowsTransparency=True</code>, <code>WindowStyle=None</code>, <code>CornerRadius=18</code></p>
+<p>- Кнопки: овальные 3D (Glossy3DButton / Glossy3DButtonCancel)</p>
+<p>- Тень: <code>DropShadowEffect Color=&quot;#404040&quot; Direction=&quot;270&quot; ShadowDepth=&quot;4&quot; BlurRadius=&quot;10&quot; Opacity=&quot;0.5&quot;</code></p>
+<p>- Шрифт: Segoe UI</p>
+<br>
+<p>---</p>
+<br>
+<h2>Примеры использования</h2>
+<br>
+<pre>
+# Проверка контракта (окно не открывается)
+
+Show-TaskPlan.exe --version
+
+Show-TaskPlan.exe --help
+
+Show-TaskPlan.exe --selftest
+
+
+
+# Прогон автотеста
+
+Show-TaskPlan.exe --autotest &quot;C:\AIS\AI\Prod\scripts\autotest\Show-TaskPlan.autotest&quot;
+
+
+
+# С JSON выводом для ОБР
+
+Show-TaskPlan.exe --autotest &quot;...&quot; --json --journal-dir &quot;C:\Temp\logs&quot;
+
+
+
+# Машинная приёмка (DoKit)
+
+python C:\AIS\AI\Service\services\DoKit\docheck.py --name Show-TaskPlan --run
+
+</pre>
+<br>
+<p>---</p>
+<br>
+<h2>Связанные артефакты</h2>
+<br>
+<table><tr><th>Артефакт</th><th>Путь</th></tr><tr><td>Исходный код</td><td><code>C:\AIS\AI\Prod\scripts\Show-TaskPlan-CS\</code></td></tr><tr><td>Сценарий автотеста</td><td><code>C:\AIS\AI\Prod\scripts\autotest\Show-TaskPlan.autotest</code></td></tr><tr><td>Журналы</td><td><code>C:\AIS\AI\Prod\logs\do\Show-TaskPlan\</code></td></tr><tr><td>Документация (md)</td><td><code>C:\AIS\AI\Prod\docs\services\Show-TaskPlan.md</code></td></tr><tr><td>Документация (html)</td><td><code>C:\AIS\AI\Prod\docs\services\Show-TaskPlan.html</code></td></tr><tr><td>Документация (pdf)</td><td><code>C:\AIS\AI\Prod\docs\services\Show-TaskPlan.pdf</code></td></tr><tr><td>Карта ДО</td><td><code>C:\AIS\AI\Prod\docs\do-file-mapping.md</code> (короткое имя <code>TASKPL</code>)</td></tr><tr><td>Исполняемый файл</td><td><code>C:\AIS\AI\Prod\scripts\Show-TaskPlan.exe</code></td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>История изменений</h2>
+<br>
+<table><tr><th>Дата</th><th>Версия</th><th>Изменения</th></tr><tr><td>2026-10-20</td><td>1.0.0</td><td>Перевод на контракт СТАНДАРТ3 (GOVT-02): CLI контракт, журнал, автотест с проверками, документация тройного формата</td></tr></table>
+</body></html>

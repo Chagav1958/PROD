@@ -1,5 +1,22 @@
 {
   "version": "2026-09-29",
+  "DomainSegments": {
+    "Personal": [
+      "Prod/services",
+      "Prod/docs",
+      "Prod/scripts",
+      "Prod/bin"
+    ],
+    "Corporate": [
+      "Prod/NEXT/NEXT4/data"
+    ],
+    "External": [
+      "External"
+    ],
+    "Shared": [
+      "Prod/services"
+    ]
+  },
   "maxDocsPerEntity": 0,
   "archiveSegments": [
     "archives",
@@ -37,7 +54,6 @@
     "dist",
     "build",
     "obj",
-    "bin",
     "exports",
     "scratch",
     "test output",
@@ -80,7 +96,9 @@
     "Prod\\services",
     "Service",
     "wiki",
-    "SyBooks\\PROJECTS"
+    "SyBooks\\PROJECTS",
+    "Common",
+    "Konflikt"
   ],
   "stopListExtensions": [
     ".exe",
@@ -373,7 +391,10 @@
     "C:\\AIS\\AI\\Prod\\docs",
     "C:\\AIS\\AI\\Problem",
     "C:\\AIS\\AI\\docs",
-    "C:\\AIS\\AI\\SyBooks"
+    "C:\\AIS\\AI\\SyBooks",
+    "C:\\AIS\\AI\\Common",
+    "C:\\AIS\\AI\\Konflikt",
+    "C:\\AIS\\AI\\mcp-proxy"
   ],
   "protectedRootsUser": [],
   "recentProtectDays": 14,
@@ -414,5 +435,11 @@
     ".vs",
     "packages",
     "publish"
-  ]
+  ],
+  "roots": [
+    "C:\\AIS\\AI\\Prod",
+    "C:\\AIS\\AI\\Service",
+    "C:\\AIS\\AI\\Common"
+  ],
+  "_govt": "GOVT-12/13: Common и Konflikt защищены от очистки и переноса; roots — список корней сканирования (KATALOG-SERVICE-REGISTRY R11)"
 }

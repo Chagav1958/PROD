@@ -8,7 +8,8 @@
     [switch]$ShowHistory,
     [switch]$SearchMode,
     [switch]$Automated,
-    [switch]$AutomatedTest
+    [switch]$AutomatedTest,
+    [switch]$Affected
 )
 
 . "C:\AIS\AI\Prod\scripts\Set-MetroTheme.ps1"
@@ -30,7 +31,15 @@ if ($TaskName -and -not $VssPath -and $Automated) {
         $found = Get-ChildItem $releaseRoot -Directory | Where-Object { $_.Name -like "$TaskName*" } | Select-Object -First 1
         if ($found) { $taskPath = $found.FullName } else { Write-Host "###VSS_ERROR###Папка задачи не найдена: $TaskName"; exit 1 }
     }
-    $allDirs = Get-ChildItem $taskPath -Directory | Where-Object { $_.Name -match '^(Ready_|Test_|Git_)' -and $_.Name -ne 'Ready_' } | Sort-Object Name -Descending
+    if ($Affected) {
+        $allDirs = Get-ChildItem $taskPath -Directory | Where-Object { $_.Name -match '^(Ready_|Test_|Git_)' -and $_.Name -ne 'Ready_' } | Sort-Object Name -Descending
+    } else {
+        $allDirs = @()
+        $tDir = Get-ChildItem $taskPath -Directory | Where-Object { $_.Name -match '^Test_' } | Sort-Object Name -Descending | Select-Object -First 1
+        $gDir = Get-ChildItem $taskPath -Directory | Where-Object { $_.Name -match '^Git_' } | Sort-Object Name -Descending | Select-Object -First 1
+        if ($tDir) { $allDirs += $tDir }
+        if ($gDir) { $allDirs += $gDir }
+    }
     if ($allDirs.Count -eq 0) { Write-Host "###VSS_ERROR###Нет папок Ready_*/Test_*/Git_* в задаче $TaskName"; exit 1 }
     $firstObj = $null
     foreach ($d in $allDirs) {
@@ -76,7 +85,15 @@ if ($TaskName) {
         $found = Get-ChildItem $releaseRoot -Directory | Where-Object { $_.Name -like "$TaskName*" } | Select-Object -First 1
         if ($found) { $taskPath = $found.FullName } else { [System.Windows.MessageBox]::Show("Папка задачи не найдена: $TaskName", "Ошибка", "OK", "Error"); exit }
     }
-    $allDirs = Get-ChildItem $taskPath -Directory | Where-Object { $_.Name -match '^(Ready_|Test_|Git_)' -and $_.Name -ne 'Ready_' } | Sort-Object Name -Descending
+    if ($Affected) {
+        $allDirs = Get-ChildItem $taskPath -Directory | Where-Object { $_.Name -match '^(Ready_|Test_|Git_)' -and $_.Name -ne 'Ready_' } | Sort-Object Name -Descending
+    } else {
+        $allDirs = @()
+        $tDir = Get-ChildItem $taskPath -Directory | Where-Object { $_.Name -match '^Test_' } | Sort-Object Name -Descending | Select-Object -First 1
+        $gDir = Get-ChildItem $taskPath -Directory | Where-Object { $_.Name -match '^Git_' } | Sort-Object Name -Descending | Select-Object -First 1
+        if ($tDir) { $allDirs += $tDir }
+        if ($gDir) { $allDirs += $gDir }
+    }
     if ($allDirs.Count -eq 0) { [System.Windows.MessageBox]::Show("Нет папок Ready_*/Test_*/Git_* в задаче $TaskName", "Ошибка", "OK", "Error"); exit }
     $pbMap = @{}; 
     foreach ($d in $allDirs) {

@@ -1,0 +1,40 @@
+﻿# Автотест Show-Report-Launcher (СТАНДАРТ3, GOVT-02 §4)
+# Запуск: Show-Report-Launcher.exe --autotest "C:\AIS\AI\Prod\scripts\autotest\Show-Report-Launcher.autotest" [--journal-dir <каталог>]
+
+# --- ЭТАП 1: тест открытия -------------------------------------------------
+log проверка открытия
+wait 300
+assert_log INFO=Window constructed
+assert_log INFO=EXE path
+assert_log INFO=Args
+assert_visible btnOpen
+assert_visible btnCancel
+assert_visible cmbTask
+
+# --- ЭТАП 2: функциональность (выбор задачи и запуск) ---------------------
+log проверка списка задач
+assert_rows 5
+log выбираем первую задачу из списка (индекс 0)
+select 0
+wait 200
+assert_log AUTOTEST=select: index=0
+click open
+wait 500
+assert_log CLICK=open
+
+# --- ЭТАП 3: регрессия (базовые элементы) ---------------------------------
+log регрессия: проверка кнопок управления окном
+click min
+wait 200
+click max
+wait 200
+click max
+wait 200
+log автотест завершится после assert_exit
+assert_exit 0
+
+# Доступные команды:
+#   log <текст> | wait <мс> | click <имя> | select <индекс> | close
+# Доступные проверки:
+#   assert_visible <имя> | assert_text <имя>=<значение> | assert_rows <N>
+#   assert_log <УРОВЕНЬ>=<подстрока> | assert_file <путь> | assert_exit <код>

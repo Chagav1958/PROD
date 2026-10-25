@@ -107,6 +107,11 @@ namespace N4.Rudiment.Team
         public MainWindow()
         {
             InitializeComponent();
+            // СТАНДАРТ2 §4.1: овальные края безрамочного НЕпрозрачного окна —
+            // CreateRoundRectRgn + SetWindowRgn (регион окна) и отключение рамки DWM
+            // (DWMWA_NCRENDERING_POLICY = DWMNCRP_DISABLED). Повторный вызов безопасен.
+            N4.Standard2.Std2Chrome.Apply(this);
+
             // Сервис wiki (Э5): данные подготовки — SQL Table «Используется в АИС» + правила полей
             WikiCtrl.DataProvider = BuildWikiData;
             WikiCtrl.InitializeControl();

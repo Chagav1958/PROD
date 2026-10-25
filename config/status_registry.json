@@ -114,20 +114,20 @@
                                           "name":  "DLLM",
                                           "status":  "EDIT"
                                       },
-                    "Show-Rules.ps1":  {
-                                           "id":  "Show-Rules.ps1",
+                    "Show-Rules.pyw":  {
+                                           "id":  "Show-Rules.pyw",
                                            "type":  "ДО",
                                            "name":  "Окно RULES",
                                            "status":  "EDIT"
                                        },
-                    "Show-Prompts.ps1":  {
-                                             "id":  "Show-Prompts.ps1",
+                    "Show-Prompts.pyw":  {
+                                             "id":  "Show-Prompts.pyw",
                                              "type":  "ДО",
                                              "name":  "Окно PROMPTS",
                                              "status":  "EDIT"
                                          },
-                    "Show-OpStatus.ps1":  {
-                                              "id":  "Show-OpStatus.ps1",
+                    "Show-OpStatus.pyw":  {
+                                              "id":  "Show-OpStatus.pyw",
                                               "type":  "ДО",
                                               "name":  "Окно FIXSHOW",
                                               "status":  "EDIT"
@@ -138,20 +138,20 @@
                                                  "name":  "ДО VSS: История",
                                                  "status":  "FIXED"
                                              },
-                    "Show-TestMsg.ps1":  {
-                                             "id":  "Show-TestMsg.ps1",
+                    "Show-TestMsg.pyw":  {
+                                             "id":  "Show-TestMsg.pyw",
                                              "type":  "ДО",
                                              "name":  "Окно ОТЕСТ",
                                              "status":  "EDIT"
                                          },
-                    "Show-Appl2Standard.ps1":  {
-                                                   "id":  "Show-Appl2Standard.ps1",
+                    "Show-Appl2Standard.pyw":  {
+                                                   "id":  "Show-Appl2Standard.pyw",
                                                    "type":  "ДО",
                                                    "name":  "Окно СТАНДАРТ1",
                                                    "status":  "EDIT"
                                                },
-                    "Show-Abbreviations.ps1":  {
-                                                   "id":  "Show-Abbreviations.ps1",
+                    "Show-Abbreviations.pyw":  {
+                                                   "id":  "Show-Abbreviations.pyw",
                                                    "type":  "ДО",
                                                    "name":  "Окно СОКР",
                                                    "status":  "EDIT"

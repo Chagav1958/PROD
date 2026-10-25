@@ -58,7 +58,7 @@
 ResizeMode=CanResizeWithGrip (системный grip).
 Прогресс-бары: Apply-GlossyProgressStyle, CornerRadius=5, градиент #1A3A60→#2B6CB0 (фаза) / #0F2440→#1A5276 (шаг).
 
-Окна: МОРДА (Prod-GUI.ps1), Show-TestMsg.ps1 (ОТЕСТ), Show-Abbreviations.ps1 (СОКР),
+Окна: МОРДА (Prod-GUI.ps1), Show-TestMsg.pyw (ОТЕСТ), Show-Abbreviations.pyw (СОКР),
 Settings History (Prod-GUI.ps1)
 
 ### APPL3
@@ -66,7 +66,7 @@ APPL2 + невидимая resize-область (30×30, цвет #05FFFFFF) в
 динамическая разметка Grid (Row * / Auto) — таблица заполняет, кнопки внизу,
 сохранение/восстановление размера и позиции окна (config/fixshow_layout.json).
 
-Окна: Show-OpStatus.ps1 (FIXSHOW)
+Окна: Show-OpStatus.pyw (FIXSHOW)
 
 ### APPL
 MetroWindow + Apply-GrayWindowStyle (серый градиент + тень),
@@ -80,11 +80,11 @@ Show-PbCompareTableWindow — все в bin\Prod-GUI.ps1
 ### Standard
 MetroWindow с Border CornerRadius=12, без Apply-GrayWindowStyle.
 
-Окна: Save-Snapshot.ps1, VSS-History-Show.ps1, Show-Prompts.ps1
+Окна: Save-Snapshot.ps1, VSS-History-Show.ps1, Show-Prompts.pyw
 
 ## Примечания
 
 - Все окна перечислены в `config/ui_design_registry.json`
 - Перед применением изменений запустите `ИЗМДИЗАЙН ALL отчёт`
 - После применения — запустите тесты: `test_gui_params.ps1`
-- ОТЕСТ (Show-TestMsg.ps1) — эталонный образец APPL2
+- ОТЕСТ (Show-TestMsg.pyw) — эталонный образец APPL2

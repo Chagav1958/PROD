@@ -26,6 +26,13 @@ from datetime import datetime
 PROD = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MD_PATH = os.path.join(PROD, "rules", "abbreviations.md")
 AGENTS_PATH = os.path.join(PROD, "AGENTS.md")
+# GOVT-13 S2: правила проекта двухуровневые (GOVT-10) — база (AGENTS.md)
+# + расширение проекта (.opencode/agents-ais.md). Читать ОБА, иначе теряются
+# команды проекта (ПРОДОБР, СБОРКА, DEBUG, СТРАЖ, ГОТОВ и др.).
+AGENTS_PATHS = [
+    AGENTS_PATH,
+    os.path.join(PROD, ".opencode", "agents-ais.md"),
+]
 JSON_PATH = os.path.join(PROD, "config", "abbreviations_data.json")
 BACKUP_DIR = os.path.join(PROD, "archives", "ABBR")
 REPORT_PATH = os.path.join(PROD, "temp", "abbreviations_update_report.txt")
@@ -195,7 +202,20 @@ def discover_task_keys():
 
 def build_tabs():
     md_sections = parse_md_sections(read_text(MD_PATH))
-    agents_rows = parse_agents_commands(read_text(AGENTS_PATH))
+    agents_rows = []
+    _seen_agents = set()
+    _sources = []
+    for _p in AGENTS_PATHS:
+        if not os.path.exists(_p):
+            continue
+        _rows = parse_agents_commands(read_text(_p))
+        _sources.append("%s=%d" % (os.path.basename(_p), len(_rows)))
+        for _abbr, _desc, _detail in _rows:
+            _k = norm_key(_abbr)
+            if _k in _seen_agents:
+                continue
+            _seen_agents.add(_k)
+            agents_rows.append((_abbr, _desc, _detail))
     tabs = []
     headers_md = {
         "Каталоги и наборы": ["Сокращение", "Полное имя / Путь", "Назначение"],

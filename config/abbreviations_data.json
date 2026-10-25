@@ -432,7 +432,7 @@
       {
         "Abbr": "GITHUB",
         "Desc": "Обновить git (add + commit с авто-сообщением), сделать push в GitHub. Всегда проверяет отсутствие секретов перед push.",
-        "Detail": ""
+        "Detail": "AGENTS.md"
       },
       {
         "Abbr": "ЦИКЛ",
@@ -597,12 +597,12 @@
       {
         "Abbr": "ПАРОЛЬ",
         "Desc": "Открыть сервис смены секретов (C# WPF scripts\\SetupSecrets\\bin\\Release\\net6.0-windows\\Setup-Secrets.exe); вкладка «OpenCode / MCP (вне Git)» — Jira PAT, пароль Confluence, Google-ключ → %USERPROFILE%\\.ais-secrets\\opencode; кнопка «Проверить» — Jira/Confluence.",
-        "Detail": ""
+        "Detail": "AGENTS.md"
       },
       {
         "Abbr": "MD_SESS",
         "Desc": "MD-файл SESSии (точка возобновления): подготовить .md-файл с состоянием задачи, что сделано, открытые замечания/дополнительные задания, следующие шаги, ключевые пути — чтобы продолжить в новой сессии. Путь к файлу указывать ПОЛНЫЙ; класть в Describe\\ папки задачи. Применять также при появлении новых замечаний/заданий.",
-        "Detail": ""
+        "Detail": "AGENTS.md"
       },
       {
         "Abbr": "ОБРВСЕ",
@@ -610,28 +610,8 @@
         "Detail": "AGENTS.md"
       },
       {
-        "Abbr": "СТРАЖ",
-        "Desc": "<папка_комплекта> — Проверка реестра доработок задачи: `python C:\\AIS\\AI\\Prod\\scripts\\pkg_guard.py <папка>` (код 0 = все доработки на месте; `--compare` — сверка с прежним комплектом; `--skip-missing` — для дельта-комплекта)",
-        "Detail": "AGENTS.md"
-      },
-      {
-        "Abbr": "РЕЕСТР",
-        "Desc": "<папка_комплекта> — Сформировать/обновить реестр доработок задачи: `python C:\\AIS\\AI\\Prod\\scripts\\make_manifest.py <папка> --markers <задача>\\Describe\\markers.json` → `<задача>\\Describe\\manifest.json`",
-        "Detail": "AGENTS.md"
-      },
-      {
-        "Abbr": "OUTPL",
-        "Desc": "Анализ ошибок TaskPlan (`temp\\taskplan_last_output.log`) → диагностика и автоисправление",
-        "Detail": "AGENTS.md"
-      },
-      {
         "Abbr": "СОХР",
-        "Desc": "Архив проекта (только по команде!)",
-        "Detail": "AGENTS.md"
-      },
-      {
-        "Abbr": "TASK",
-        "Desc": "<имя> — Начать задачу",
+        "Desc": "Архив проекта (только по команде)",
         "Detail": "AGENTS.md"
       },
       {
@@ -645,13 +625,68 @@
         "Detail": "AGENTS.md"
       },
       {
+        "Abbr": "ЦИКЛ N",
+        "Desc": "Автоисправление операции N",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "TASK",
+        "Desc": "<имя> — Начать задачу",
+        "Detail": "AGENTS.md"
+      },
+      {
         "Abbr": "СОХРАИС / SAVEAIS",
-        "Desc": "/ — Сохранить знания о проекте в `ais-catalog`",
+        "Desc": "/ — Сохранить знания о проекте в базу знаний",
         "Detail": "AGENTS.md"
       },
       {
         "Abbr": "СОХРПРОД / SAVEPROD",
-        "Desc": "/ — Сохранить знания о работе в OpenCode в `opencode-mcp`",
+        "Desc": "/ — Сохранить знания о работе в агенте",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "СТРАЖ",
+        "Desc": "<папка> — Проверка реестра доработок комплекта",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "РЕЕСТР",
+        "Desc": "<папка> — Сформировать или обновить реестр доработок",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "ГОТОВ",
+        "Desc": "Прогнать чек-лист готовности задачи (12 пунктов)",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "OUTPL",
+        "Desc": "Анализ ошибок TaskPlan (`temp\\taskplan_last_output.log`) → диагностика и автоисправление",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "OPTIMA",
+        "Desc": "Оценка моделей и рекомендация под задачу (`OPTIMA ДА` — переход на оптимальную, `OPTIMA НЕТ` — ночной прогон)",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "СБОРКА",
+        "Desc": "[GALAXY|DEBUG] — Сборка `golden.exe` + `*.pbd`; выход `Exe_YYYY_MM_DD__hh_mm`",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "DEBUG",
+        "Desc": "Сервис рантайм-трассировки PB без MessageBox",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "MOVE_ARCH",
+        "Desc": "Перенос старых данных в `C:\\AIS\\AI_Archieve` (ничего не удаляет)",
+        "Detail": "AGENTS.md"
+      },
+      {
+        "Abbr": "ЭКСТРА",
+        "Desc": "Экстренный однодневный режим SQL: только `SELECT`, без конфиденциальных данных",
         "Detail": "AGENTS.md"
       },
       {

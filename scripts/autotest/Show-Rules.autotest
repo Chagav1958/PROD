@@ -1,0 +1,58 @@
+# Сценарий автотеста Show-Rules (СТАНДАРТ3, GOVT-02 §4)
+# Запуск: Show-Rules.exe --autotest "C:\AIS\AI\Prod\scripts\Show-Rules-CS\autotest\Show-Rules.autotest" [--journal-dir <каталог>]
+# Ожидаемый результат: код возврата 0, 0 провалов в трассе
+
+# --- ЭТАП 1: тест открытия -------------------------------------------------
+log проверка открытия окна Show-Rules
+wait 500
+assert_log INFO=Window constructed
+assert_log INFO=EXE path
+assert_log INFO=Args
+assert_log INFO=Loaded
+assert_visible txtSearch
+assert_visible tabControl
+assert_visible btnRefresh
+assert_visible btnClear
+assert_visible btnMinimize
+assert_visible btnMaximize
+assert_visible btnCloseTitle
+assert_visible btnClose
+assert_rows 1
+
+# --- ЭТАП 2: новая функциональность (поиск и фильтрация) -------------------
+log проверка поиска и фильтрации правил
+type кодировка
+wait 300
+assert_text txtSearch=кодировка
+assert_log SEARCH=кодировка
+# проверяем, что поиск работает (может быть 0 вкладок если ничего не найдено)
+assert_rows 0
+
+log проверка очистки поиска
+click clear
+wait 200
+assert_text txtSearch=
+assert_log SEARCH=
+
+log проверка обновления правил
+click refresh
+wait 300
+assert_log CLICK=refresh
+assert_log INFO=Loaded
+assert_rows 1
+
+# --- ЭТАП 3: регрессия ----------------------------------------------------
+log проверка регрессии базовых функций
+resize 1000,700
+wait 200
+assert_log INFO=SizeChanged
+
+click min
+wait 200
+assert_log CLICK=min
+
+click max
+wait 200
+assert_log CLICK=max
+
+assert_exit 0

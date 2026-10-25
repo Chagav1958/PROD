@@ -1,0 +1,733 @@
+{
+ "generated_at": "2026-10-18 11:07:29",
+ "tool": "make_queries.py (ЦОД Ш3)",
+ "count": 49,
+ "queries": [
+  {
+   "area": "docs",
+   "scope": "docs",
+   "backend": "katalog",
+   "query": "AGENTS",
+   "expect": [
+    {
+     "src_db": "workspace",
+     "src_id": 252
+    }
+   ],
+   "note": "Current Rule/Rules",
+   "id": "q001"
+  },
+  {
+   "area": "docs",
+   "scope": "docs",
+   "backend": "katalog",
+   "query": "AIS-полный-каталог",
+   "expect": [
+    {
+     "src_db": "workspace",
+     "src_id": 114395
+    }
+   ],
+   "note": "Current Doc/Index",
+   "id": "q002"
+  },
+  {
+   "area": "docs",
+   "scope": "docs",
+   "backend": "katalog",
+   "query": "pfc-nvo-excel",
+   "expect": [
+    {
+     "src_db": "workspace",
+     "src_id": 114600
+    }
+   ],
+   "note": "Current Doc/Other",
+   "id": "q003"
+  },
+  {
+   "area": "docs",
+   "scope": "docs",
+   "backend": "katalog",
+   "query": "Приказ",
+   "expect": [
+    {
+     "src_db": "workspace",
+     "src_id": 115222
+    }
+   ],
+   "note": "Current Doc/Other",
+   "id": "q004"
+  },
+  {
+   "area": "docs",
+   "scope": "docs",
+   "backend": "katalog",
+   "query": "14743313_Загрузка_первичных_СС_РК",
+   "expect": [
+    {
+     "src_db": "workspace",
+     "src_id": 115457
+    }
+   ],
+   "note": "Current Doc/Other",
+   "id": "q005"
+  },
+  {
+   "area": "docs",
+   "scope": "docs",
+   "backend": "katalog",
+   "query": "14743751_Спринт14",
+   "expect": [
+    {
+     "src_db": "workspace",
+     "src_id": 115699
+    }
+   ],
+   "note": "Current Doc/Other",
+   "id": "q006"
+  },
+  {
+   "area": "docs",
+   "scope": "docs",
+   "backend": "katalog",
+   "query": "212008999_Памятка_branded",
+   "expect": [
+    {
+     "src_db": "workspace",
+     "src_id": 115922
+    }
+   ],
+   "note": "Current Doc/Regulation",
+   "id": "q007"
+  },
+  {
+   "area": "docs",
+   "scope": "docs",
+   "backend": "katalog",
+   "query": "792428751_1кв.2026",
+   "expect": [
+    {
+     "src_db": "workspace",
+     "src_id": 116155
+    }
+   ],
+   "note": "Current Doc/Other",
+   "id": "q008"
+  },
+  {
+   "area": "docs",
+   "scope": "docs",
+   "backend": "katalog",
+   "query": "14743371__ООО_ФОРУМ__консультант_ООО_СЛ_Технологии_",
+   "expect": [
+    {
+     "src_db": "workspace",
+     "src_id": 116422
+    }
+   ],
+   "note": "Current Doc/Other",
+   "id": "q009"
+  },
+  {
+   "area": "docs",
+   "scope": "docs",
+   "backend": "katalog",
+   "query": "14744112__Интеграция_MIS_и_SAS",
+   "expect": [
+    {
+     "src_db": "workspace",
+     "src_id": 116672
+    }
+   ],
+   "note": "Current Doc/Other",
+   "id": "q010"
+  },
+  {
+   "area": "docs",
+   "scope": "docs",
+   "backend": "katalog",
+   "query": "58395439__Карточка",
+   "expect": [
+    {
+     "src_db": "workspace",
+     "src_id": 116968
+    }
+   ],
+   "note": "Current Doc/Other",
+   "id": "q011"
+  },
+  {
+   "area": "docs",
+   "scope": "docs",
+   "backend": "katalog",
+   "query": "985142989__8._Целевые_сегменты",
+   "expect": [
+    {
+     "src_db": "workspace",
+     "src_id": 117219
+    }
+   ],
+   "note": "Current Doc/Other",
+   "id": "q012"
+  },
+  {
+   "area": "domain",
+   "scope": "object",
+   "backend": "next4",
+   "query": "dddw_bank_param",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 20507
+    }
+   ],
+   "note": "obj",
+   "id": "q013"
+  },
+  {
+   "area": "domain",
+   "scope": "object",
+   "backend": "next4",
+   "query": "w_rule_dimension",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 21382
+    }
+   ],
+   "note": "obj",
+   "id": "q014"
+  },
+  {
+   "area": "domain",
+   "scope": "object",
+   "backend": "next4",
+   "query": "d_get_prior_opo",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 22257
+    }
+   ],
+   "note": "obj",
+   "id": "q015"
+  },
+  {
+   "area": "domain",
+   "scope": "object",
+   "backend": "next4",
+   "query": "aissync_start_sync_change",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 23133
+    }
+   ],
+   "note": "obj",
+   "id": "q016"
+  },
+  {
+   "area": "domain",
+   "scope": "object",
+   "backend": "next4",
+   "query": "usp_sync_entity_6",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 24008
+    }
+   ],
+   "note": "obj",
+   "id": "q017"
+  },
+  {
+   "area": "domain",
+   "scope": "object",
+   "backend": "next4",
+   "query": "test_pol",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 24884
+    }
+   ],
+   "note": "obj",
+   "id": "q018"
+  },
+  {
+   "area": "domain",
+   "scope": "object",
+   "backend": "next4",
+   "query": "usp_sel_agrep_head",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 25759
+    }
+   ],
+   "note": "obj",
+   "id": "q019"
+  },
+  {
+   "area": "domain",
+   "scope": "object",
+   "backend": "next4",
+   "query": "ais_cat_pdf_location",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 26634
+    }
+   ],
+   "note": "obj",
+   "id": "q020"
+  },
+  {
+   "area": "domain",
+   "scope": "object",
+   "backend": "next4",
+   "query": "all_fk",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 27510
+    }
+   ],
+   "note": "obj",
+   "id": "q021"
+  },
+  {
+   "area": "domain",
+   "scope": "object",
+   "backend": "next4",
+   "query": "person_add",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 28385
+    }
+   ],
+   "note": "obj",
+   "id": "q022"
+  },
+  {
+   "area": "domain",
+   "scope": "object",
+   "backend": "next4",
+   "query": "onec_ais_entity_basis_tariff_pkey",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 29261
+    }
+   ],
+   "note": "obj",
+   "id": "q023"
+  },
+  {
+   "area": "domain",
+   "scope": "object",
+   "backend": "next4",
+   "query": "idx_city_city_name",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 30136
+    }
+   ],
+   "note": "obj",
+   "id": "q024"
+  },
+  {
+   "area": "domain",
+   "scope": "candidate",
+   "backend": "next4",
+   "query": "AG_NUMBER",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 33725
+    },
+    {
+     "src_db": "domain",
+     "src_id": 33726
+    }
+   ],
+   "note": "кандидаты объекта (2)",
+   "id": "q025"
+  },
+  {
+   "area": "domain",
+   "scope": "candidate",
+   "backend": "next4",
+   "query": "audit_trans",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 32488
+    }
+   ],
+   "note": "кандидаты объекта (1)",
+   "id": "q026"
+  },
+  {
+   "area": "domain",
+   "scope": "candidate",
+   "backend": "next4",
+   "query": "gis_plan_pay_period",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 31619
+    },
+    {
+     "src_db": "domain",
+     "src_id": 33974
+    },
+    {
+     "src_db": "domain",
+     "src_id": 34265
+    }
+   ],
+   "note": "кандидаты объекта (3)",
+   "id": "q027"
+  },
+  {
+   "area": "domain",
+   "scope": "candidate",
+   "backend": "next4",
+   "query": "online_fin_trans_extended_x",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 32639
+    },
+    {
+     "src_db": "domain",
+     "src_id": 33889
+    },
+    {
+     "src_db": "domain",
+     "src_id": 35215
+    },
+    {
+     "src_db": "domain",
+     "src_id": 36319
+    },
+    {
+     "src_db": "domain",
+     "src_id": 36320
+    },
+    {
+     "src_db": "domain",
+     "src_id": 36321
+    }
+   ],
+   "note": "кандидаты объекта (6)",
+   "id": "q028"
+  },
+  {
+   "area": "domain",
+   "scope": "candidate",
+   "backend": "next4",
+   "query": "rule_view_column",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 32418
+    },
+    {
+     "src_db": "domain",
+     "src_id": 33456
+    },
+    {
+     "src_db": "domain",
+     "src_id": 36105
+    }
+   ],
+   "note": "кандидаты объекта (3)",
+   "id": "q029"
+  },
+  {
+   "area": "domain",
+   "scope": "jira",
+   "backend": "next4",
+   "query": "SYBASE-2179",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 39020
+    }
+   ],
+   "note": "jira",
+   "id": "q030"
+  },
+  {
+   "area": "domain",
+   "scope": "jira",
+   "backend": "next4",
+   "query": "SYBASE-16525",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 39312
+    }
+   ],
+   "note": "jira",
+   "id": "q031"
+  },
+  {
+   "area": "domain",
+   "scope": "jira",
+   "backend": "next4",
+   "query": "SYBASE-18752",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 39605
+    }
+   ],
+   "note": "jira",
+   "id": "q032"
+  },
+  {
+   "area": "domain",
+   "scope": "jira",
+   "backend": "next4",
+   "query": "SYBASE-9382",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 39897
+    }
+   ],
+   "note": "jira",
+   "id": "q033"
+  },
+  {
+   "area": "domain",
+   "scope": "wiki",
+   "backend": "next4",
+   "query": "ag_report_line",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 38584
+    }
+   ],
+   "note": "wiki",
+   "id": "q034"
+  },
+  {
+   "area": "domain",
+   "scope": "wiki",
+   "backend": "next4",
+   "query": "form_agency_use",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 38729
+    }
+   ],
+   "note": "wiki",
+   "id": "q035"
+  },
+  {
+   "area": "domain",
+   "scope": "wiki",
+   "backend": "next4",
+   "query": "payment",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 38874
+    }
+   ],
+   "note": "wiki",
+   "id": "q036"
+  },
+  {
+   "area": "domain",
+   "scope": "file",
+   "backend": "next4",
+   "query": "1012650400",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 40190
+    }
+   ],
+   "note": "file",
+   "id": "q037"
+  },
+  {
+   "area": "domain",
+   "scope": "file",
+   "backend": "next4",
+   "query": "14743455__Предоплаты_в_MIS",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 40455
+    }
+   ],
+   "note": "file",
+   "id": "q038"
+  },
+  {
+   "area": "domain",
+   "scope": "file",
+   "backend": "next4",
+   "query": "168494107__Возможность_корректировки_доп_информации_платежа_ГИС",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 40720
+    }
+   ],
+   "note": "file",
+   "id": "q039"
+  },
+  {
+   "area": "domain",
+   "scope": "file",
+   "backend": "next4",
+   "query": "58851829__Интерфейс_загрузки_GIS",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 40985
+    }
+   ],
+   "note": "file",
+   "id": "q040"
+  },
+  {
+   "area": "domain",
+   "scope": "variant",
+   "backend": "next4",
+   "query": "ais_cat_face_type",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 37601
+    }
+   ],
+   "note": "variant",
+   "id": "q041"
+  },
+  {
+   "area": "domain",
+   "scope": "variant",
+   "backend": "next4",
+   "query": "oss_premium",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 37928
+    }
+   ],
+   "note": "variant",
+   "id": "q042"
+  },
+  {
+   "area": "domain",
+   "scope": "variant",
+   "backend": "next4",
+   "query": "mis_proposal_premium",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 38256
+    }
+   ],
+   "note": "variant",
+   "id": "q043"
+  },
+  {
+   "area": "domain",
+   "scope": "object",
+   "backend": "next4",
+   "query": "sql_used: usp_mis_work_place_3list DataWindow dddw_work_place_3list",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 20515
+    }
+   ],
+   "note": "семантический (из описания dddw_work_place_3list)",
+   "id": "q044"
+  },
+  {
+   "area": "domain",
+   "scope": "object",
+   "backend": "next4",
+   "query": "pb_dddw: d_address_type DataWindow dd_gold_address_list",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 21426
+    }
+   ],
+   "note": "семантический (из описания dd_gold_address_list)",
+   "id": "q045"
+  },
+  {
+   "area": "domain",
+   "scope": "object",
+   "backend": "next4",
+   "query": "pb_inherit: n_base pb_create: n_cst_treenode, n_cst_treenodecompare",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 22508
+    }
+   ],
+   "note": "семантический (из описания pfc_n_cst_tree)",
+   "id": "q046"
+  },
+  {
+   "area": "domain",
+   "scope": "object",
+   "backend": "next4",
+   "query": "sql_used: ais_entity, ais_entity_data, ais_department, ais_entity_basis, ag_report_sign",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 24212
+    }
+   ],
+   "note": "семантический (из описания fn_get_signature_id4bill)",
+   "id": "q047"
+  },
+  {
+   "area": "domain",
+   "scope": "object",
+   "backend": "next4",
+   "query": "sql_used: premium, currency_rate, series, mis_collection, cu, subject",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 25902
+    }
+   ],
+   "note": "семантический (из описания usp_sel_mis_shmidt)",
+   "id": "q048"
+  },
+  {
+   "area": "domain",
+   "scope": "object",
+   "backend": "next4",
+   "query": "журнал (лог) операций",
+   "expect": [
+    {
+     "src_db": "domain",
+     "src_id": 27254
+    }
+   ],
+   "note": "семантический (из описания syb_import_log)",
+   "id": "q049"
+  }
+ ]
+}

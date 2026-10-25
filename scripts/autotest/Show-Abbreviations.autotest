@@ -1,0 +1,50 @@
+﻿# Сценарий автотеста Show-Abbreviations (СТАНДАРТ3, GOVT-02 §4)
+# Запуск: Show-Abbreviations.exe --autotest "C:\AIS\AI\Prod\scripts\autotest\Show-Abbreviations.autotest" [--journal-dir <каталог>]
+
+# --- ЭТАП 1: тест открытия -------------------------------------------------
+log проверка открытия
+wait 300
+assert_log INFO=Window constructed
+assert_log INFO=EXE path
+assert_log INFO=Args
+assert_log INFO=Loaded
+assert_visible btnClose
+assert_visible btnRefresh
+assert_visible txtSearch
+assert_visible btnSearchDown
+assert_visible btnSearchUp
+assert_visible tabControl
+assert_visible grpDetails
+assert_visible lblMatch
+
+# --- ЭТАП 2: новая функциональность (поиск и навигация) --------------------
+log тест поиска
+set_search ПБ
+wait 300
+assert_text lblMatch=3
+assert_log INFO=Loaded
+log тест поиска вниз (первый клик -> 1/3)
+click down
+wait 200
+assert_text lblMatch=1/3
+log тест поиска вниз (второй клик -> 2/3)
+click down
+wait 200
+assert_text lblMatch=2/3
+log тест поиска вверх (возврат в начало)
+click up
+wait 200
+assert_text lblMatch=1/3
+
+# --- ЭТАП 3: регрессия ----------------------------------------------------
+log регрессия: изменение размера
+resize 800,600
+wait 200
+assert_log INFO=SizeChanged
+log автотест завершится после assert_exit
+assert_exit 0
+
+# Доступные команды:
+#   log <текст> | wait <мс> | click <имя> | set_search <текст> | set_text <имя>=<значение> | resize
+# Доступные проверки:
+#   assert_visible <имя> | assert_text <имя>=<значение> | assert_rows <N> | assert_log <УРОВЕНЬ>=<подстрока> | assert_file <путь> | assert_exit <код>

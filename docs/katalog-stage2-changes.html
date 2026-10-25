@@ -1,0 +1,223 @@
+<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>katalog-stage2-changes</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>KATALOG версии 1.2, этап 2: переход кэша описаний на формат Markdown</h1>
+<br>
+<h2>Какие изменения требуются в файле `DescriptionCache.cs`</h2>
+<br>
+<h3>1. Заменить метод `PathFor` (сейчас это строки 31–32)</h3>
+<br>
+<p><strong>Текущий код:</strong></p>
+<br>
+<pre>
+private static string PathFor(string key, string prefix)
+
+    =&gt; Path.Combine(CacheDir, &quot;{prefix}_{HashKey(key)}.json&quot;);
+
+</pre>
+<br>
+<p><strong>Заменить на:</strong></p>
+<br>
+<pre>
+private static string PathFor(string key, string prefix)
+
+{
+
+    var h = HashKey(key);
+
+    var sanitized = SafeName(key);
+
+    return Path.Combine(CacheDir, &quot;{prefix}_{sanitized}_{h.Substring(0, 8)}.md&quot;);
+
+}
+
+
+
+private static string SafeName(string key)
+
+{
+
+    var s = key.Replace(&#39;\\&#39;, &#39;_&#39;).Replace(&#39;/&#39;, &#39;_&#39;).Replace(&#39;:&#39;)
+
+               .Replace(&#39;*&#39;, &#39;_&#39;).Replace(&#39;?&#39;, &#39;_&#39;).Replace(&#39;&quot;&#39;, &#39;_&#39;)
+
+               .Replace(&#39;&lt;&#39;, &#39;_&#39;).Replace(&#39;&gt;&#39;, &#39;_&#39;).Replace(&#39;|&#39;, &#39;_&#39;).Trim(&#39;.&#39;, &#39;_&#39;);
+
+    return s.Length &gt; 80 ? s.Substring(0, 80).TrimEnd(&#39;.&#39;, &#39;_&#39;) : s;
+
+}
+
+</pre>
+<br>
+<p><strong>Назначение изменения:</strong> расширение файла меняется с <code>.json</code> на <code>.md</code>, а в имя файла добавляется понятное человеку очищенное имя ключа вместе с префиксом хеша, что исключает совпадение имён разных записей.</p>
+<br>
+<h3>2. Заменить тело метода `Save` (сейчас это строки 106–133)</h3>
+<br>
+<p><strong>Текущий код:</strong> записывает файлы JSON с циклом проверки после записи (защита от удаления антивирусом KES).</p>
+<br>
+<p><strong>Заменить на:</strong> запись файлов <code>.md</code> с заголовочным блоком YAML:</p>
+<br>
+<pre>
+public static void Save(string key, string prefix, Entry e)
+
+{
+
+    EnsureDir();
+
+    e.Key = key;
+
+    e.UpdatedAt = DateTime.Now;
+
+    // R2: данные не должны выглядеть как исполняемый код.
+
+    e.Short = Sanitize(e.Short, e.Source);
+
+    e.Topic = Sanitize(e.Topic, e.Source);
+
+
+
+    var h = HashKey(e.Key);
+
+    var sanitized = SafeName(e.Key);
+
+    var mdPath = Path.Combine(CacheDir, &quot;{prefix}_{sanitized}_{h.Substring(0, 8)}.md&quot;);
+
+
+
+    var sb = new StringBuilder();
+
+    sb.AppendLine(&quot;---&quot;);
+
+    sb.AppendLine(&quot;key: {e.Key}&quot;);
+
+    sb.AppendLine(&quot;source: {e.Source}&quot;);
+
+    sb.AppendLine(&quot;updated_at: {e.UpdatedAt:O}&quot;);
+
+    sb.AppendLine(&quot;---&quot;);
+
+    sb.AppendLine();
+
+    if (!string.IsNullOrEmpty(e.Topic)) sb.AppendLine(&quot;# {e.Topic}&quot;);
+
+    else sb.AppendLine(&quot;# {Path.GetFileName(e.Key)}&quot;);
+
+    sb.AppendLine();
+
+    sb.AppendLine(e.Short ?? &quot;&quot;);
+
+    sb.AppendLine();
+
+    File.WriteAllText(mdPath, sb.ToString(), new UTF8Encoding(false));
+
+}
+
+</pre>
+<br>
+<p><strong>Назначение изменения:</strong> вместо JSON записываются файлы Markdown с заголовочным блоком, что устраняет структуру JSON, на которую реагирует антивирус KES.</p>
+<br>
+<h3>3. Заменить тело метода `Load` (сейчас это строки 98–104)</h3>
+<br>
+<p><strong>Текущий код:</strong> выполняет десериализацию JSON вызовом <code>JsonSerializer.Deserialize&lt;Entry&gt;()</code>.</p>
+<br>
+<p><strong>Заменить на:</strong> чтение файлов <code>.md</code> с заголовочным блоком:</p>
+<br>
+<pre>
+public static Entry? Load(string key, string prefix)
+
+{
+
+    var p = PathFor(key, prefix);
+
+    if (!File.Exists(p)) return null;
+
+    try
+
+    {
+
+        var lines = File.ReadAllLines(p, Encoding.UTF8);
+
+        var e = new Entry { Key = key };
+
+        bool inFront = false;
+
+        string? topic = null;
+
+        var body = new StringBuilder();
+
+
+
+        foreach (var line in lines)
+
+        {
+
+            if (line == &quot;---&quot;) { inFront = !inFront; continue; }
+
+            if (inFront)
+
+            {
+
+                if (line.StartsWith(&quot;key:&quot;)) e.Key = line.Substring(4).Trim();
+
+                else if (line.StartsWith(&quot;source:&quot;)) e.Source = line.Substring(7).Trim();
+
+                else if (line.StartsWith(&quot;updated_at:&quot;) &amp;&amp;
+
+                    DateTime.TryParse(line.Substring(11).Trim(), out var dt)) e.UpdatedAt = dt;
+
+            }
+
+            else if (line.StartsWith(&quot;# &quot;))
+
+                topic ??= line.Substring(2).Trim();
+
+            else if (!string.IsNullOrWhiteSpace(line))
+
+                body.AppendLine(line);
+
+        }
+
+        e.Topic = topic ?? &quot;&quot;;
+
+        e.Short = body.ToString().Trim();
+
+        return e;
+
+    }
+
+    catch { return null; }
+
+}
+
+</pre>
+<br>
+<p><strong>Назначение изменения:</strong> читаются файлы Markdown с заголовочным блоком YAML: метаданные берутся из блоков между строками <code>---</code>, а содержимое описания — из тела файла.</p>
+<br>
+<h2>Порядок проверки</h2>
+<br>
+<p>1. <strong>Сборка:</strong> команда <code>dotnet build Katalog.sln -c Release</code> должна пройти без ошибок (0 ошибок).</p>
+<p>2. <strong>Очистка кэша:</strong> команда <code>Remove-Item &quot;C:\AIS\AI\Prod\services\Katalog\data\descriptions&quot; -Recurse -Force</code>.</p>
+<p>3. <strong>Запуск обновления:</strong> команда <code>&amp; &quot;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&quot; update --full</code>.</p>
+<p>4. <strong>Проверка результата:</strong></p>
+<p>   - в каталоге <code>data\descriptions\</code> лежат файлы <code>.md</code> вместо <code>.json</code>;</p>
+<p>   - кириллица отображается правильно в редакторе VS Code;</p>
+<p>   - окно WPF показывает тему и описание для всех сущностей;</p>
+<p>   - антивирус не срабатывает (в журналах нет отметок <code>[AV-DELETION]</code>).</p>
+<br>
+<h2>Состояние этапов проекта</h2>
+<br>
+<table><tr><th>Этап</th><th>Что решает</th><th>Статус</th></tr><tr><td><strong>Этап 1</strong></td><td>Кодировка и очистка токенов</td><td>✅ Готово (код внесён, сборка успешна)</td></tr><tr><td><strong>Этап 2</strong></td><td>Кэш в формате <code>.md</code> вместо <code>.json</code></td><td>⏳ Требуются изменения в файле <code>DescriptionCache.cs</code></td></tr><tr><td><strong>Этап 3</strong></td><td>Полнотекстовый поиск на SQLite FTS5</td><td>📋 Описано в спецификации <code>v1.2-catalogue-redesign.md</code></td></tr><tr><td><strong>Этап 4</strong></td><td>Семантический поиск на LanceDB или sqlite-vec</td><td>📋 Описано в спецификации</td></tr><tr><td><strong>Этап 5</strong></td><td>Граф сущностей на Kuzu</td><td>📋 Описано в спецификации (необязательный этап)</td></tr><tr><td><strong>Этап 6</strong></td><td>Память GBrain MCP для OpenCode</td><td>📋 Описано в спецификации (отдельная возможность)</td></tr></table>
+<br>
+<h2>Следующие шаги (после внесения изменений)</h2>
+<br>
+<p>1. Выполнить команду <code>dotnet build Katalog.sln -c Release</code> и убедиться в отсутствии ошибок компиляции.</p>
+<p>2. Удалить старый кэш: <code>Remove-Item &quot;C:\AIS\AI\Prod\services\Katalog\data\descriptions&quot; -Recurse -Force</code>.</p>
+<p>3. Запустить: <code>&amp; &quot;C:\AIS\AI\Prod\services\Katalog\Katalog.Cli\bin\Release\net6.0\katalog.exe&quot; update --full</code>.</p>
+<p>4. Убедиться, что новые файлы <code>.md</code> создаются и читаются корректно.</p>
+<p>5. Перейти к этапу 3 (полнотекстовый поиск на SQLite FTS5), если этап 2 прошёл успешно.</p>
+<br>
+</body></html>

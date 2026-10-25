@@ -1,4 +1,4 @@
-﻿# Документация сервиса подготовки релизов AIS
+# Документация сервиса подготовки релизов AIS
 
 Дата составления: 03.08.2026
 
@@ -35,13 +35,13 @@
 ### 2.3. ObjectInfo — справочник объектов PB и SQL (СТАНДАРТ2)
 
 - Исходник: `scripts\Show-ObjectInfo.cs` (C#, WPF, .NET Framework 4.0), скомпилированный файл: `bin\Show-ObjectInfo.exe`.
-- Данные: `temp\pb_full.json` (500 объектов PB) и `temp\sql_full.json` (500 объектов SQL), выгружаются скриптом `temp\export_full.py` из базы `scripts\ais_objects_mcp\objects.db`.
+- Данные: `temp\pb_full.json` (500 объектов PB) и `temp\sql_full.json` (500 объектов SQL), выгружаются скриптом `temp\export_full.py` из базы `C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db` (канонический источник, AIS-OBJECTS-UNIFY; ранее `scripts\ais_objects_mcp\objects.db`).
 - Возможности: две вкладки (PB и SQL) с таблицами объектов, фильтром и многоуровневой сортировкой; исходный код с поиском контекста; списки «Содержит», «Содержит SQL», «Содержится в»; свойства; построчное сравнение версий Main и Current (Merge) с кнопкой запуска TortoiseMerge; копирование данных с заголовками; контекстное меню коллекций «Открыть в окне».
 - Автотест: `scripts\AutoTest-Pipe.ps1` — файловый канал команд `%TEMP%\objinfo_cmd.txt` / `objinfo_resp.txt` (команды ping, sel_pb, sel_sql, st_pb, st_sql, close).
 
 ### 2.4. TaskPlan — диспетчер объёмных задач
 
-- Диалоговое окно: `scripts\Show-TaskPlanGUI.ps1` (команда запуска TaskPl).
+- Диалоговое окно: `scripts\Show-TaskPlanGUI.pyw` (команда запуска TaskPl).
 - Трекер: `scripts\TaskPlan-Tracker.ps1` — ведение файла ПЛАН_РЕАЛИЗАЦИИ.txt с чек-боксами этапов и зеркала plan_state.json.
 - Менеджер: `scripts\TaskPlan-Manager.ps1` — реестр множества задач (task_index.json): создание, переключение, приостановка, возобновление, правка промпта, удаление.
 - Анализ ошибок: `scripts\Out-TaskPlan.ps1` (команда OUTPL) — распознавание восьми типов ошибок с автоисправлением; цикл автоисправления `Out-TaskPlan-FixCycle.ps1`.
@@ -49,7 +49,7 @@
 
 ### 2.5. ПРОДОБР — окно продолжения обработки
 
-- Файл: `scripts\Show-ProdObr-GUI.ps1` (команда ПРОДОБР).
+- Файл: `scripts\Show-ProdObr-GUI.py` (команда ПРОДОБР).
 - Назначение: продолжение работы по утверждённым планам — поиск задач со статусом «в работе» или «не начато» в `rules\pending-tasks.md` и папках задач, отображение прогресса по контрольным точкам, автопереход к следующей.
 
 ### 2.6. TimeFIX — календарь с интеграцией EWS
@@ -74,8 +74,8 @@
 | `scripts\Add-Bom.ps1` | Добавление BOM (UTF-8) к файлам .ps1 — защита от кракозябр и антивируса |
 | `scripts\Preflight-Antivirus.ps1` | Массовая проверка скриптов на запрещённые паттерны, автофикс BOM |
 | `scripts\ConvertTo-BatLauncher.ps1` | Конвертация .ps1 в .bat-лаунчер с base64 (обход детекта антивирусом) |
-| `scripts\Convert-Docs.ps1` | Конвертация документации docs\*.md в .html и .pdf |
-| `scripts\Out-LastOutput.ps1` | Анализ свежего вывода МОРДА и МОРДА2 (команда ОБР/OUT) |
+| `scripts\Convert-Docs.py` | Конвертация документации docs\*.md в .html и .pdf |
+| `scripts\Out-LastOutput-Migrated.py` | Анализ вывода указанного ДО (команда ОБР/OUT, источник — событие ДО) |
 | `scripts\Save-Snapshot.ps1` | Архивирование проекта (команда СОХР) |
 | `scripts\Save-UserPrompt.ps1` | Сохранение промптов пользователя в архив |
 | `scripts\Export-PB.ps1`, `SQL_exp_single.bat` | Выгрузка объектов PB и SQL |
@@ -94,7 +94,7 @@ MCP (Model Context Protocol) — протокол подключения вне�
 
 ### 3.2. ais-objects — каталог объектов PB и SQL
 
-- Расположение: `scripts\ais_objects_mcp\server.py`, база `objects.db`.
+- Расположение: `scripts\ais_objects_mcp\server.py`; база — канонический `C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db` (AIS-OBJECTS-UNIFY; переменная `AIS_OBJECTS_DB` переопределяет путь).
 - Назначение: реестр всех объектов проекта (8464 объекта): PB-объекты из PB_Main (производственная версия) и PB_Current (песочница), SQL-объекты из BD\galaxy и BD\dev_golden.
 - Основные инструменты: импорт объектов из файловой системы (import_objects), карточка объекта (get_object), список и поиск (list_objects, search_objects), сравнение версий Main и Current (compare_objects), граф зависимостей (find_dependencies, add_dependency), анализы и свойства объектов (save_analysis, get_analyses, set_property).
 

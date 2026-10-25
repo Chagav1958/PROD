@@ -2,6 +2,17 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- СТАНДАРТ2 v1.3: глянцевые кнопки/ПБ, овальные поля, выделение таблиц (§8.1) -->
+                <ResourceDictionary Source="Theme/Std2Theme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
 
+            <!-- Выделение строк таблиц по §8.1 даже без фокуса -->
+            <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#E3EDF7"/>
+            <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}" Color="#1A202C"/>
+            <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#E3EDF7"/>
+            <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#1A202C"/>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

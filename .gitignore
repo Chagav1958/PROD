@@ -102,3 +102,13 @@ config/pb_service.json
 .config/opencode/service.json
 # Крупный артефакт сборки (145 МБ > лимита GitHub 100 МБ) — только на диске, не в git
 scripts/Show-Abbreviations.exe
+# Артефакты > 100 МБ и их бэкапы — вне git (лимит GitHub)
+scripts/Show-LLMs.exe
+scripts/*.exe.bak_*
+scripts/*.exe.bak
+
+# Спецификации OpenSpec (SDD) — разрешены в git
+!/openspec/
+# Бэкапы и подстрочные копии — вне git
+*.bak_*
+*.bak

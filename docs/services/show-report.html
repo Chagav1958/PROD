@@ -1,0 +1,58 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>show-report</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>Сервис «Show-Report» — просмотр отчётов по задаче (СТАНДАРТ3)</h1>
+<br>
+<p>&gt; <strong>Версия:</strong> 1.0.0 от 20.10.2026 &#183; <strong>Стандарт:</strong> СТАНДАРТ2 (дизайн) + СТАНДАРТ3 (жизненный цикл, GOVT-02)</p>
+<br>
+<p>---</p>
+<br>
+<h2>1. Назначение</h2>
+<br>
+<p>Диалоговое окно для просмотра отчётов по задачам AIS Release (каталог <code>C:\AIS\1 Release</code>). Показывает изменённые объекты (<code>.sr?</code>) и структуру задачи во вкладках. Поддерживает создание архива задачи. Полностью соответствует контракту СТАНДАРТ3.</p>
+<br>
+<p>---</p>
+<br>
+<h2>2. Область применения</h2>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td>Тип задач</td><td>просмотр и архивация отчётов задач AIS Release</td></tr><tr><td>Входные данные</td><td>задача в <code>C:\AIS\1 Release</code> (передаётся как аргумент)</td></tr><tr><td>Выходные данные</td><td>окно диалога, технический журнал, трасса автотеста, архив задачи</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>3. Команды (контракт СТАНДАРТ3)</h2>
+<br>
+<table><tr><th>Команда</th><th>Назначение</th></tr><tr><td><code>Show-Report.exe</code></td><td>обычный запуск окна</td></tr><tr><td><code>--version</code></td><td>версия и дата сборки (окно <strong>не</strong> открывается)</td></tr><tr><td><code>--help</code></td><td>справка по контракту (окно <strong>не</strong> открывается)</td></tr><tr><td><code>--selftest</code></td><td>самопроверка: окно строится, элементы на месте (код 0 или 4)</td></tr><tr><td><code>--autotest &lt;файл&gt;</code></td><td>прогон сценария с проверками, автозакрытие</td></tr><tr><td><code>--journal-dir &lt;каталог&gt;</code></td><td>переопределить каталог журнала</td></tr><tr><td><code>--json</code></td><td>дополнительно писать журнал в JSON Lines</td></tr><tr><td><code>--quiet</code></td><td>не дублировать журнал в консоль</td></tr><tr><td><code>--no-topmost</code></td><td>не поднимать окно поверх</td></tr></table>
+<br>
+<p><strong>Коды возврата:</strong> 0 успех &#183; 1 ошибка (в т.ч. провал проверки автотеста) &#183; 2 аргументы &#183; 3 отказ &#183; 4 не прошёл <code>--selftest</code> &#183; 5 таймаут.</p>
+<br>
+<p>---</p>
+<br>
+<h2>4. Технический журнал</h2>
+<br>
+<table><tr><th>Параметр</th><th>Значение</th></tr><tr><td>Каталог</td><td><code>C:\AIS\AI\Prod\logs\do\Show-Report\</code> (по умолчанию)</td></tr><tr><td>Файл</td><td><code>tech_journal_&lt;ГГГГММДД&gt;_&lt;ЧЧММСС&gt;.log</code></td></tr><tr><td>Формат</td><td><code>[ЧЧ:ММ:СС.ммм] [УРОВЕНЬ] сообщение</code></td></tr><tr><td>Уровни</td><td><code>DEBUG</code>, <code>INFO</code>, <code>CLICK</code>, <code>AUTOTEST</code>, <code>WARN</code>, <code>ERROR</code></td></tr><tr><td>Ротация</td><td>последние 5 журналов</td></tr><tr><td>JSON Lines</td><td><code>tech_journal_&lt;штамп&gt;.jsonl</code> при флаге <code>--json</code></td></tr><tr><td>Трасса автотеста</td><td><code>autotest_trace.json</code> в том же каталоге</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>5. Автотест</h2>
+<br>
+<p>Сценарий: <code>C:\AIS\AI\Prod\scripts\autotest\Show-Report.autotest</code> (3 этапа: открытие → проверка вкладок → регрессия).</p>
+<br>
+<p>Поддерживаемые команды: <code>log</code>, <code>wait</code>, <code>click</code> (archive, close), <code>resize</code>, <code>close</code>.</p>
+<p>Поддерживаемые проверки: <code>assert_visible</code>, <code>assert_log</code>, <code>assert_rows</code>, <code>assert_file</code>, <code>assert_exit</code>.</p>
+<br>
+<p>---</p>
+<br>
+<h2>6. Интеграция</h2>
+<br>
+<table><tr><th>Сервис</th><th>Связь</th></tr><tr><td><code>DoKit</code></td><td>проверка: <code>docheck.bat --name Show-Report --run</code></td></tr><tr><td><code>ServicesRegistry</code></td><td>карточка ДО в реестре</td></tr><tr><td><code>Out-LastOutput-Migrated.py</code></td><td>журнал ДО читается командой <code>ОБР</code> (источник — событие ДО)</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>7. Реализация</h2>
+<br>
+<table><tr><th>Компонент</th><th>Технология</th><th>Путь</th></tr><tr><td>ДО</td><td>C# .NET 6 WPF</td><td><code>C:\AIS\AI\Prod\scripts\Show-Report-CS\</code></td></tr><tr><td>exe (single-file)</td><td><code>dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true</code></td><td><code>C:\AIS\AI\Prod\scripts\Show-Report.exe</code></td></tr><tr><td>Сценарий автотеста</td><td>текст</td><td><code>C:\AIS\AI\Prod\scripts\autotest\Show-Report.autotest</code></td></tr></table>
+</body></html>

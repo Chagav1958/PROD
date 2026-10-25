@@ -4,14 +4,14 @@ description: "Открывает WPF-диалоговое окно отчёта 
 
 # ОТЧЕТ / ОТЧЁТ
 
-Если имя задачи указано после команды (например `ОТЧЕТ SYBASE-19298`), запусти скрытно (антивирус) с параметром `-TaskName`:
+Если имя задачи указано после команды (например `ОТЧЕТ SYBASE-19298`), запусти с параметром:
 ```
-powershell -NoProfile -File scripts\Launch-Hidden.ps1 -Script "Show-Report.ps1" -Arguments "-TaskName <имя_задачи>"
+pythonw scripts\Show-Report.pyw <имя_задачи>
 ```
 
 Если имя задачи НЕ указано (просто `ОТЧЕТ`), запусти лаунчер:
 ```
-powershell -NoProfile -File scripts\Launch-Hidden.ps1 -Script "Show-Report-Launcher.ps1"
+pythonw scripts\Show-Report-Launcher.pyw
 ```
 
-Если скрипт не найден — сообщи что файл `Show-Report.ps1` не найден в папке `scripts\`.
+Если скрипт не найден — сообщи что файл `Show-Report.pyw` не найден в папке `scripts\`.

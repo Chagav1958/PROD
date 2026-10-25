@@ -9,8 +9,13 @@
                               "$/SRC125"
                           ],
     "VSS_Project_Shared":  [
-                               "$/SRC125/gold/golden_rule/dddw_dimension_dictionary.srd",
                                "$/SRC125/gold/golden_sprw/w_sprw_all.srw",
+                               "$/SRC125/gold/golden_sprw/m_sprw.srm",
+                               "$/SRC125/gold/golden_commission/dddw_generate_point.srd",
+                               "$/SRC125/gold/golden_sprw/d_ais_cat_pdf_location_import.srd",
+                               "$/SRC125/gold/golden_sprw/d_ref_pdf_location_9039.srd",
+                               "$/SRC125/gold/golden_sprw/d_ref_pdf_location_card_9039.srd",
+                               "$/SRC125/gold/golden_rule/dddw_dimension_dictionary.srd",
                                "$/SRC125/gold/golden_commission/w_ais_link_intermediary.srw",
                                "$/SRC125/gold/golden_sprw/d_ais_cat_product.srd",
                                "$/SRC125/gold/gold_common/d_entity_tariff_filter.srd",

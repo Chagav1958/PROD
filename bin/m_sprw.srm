@@ -1,0 +1,733 @@
+HA$PBExportHeader$m_sprw.srm
+forward
+global type m_sprw from menu
+end type
+type m_oper from menu within m_sprw
+end type
+type m_add from menu within m_oper
+end type
+type m_edit from menu within m_oper
+end type
+type m_5 from menu within m_oper
+end type
+type m_del from menu within m_oper
+end type
+type m_7 from menu within m_oper
+end type
+type m_find from menu within m_oper
+end type
+type m_-5 from menu within m_oper
+end type
+type m_copy from menu within m_oper
+end type
+type m_- from menu within m_oper
+end type
+type m_save from menu within m_oper
+end type
+type m_0 from menu within m_oper
+end type
+type m_excel from menu within m_oper
+end type
+type m_1 from menu within m_oper
+end type
+type m_from_file from menu within m_oper
+end type
+type m_oper from menu within m_sprw
+m_add m_add
+m_edit m_edit
+m_5 m_5
+m_del m_del
+m_7 m_7
+m_find m_find
+m_-5 m_-5
+m_copy m_copy
+m_- m_-
+m_save m_save
+m_0 m_0
+m_excel m_excel
+m_1 m_1
+m_from_file m_from_file
+end type
+type m_sys from menu within m_sprw
+end type
+type m_exit from menu within m_sys
+end type
+type m_sys from menu within m_sprw
+m_exit m_exit
+end type
+global type m_sprw from menu
+m_oper m_oper
+m_sys m_sys
+end type
+end forward
+
+global type m_sprw from menu
+m_oper m_oper
+m_sys m_sys
+end type
+global m_sprw m_sprw
+
+forward prototypes
+public function integer uf_check_role ()
+public function integer of_sendmessage (string as_message)
+end prototypes
+
+public function integer uf_check_role ();integer li_res
+boolean ib_ur_writer
+try
+	li_res = sqlca.usp_check_role(sqlca.logid , "r_golden_ur_writer")
+	//MessageBox('',sqlca.logid)
+		if li_res > 0 then
+			ib_ur_writer = TRUE
+		end if
+if 	not (ib_ur_writer or gnv_app.ib_admin_role) then 	
+
+	m_sprw.m_oper.m_add.enabled = false
+	m_sprw.m_oper.m_edit.enabled = false
+	m_sprw.m_oper.m_del.enabled = false
+	m_sprw.m_oper.m_save.enabled = false
+
+	
+end if	
+catch  (RuntimeError rte) 
+
+	m_sprw.m_oper.m_add.enabled = false
+	m_sprw.m_oper.m_edit.enabled = false
+	m_sprw.m_oper.m_del.enabled = false
+	m_sprw.m_oper.m_save.enabled = false
+
+end try	
+return 0
+end function
+
+public function integer of_sendmessage (string as_message);n_cst_menu		lnv_menu
+
+return lnv_menu.of_sendMessage (this, as_message)
+end function
+
+on m_sprw.create
+m_sprw=this
+call super::create
+this.menutextcolor = 134217735
+this.menubackcolor = 134217732
+this.menuhighlightcolor = 134217741
+this.textsize = 8
+this.weight = 400
+this.facename = "Tahoma"
+this.titlebackcolor = 134217730
+this.bitmapbackcolor = 12632256
+this.menubitmaps = true
+this.titlegradient = true
+this.toolbartextcolor = 134217746
+this.toolbarbackcolor = 67108864
+this.toolbarhighlightcolor = 134217741
+this.toolbargradient = true
+this.bitmapgradient = true
+this.m_oper=create m_oper
+this.m_sys=create m_sys
+this.Item[UpperBound(this.Item)+1]=this.m_oper
+this.Item[UpperBound(this.Item)+1]=this.m_sys
+end on
+
+on m_sprw.destroy
+call super::destroy
+destroy(this.m_oper)
+destroy(this.m_sys)
+end on
+
+type m_oper from menu within m_sprw
+m_add m_add
+m_edit m_edit
+m_5 m_5
+m_del m_del
+m_7 m_7
+m_find m_find
+m_-5 m_-5
+m_copy m_copy
+m_- m_-
+m_save m_save
+m_0 m_0
+m_excel m_excel
+m_1 m_1
+m_from_file m_from_file
+end type
+
+on m_oper.create
+call super::create
+this.text = "$$HEX8$$1e043f04350440043004460438043804$$ENDHEX$$"
+this.menutextcolor = 134217735
+this.menubackcolor = 134217732
+this.menuhighlightcolor = 134217741
+this.textsize = 8
+this.weight = 400
+this.facename = "Tahoma"
+this.titlebackcolor = 134217730
+this.bitmapbackcolor = 12632256
+this.menubitmaps = true
+this.titlegradient = true
+this.toolbartextcolor = 134217746
+this.toolbarbackcolor = 67108864
+this.toolbarhighlightcolor = 134217741
+this.toolbargradient = true
+this.bitmapgradient = true
+this.m_add=create m_add
+this.m_edit=create m_edit
+this.m_5=create m_5
+this.m_del=create m_del
+this.m_7=create m_7
+this.m_find=create m_find
+this.m_-5=create m_-5
+this.m_copy=create m_copy
+this.m_-=create m_-
+this.m_save=create m_save
+this.m_0=create m_0
+this.m_excel=create m_excel
+this.m_1=create m_1
+this.m_from_file=create m_from_file
+this.Item[UpperBound(this.Item)+1]=this.m_add
+this.Item[UpperBound(this.Item)+1]=this.m_edit
+this.Item[UpperBound(this.Item)+1]=this.m_5
+this.Item[UpperBound(this.Item)+1]=this.m_del
+this.Item[UpperBound(this.Item)+1]=this.m_7
+this.Item[UpperBound(this.Item)+1]=this.m_find
+this.Item[UpperBound(this.Item)+1]=this.m_-5
+this.Item[UpperBound(this.Item)+1]=this.m_copy
+this.Item[UpperBound(this.Item)+1]=this.m_-
+this.Item[UpperBound(this.Item)+1]=this.m_save
+this.Item[UpperBound(this.Item)+1]=this.m_0
+this.Item[UpperBound(this.Item)+1]=this.m_excel
+this.Item[UpperBound(this.Item)+1]=this.m_1
+this.Item[UpperBound(this.Item)+1]=this.m_from_file
+end on
+
+on m_oper.destroy
+call super::destroy
+destroy(this.m_add)
+destroy(this.m_edit)
+destroy(this.m_5)
+destroy(this.m_del)
+destroy(this.m_7)
+destroy(this.m_find)
+destroy(this.m_-5)
+destroy(this.m_copy)
+destroy(this.m_-)
+destroy(this.m_save)
+destroy(this.m_0)
+destroy(this.m_excel)
+destroy(this.m_1)
+destroy(this.m_from_file)
+end on
+
+type m_add from menu within m_oper
+end type
+
+on m_add.create
+call super::create
+this.text = "$$HEX8$$14043e04310430043204380442044c04$$ENDHEX$$~tAlt+D"
+this.shortcut = 580
+this.microhelp = "$$HEX28$$14043e04310430043204380442044c042000370430043f04380441044c0420003204200041043f044004300432043e0447043d0438043a04$$ENDHEX$$"
+this.toolbaritemname = "prior5!"
+this.toolbaritemtext = "$$HEX28$$14043e04310430043204380442044c042000370430043f04380441044c0420003204200041043f044004300432043e0447043d0438043a04$$ENDHEX$$"
+this.menutextcolor = 134217735
+this.menubackcolor = 134217732
+this.menuhighlightcolor = 134217741
+this.textsize = 8
+this.weight = 400
+this.facename = "Tahoma"
+this.titlebackcolor = 134217730
+this.bitmapbackcolor = 12632256
+this.menubitmaps = true
+this.titlegradient = true
+this.toolbartextcolor = 134217746
+this.toolbarbackcolor = 67108864
+this.toolbarhighlightcolor = 134217741
+this.toolbargradient = true
+this.bitmapgradient = true
+end on
+
+on m_add.destroy
+call super::destroy
+end on
+
+event clicked;//env.tpage_ref.event ue_insert( )
+of_sendMessage("ue_insert")
+end event
+
+type m_edit from menu within m_oper
+end type
+
+on m_edit.create
+call super::create
+this.text = "$$HEX13$$20043504340430043a044204380440043e043204300442044c04$$ENDHEX$$~tAlt+E"
+this.shortcut = 581
+this.microhelp = "$$HEX32$$20043504340430043a044204380440043e043204300442044c042000370430043f04380441044c04200041043f044004300432043e0447043d0438043a043004$$ENDHEX$$"
+this.toolbaritemname = "custom072!"
+this.toolbaritemtext = "$$HEX32$$20043504340430043a044204380440043e043204300442044c042000370430043f04380441044c04200041043f044004300432043e0447043d0438043a043004$$ENDHEX$$"
+this.toolbaritemspace = 5
+this.menutextcolor = 134217735
+this.menubackcolor = 134217732
+this.menuhighlightcolor = 134217741
+this.textsize = 8
+this.weight = 400
+this.facename = "Tahoma"
+this.titlebackcolor = 134217730
+this.bitmapbackcolor = 12632256
+this.menubitmaps = true
+this.titlegradient = true
+this.toolbartextcolor = 134217746
+this.toolbarbackcolor = 67108864
+this.toolbarhighlightcolor = 134217741
+this.toolbargradient = true
+this.bitmapgradient = true
+end on
+
+on m_edit.destroy
+call super::destroy
+end on
+
+event clicked;//env.tpage_ref.event ue_edit( )
+of_sendMessage("ue_edit")
+end event
+
+type m_5 from menu within m_oper
+end type
+
+on m_5.create
+call super::create
+this.text = "-"
+this.enabled = false
+this.menutextcolor = 134217735
+this.menubackcolor = 134217732
+this.menuhighlightcolor = 134217741
+this.textsize = 8
+this.weight = 400
+this.facename = "Tahoma"
+this.titlebackcolor = 134217730
+this.bitmapbackcolor = 12632256
+this.menubitmaps = true
+this.titlegradient = true
+this.toolbartextcolor = 134217746
+this.toolbarbackcolor = 67108864
+this.toolbarhighlightcolor = 134217741
+this.toolbargradient = true
+this.bitmapgradient = true
+end on
+
+on m_5.destroy
+call super::destroy
+end on
+
+type m_del from menu within m_oper
+end type
+
+on m_del.create
+call super::create
+this.text = "$$HEX7$$2304340430043b04380442044c04$$ENDHEX$$~tAlt+Del"
+this.shortcut = 558
+this.microhelp = "$$HEX29$$2304340430043b04380442044c042000370430043f04380441044c04200038043704200041043f044004300432043e0447043d0438043a043004$$ENDHEX$$"
+this.toolbaritemname = "Error!"
+this.toolbaritemtext = "$$HEX29$$2304340430043b04380442044c042000370430043f04380441044c04200038043704200041043f044004300432043e0447043d0438043a043004$$ENDHEX$$"
+this.toolbaritemspace = 10
+this.menutextcolor = 134217735
+this.menubackcolor = 134217732
+this.menuhighlightcolor = 134217741
+this.textsize = 8
+this.weight = 400
+this.facename = "Tahoma"
+this.titlebackcolor = 134217730
+this.bitmapbackcolor = 12632256
+this.menubitmaps = true
+this.titlegradient = true
+this.toolbartextcolor = 134217746
+this.toolbarbackcolor = 67108864
+this.toolbarhighlightcolor = 134217741
+this.toolbargradient = true
+this.bitmapgradient = true
+end on
+
+on m_del.destroy
+call super::destroy
+end on
+
+event clicked;//env.tpage_ref.event ue_delete( )
+of_sendMessage("ue_delete")
+end event
+
+type m_7 from menu within m_oper
+end type
+
+on m_7.create
+call super::create
+this.text = "-"
+this.enabled = false
+this.menutextcolor = 134217735
+this.menubackcolor = 134217732
+this.menuhighlightcolor = 134217741
+this.textsize = 8
+this.weight = 400
+this.facename = "Tahoma"
+this.titlebackcolor = 134217730
+this.bitmapbackcolor = 12632256
+this.menubitmaps = true
+this.titlegradient = true
+this.toolbartextcolor = 134217746
+this.toolbarbackcolor = 67108864
+this.toolbarhighlightcolor = 134217741
+this.toolbargradient = true
+this.bitmapgradient = true
+end on
+
+on m_7.destroy
+call super::destroy
+end on
+
+type m_find from menu within m_oper
+end type
+
+on m_find.create
+call super::create
+this.text = "$$HEX5$$1d043004390442043804$$ENDHEX$$...~tF7"
+this.shortcut = 118
+this.microhelp = "$$HEX19$$1f043e04380441043a0420003204200041043f044004300432043e0447043d0438043a043504$$ENDHEX$$"
+this.toolbaritemname = "search!"
+this.toolbaritemtext = "$$HEX5$$1d043004390442043804$$ENDHEX$$"
+this.toolbaritemspace = 3
+this.menutextcolor = 134217735
+this.menubackcolor = 134217732
+this.menuhighlightcolor = 134217741
+this.textsize = 8
+this.weight = 400
+this.facename = "Tahoma"
+this.titlebackcolor = 134217730
+this.bitmapbackcolor = 12632256
+this.menubitmaps = true
+this.titlegradient = true
+this.toolbartextcolor = 134217746
+this.toolbarbackcolor = 67108864
+this.toolbarhighlightcolor = 134217741
+this.toolbargradient = true
+this.bitmapgradient = true
+end on
+
+on m_find.destroy
+call super::destroy
+end on
+
+event clicked;of_sendMessage("ue_find")
+end event
+
+type m_-5 from menu within m_oper
+end type
+
+on m_-5.create
+call super::create
+this.text = "-"
+this.menutextcolor = 134217735
+this.menubackcolor = 134217732
+this.menuhighlightcolor = 134217741
+this.textsize = 8
+this.weight = 400
+this.facename = "Tahoma"
+this.titlebackcolor = 134217730
+this.bitmapbackcolor = 12632256
+this.menubitmaps = true
+this.titlegradient = true
+this.toolbartextcolor = 134217746
+this.toolbarbackcolor = 67108864
+this.toolbarhighlightcolor = 134217741
+this.toolbargradient = true
+this.bitmapgradient = true
+end on
+
+on m_-5.destroy
+call super::destroy
+end on
+
+type m_copy from menu within m_oper
+end type
+
+event clicked;of_sendMessage("ue_copy")
+end event
+
+on m_copy.create
+call super::create
+this.text = "$$HEX10$$1a043e043f04380440043e043204300442044c04$$ENDHEX$$"
+this.microhelp = "$$HEX29$$1a043e043f04380440043e043204300442044c042000370430043f04380441043804200041043f044004300432043e0447043d0438043a043004$$ENDHEX$$"
+this.toolbaritemname = "copy!"
+this.toolbaritemspace = 3
+this.menutextcolor = 134217735
+this.menubackcolor = 134217732
+this.menuhighlightcolor = 134217741
+this.textsize = 8
+this.weight = 400
+this.facename = "Tahoma"
+this.titlebackcolor = 134217730
+this.bitmapbackcolor = 12632256
+this.menubitmaps = true
+this.titlegradient = true
+this.toolbartextcolor = 134217746
+this.toolbarbackcolor = 67108864
+this.toolbarhighlightcolor = 134217741
+this.toolbargradient = true
+this.bitmapgradient = true
+end on
+
+on m_copy.destroy
+call super::destroy
+end on
+
+type m_- from menu within m_oper
+end type
+
+on m_-.create
+call super::create
+this.text = "-"
+this.enabled = false
+this.menutextcolor = 134217735
+this.menubackcolor = 134217732
+this.menuhighlightcolor = 134217741
+this.textsize = 8
+this.weight = 400
+this.facename = "Tahoma"
+this.titlebackcolor = 134217730
+this.bitmapbackcolor = 12632256
+this.menubitmaps = true
+this.titlegradient = true
+this.toolbartextcolor = 134217746
+this.toolbarbackcolor = 67108864
+this.toolbarhighlightcolor = 134217741
+this.toolbargradient = true
+this.bitmapgradient = true
+end on
+
+on m_-.destroy
+call super::destroy
+end on
+
+type m_save from menu within m_oper
+end type
+
+on m_save.create
+call super::create
+this.text = "$$HEX9$$21043e044504400430043d04380442044c04$$ENDHEX$$~tAlt+S"
+this.shortcut = 595
+this.microhelp = "$$HEX20$$21043e044504400430043d04380442044c04200041043f044004300432043e0447043d0438043a04$$ENDHEX$$"
+this.toolbaritemname = "save!"
+this.toolbaritemtext = "$$HEX20$$21043e044504400430043d04380442044c04200041043f044004300432043e0447043d0438043a04$$ENDHEX$$"
+this.toolbaritemspace = 10
+this.menutextcolor = 134217735
+this.menubackcolor = 134217732
+this.menuhighlightcolor = 134217741
+this.textsize = 8
+this.weight = 400
+this.facename = "Tahoma"
+this.titlebackcolor = 134217730
+this.bitmapbackcolor = 12632256
+this.menubitmaps = true
+this.titlegradient = true
+this.toolbartextcolor = 134217746
+this.toolbarbackcolor = 67108864
+this.toolbarhighlightcolor = 134217741
+this.toolbargradient = true
+this.bitmapgradient = true
+end on
+
+on m_save.destroy
+call super::destroy
+end on
+
+event clicked;//env.tpage_ref.event ue_update( )
+of_sendMessage("ue_update")
+end event
+
+type m_0 from menu within m_oper
+end type
+
+on m_0.create
+call super::create
+this.text = "-"
+this.enabled = false
+this.menutextcolor = 134217735
+this.menubackcolor = 134217732
+this.menuhighlightcolor = 134217741
+this.textsize = 8
+this.weight = 400
+this.facename = "Tahoma"
+this.titlebackcolor = 134217730
+this.bitmapbackcolor = 12632256
+this.menubitmaps = true
+this.titlegradient = true
+this.toolbartextcolor = 134217746
+this.toolbarbackcolor = 67108864
+this.toolbarhighlightcolor = 134217741
+this.toolbargradient = true
+this.bitmapgradient = true
+end on
+
+on m_0.destroy
+call super::destroy
+end on
+
+type m_excel from menu within m_oper
+end type
+
+on m_excel.create
+call super::create
+this.text = "$$HEX12$$21043e044504400430043d04380442044c04200032042000$$ENDHEX$$Excel"
+this.microhelp = "$$HEX12$$21043e044504400430043d04380442044c04200032042000$$ENDHEX$$Excel"
+this.toolbaritemname = "custom043!"
+this.toolbaritemtext = "$$HEX12$$21043e044504400430043d04380442044c04200032042000$$ENDHEX$$Excel"
+this.toolbaritemspace = 5
+this.menutextcolor = 134217735
+this.menubackcolor = 134217732
+this.menuhighlightcolor = 134217741
+this.textsize = 8
+this.weight = 400
+this.facename = "Tahoma"
+this.titlebackcolor = 134217730
+this.bitmapbackcolor = 12632256
+this.menubitmaps = true
+this.titlegradient = true
+this.toolbartextcolor = 134217746
+this.toolbarbackcolor = 67108864
+this.toolbarhighlightcolor = 134217741
+this.toolbargradient = true
+this.bitmapgradient = true
+end on
+
+on m_excel.destroy
+call super::destroy
+end on
+
+event clicked;of_sendMessage("ue_excel")
+end event
+
+type m_1 from menu within m_oper
+end type
+
+on m_1.create
+call super::create
+this.text = "-"
+this.menutextcolor = 134217735
+this.menubackcolor = 134217732
+this.menuhighlightcolor = 134217741
+this.textsize = 8
+this.weight = 400
+this.facename = "Tahoma"
+this.titlebackcolor = 134217730
+this.bitmapbackcolor = 12632256
+this.menubitmaps = true
+this.titlegradient = true
+this.toolbartextcolor = 134217746
+this.toolbarbackcolor = 67108864
+this.toolbarhighlightcolor = 134217741
+this.toolbargradient = true
+this.bitmapgradient = true
+end on
+
+on m_1.destroy
+call super::destroy
+end on
+
+type m_from_file from menu within m_oper
+end type
+
+on m_from_file.create
+call super::create
+this.visible = false
+this.text = "$$HEX18$$170430043304400443043704380442044c0420003804370420004404300439043b043004$$ENDHEX$$"
+this.enabled = false
+this.microhelp = "$$HEX18$$170430043304400443043704380442044c0420003804370420004404300439043b043004$$ENDHEX$$"
+this.toolbaritemname = "import5!"
+this.toolbaritemtext = "$$HEX18$$170430043304400443043704380442044c0420003804370420004404300439043b043004$$ENDHEX$$"
+this.toolbaritemspace = 5
+this.menutextcolor = 134217735
+this.menubackcolor = 134217732
+this.menuhighlightcolor = 134217741
+this.textsize = 8
+this.weight = 400
+this.facename = "Tahoma"
+this.titlebackcolor = 134217730
+this.bitmapbackcolor = 12632256
+this.menubitmaps = true
+this.titlegradient = true
+this.toolbartextcolor = 134217746
+this.toolbarbackcolor = 67108864
+this.toolbarhighlightcolor = 134217741
+this.toolbargradient = true
+this.bitmapgradient = true
+end on
+
+on m_from_file.destroy
+call super::destroy
+end on
+
+event clicked;of_sendMessage("ue_from_file")
+end event
+
+type m_sys from menu within m_sprw
+m_exit m_exit
+end type
+
+on m_sys.create
+call super::create
+this.text = "$$HEX7$$210438044104420435043c043004$$ENDHEX$$"
+this.menutextcolor = 134217735
+this.menubackcolor = 134217732
+this.menuhighlightcolor = 134217741
+this.textsize = 8
+this.weight = 400
+this.facename = "Tahoma"
+this.titlebackcolor = 134217730
+this.bitmapbackcolor = 12632256
+this.menubitmaps = true
+this.titlegradient = true
+this.toolbartextcolor = 134217746
+this.toolbarbackcolor = 67108864
+this.toolbarhighlightcolor = 134217741
+this.toolbargradient = true
+this.bitmapgradient = true
+this.m_exit=create m_exit
+this.Item[UpperBound(this.Item)+1]=this.m_exit
+end on
+
+on m_sys.destroy
+call super::destroy
+destroy(this.m_exit)
+end on
+
+type m_exit from menu within m_sys
+end type
+
+on m_exit.create
+call super::create
+this.text = "$$HEX5$$12044b0445043e043404$$ENDHEX$$~tAlt+F4"
+this.shortcut = 627
+this.microhelp = "$$HEX27$$12044b0445043e043404200038043704200041043f044004300432043e0447043d043e0439042000410438044104420435043c044b04$$ENDHEX$$"
+this.toolbaritemname = "exit!"
+this.toolbaritemtext = "$$HEX27$$12044b0445043e043404200038043704200041043f044004300432043e0447043d043e0439042000410438044104420435043c044b04$$ENDHEX$$"
+this.toolbaritemspace = 10
+this.menutextcolor = 134217735
+this.menubackcolor = 134217732
+this.menuhighlightcolor = 134217741
+this.textsize = 8
+this.weight = 400
+this.facename = "Tahoma"
+this.titlebackcolor = 134217730
+this.bitmapbackcolor = 12632256
+this.menubitmaps = true
+this.titlegradient = true
+this.toolbartextcolor = 134217746
+this.toolbarbackcolor = 67108864
+this.toolbarhighlightcolor = 134217741
+this.toolbargradient = true
+this.bitmapgradient = true
+end on
+
+on m_exit.destroy
+call super::destroy
+end on
+
+event clicked;close(parentwindow)
+end event
+

@@ -1,0 +1,25 @@
+# Prod-GUI_STANDART2 (окно МОРДА2) — сценарий автотеста, перенос с Prod-GUI_STANDART2.ps1
+# Запуск: python C:\AIS\AI\Prod\scripts\Prod-GUI_STANDART2.py --autotest "<этот файл>"
+# Только UI-проверки: реальные операции НЕ запускаются.
+# Этап 1: открытие окна
+log проверка открытия окна МОРДА2
+assert_log INFO=Window constructed
+expect_ops 18
+assert_visible btnRun
+assert_visible btnExit
+# Этап 2: выбор операций и поля
+select_op 0
+check_fields
+select_op 3
+check_fields
+select_op 6
+check_fields
+select_op 17
+check_fields
+set_search vss
+check_overlap
+shot morda2_main
+# Этап 3: журнал и завершение
+assert_log INFO=Operation selected
+exit_ok
+close

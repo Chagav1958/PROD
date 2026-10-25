@@ -27,6 +27,8 @@ namespace Show_TimeFIX
         public long Seconds { get; set; }
         public string Comment { get; set; } = "";
         public string Author { get; set; } = "";
+        /// <summary>Логин автора (author.name) — для точного сравнения с текущим пользователем.</summary>
+        public string AuthorLogin { get; set; } = "";
     }
 
     /// <summary>Клиент Jira REST API v2 (чтение задач/worklog'ов; запись — отдельным методом).</summary>
@@ -83,9 +85,68 @@ namespace Show_TimeFIX
                         Started = GetStr(w, "started"),
                         Seconds = GetLong(w, "timeSpentSeconds"),
                         Comment = GetStr(w, "comment"),
-                        Author = w.TryGetProperty("author", out var au) ? GetStr(au, "displayName") : ""
+                        Author = w.TryGetProperty("author", out var au) ? GetStr(au, "displayName") : "",
+                        AuthorLogin = w.TryGetProperty("author", out var au2) ? GetStr(au2, "name") : ""
                     });
             return list;
+        }
+
+        private string? _myDisplay;
+        private string? _myLogin;
+        private bool _myResolved;
+
+        /// <summary>Текущий пользователь Jira (лениво, один запрос /rest/api/2/myself).</summary>
+        public (string Display, string Login) Myself()
+        {
+            if (_myResolved) return (_myDisplay ?? "", _myLogin ?? "");
+            _myResolved = true;
+            _myDisplay = ""; _myLogin = "";
+            try
+            {
+                var doc = GetJson($"{BaseUrl}/rest/api/2/myself");
+                _myDisplay = GetStr(doc, "displayName");
+                _myLogin = GetStr(doc, "name");
+            }
+            catch { /* останется пусто — фильтр не применяется (см. IsMine) */ }
+            return (_myDisplay ?? "", _myLogin ?? "");
+        }
+
+        /// <summary>
+        /// Запись принадлежит текущему пользователю — именно так считает дашборд Jira
+        /// «Учет времени» («Отчёт по &lt;пользователь&gt;»). JQL worklogAuthor находит ЗАДАЧИ,
+        /// где я что-то списал, но worklog'и этих задач возвращаются ВСЕМЕ; без этой проверки
+        /// в итог попадало время коллег (дефект 08.10.2026: 25,1 ч вместо 3 ч за 05.10.2026).
+        /// Если текущего пользователя определить не удалось — ничего не отфильтровываем
+        /// (лучше показать лишнее, чем показать ноль).
+        /// </summary>
+        public bool IsMine(JiraWorklog w)
+        {
+            if (w == null) return false;
+            var (display, login) = Myself();
+            if (display.Length == 0 && login.Length == 0) return true;
+            return IsSameAuthor(w.Author, w.AuthorLogin, display, login);
+        }
+
+        /// <summary>Чистое сравнение автора записи с текущим пользователем (совпадение по имени или логину).</summary>
+        public static bool IsSameAuthor(string authorDisplay, string authorLogin,
+                                       string myDisplay, string myLogin)
+        {
+            if (!string.IsNullOrWhiteSpace(authorDisplay) && !string.IsNullOrWhiteSpace(myDisplay) &&
+                string.Equals(authorDisplay.Trim(), myDisplay.Trim(), StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (!string.IsNullOrWhiteSpace(authorLogin) && !string.IsNullOrWhiteSpace(myLogin) &&
+                string.Equals(authorLogin.Trim(), myLogin.Trim(), StringComparison.OrdinalIgnoreCase))
+                return true;
+            return false;
+        }
+
+        /// <summary>Worklog'и задачи, оставленные ТОЛЬКО текущим пользователем.</summary>
+        public List<JiraWorklog> GetMyWorklogs(string key)
+        {
+            var res = new List<JiraWorklog>();
+            foreach (var w in GetWorklogs(key))
+                if (IsMine(w)) res.Add(w);
+            return res;
         }
 
         /// <summary>Создать worklog. Возвращает id созданной записи или null (ошибка в LastError).</summary>
@@ -130,6 +191,32 @@ namespace Show_TimeFIX
                 if (!resp.IsSuccessStatusCode)
                 {
                     LastError = $"HTTP {(int)resp.StatusCode}";
+                    return false;
+                }
+                return true;
+            }
+            catch (Exception ex) { LastError = ex.Message; return false; }
+        }
+
+        /// <summary>Изменить существующий worklog (PUT) — id сохраняется. true — обновлено.</summary>
+        public bool UpdateWorklog(string key, string worklogId, DateTime started, int seconds, string comment)
+        {
+            LastError = "";
+            try
+            {
+                var url = $"{BaseUrl}/rest/api/2/issue/{key}/worklog/{worklogId}";
+                var payload = JsonSerializer.Serialize(new
+                {
+                    comment = comment ?? "",
+                    started = TimeUtil.FormatStarted(started),
+                    timeSpentSeconds = seconds
+                });
+                using var content = new StringContent(payload, System.Text.Encoding.UTF8, "application/json");
+                var req = new HttpRequestMessage(HttpMethod.Put, url) { Content = content };
+                var resp = _http.SendAsync(req).GetAwaiter().GetResult();
+                if (!resp.IsSuccessStatusCode)
+                {
+                    LastError = $"HTTP {(int)resp.StatusCode}: {Trim(resp.Content.ReadAsStringAsync().GetAwaiter().GetResult())}";
                     return false;
                 }
                 return true;

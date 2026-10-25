@@ -52,7 +52,7 @@
         },
         {
             "name": "ОТЕСТ (тестовый диалог)",
-            "file": "scripts\\Show-TestMsg.ps1",
+            "file": "scripts\\Show-TestMsg.pyw",
             "line_start": 18,
             "type": "New-Object Windows.Window",
             "function": null,
@@ -60,7 +60,7 @@
         },
         {
             "name": "СОКР (сокращения)",
-            "file": "scripts\\Show-Abbreviations.ps1",
+            "file": "scripts\\Show-Abbreviations.pyw",
             "line_start": 164,
             "type": "New-Object Windows.Window",
             "function": null,
@@ -78,7 +78,7 @@
         },
         {
             "name": "Show-OpStatus (статусы операций)",
-            "file": "scripts\\Show-OpStatus.ps1",
+            "file": "scripts\\Show-OpStatus.pyw",
             "line_start": 60,
             "type": "New-Object Windows.Window",
             "function": null,
@@ -87,7 +87,7 @@
         },
         {
             "name": "Show-Prompts (архив промптов)",
-            "file": "scripts\\Show-Prompts.ps1",
+            "file": "scripts\\Show-Prompts.pyw",
             "line_start": 73,
             "function": null,
             "features": ["AllowsTransparency=$true", "WindowStyle=None", "CornerRadius=60", "APPL2 title bar", "APPL2 buttons"],
@@ -95,7 +95,7 @@
         },
         {
             "name": "ОКНО_СТАНДАРТ_1 (эталон APPL2)",
-            "file": "scripts\\Show-Appl2Standard.ps1",
+            "file": "scripts\\Show-Appl2Standard.pyw",
             "line_start": 43,
             "type": "New-Object Windows.Window",
             "function": null,
@@ -106,7 +106,7 @@
     "APPL3": [
         {
             "name": "Show-OpStatus (статусы операций)",
-            "file": "scripts\\Show-OpStatus.ps1",
+            "file": "scripts\\Show-OpStatus.pyw",
             "line_start": 60,
             "type": "New-Object Windows.Window",
             "function": null,

@@ -1,49 +1,61 @@
-// Плагин: русский промпт сжатия сессии
-// Заменяет стандартный английский compaction prompt на русский,
-// чтобы сводки сессий (Objective/Work State/...) были на русском.
+// V2: полноценная русская сводка (через event.result).
+// В V2 hook "compaction" позволяет вернуть event.result — тогда OpenCode использует
+// нашу сводку и НЕ вызывает свой промпт. Мы вызываем модель через ctx.generate.text().
+// Если event.result не задан — OpenCode использует свой промпт (текущее поведение).
+import { RULE } from "./russian-compaction-rule.mjs"
 
-export const RussianCompactionPlugin = async (ctx) => {
-  return {
-    "experimental.session.compacting": async (input, output) => {
-      // Добавляем контекст: требование вести сводку на русском
-      output.context.push(`## Языковое правило для сводки
-ВСЯ сводка должна быть на русском языке. Никакого английского.
-Исключения: технические термины (Jira, RFC, VSS, PowerBuilder, Sybase ASE, SQL, API, JSON, MCP, LLM, OpenCode), имена файлов, пути, кодовые идентификаторы.`)
+export default {
+  id: "ais.russian-compaction",
+  async setup(ctx) {
+    await ctx.session.hook("compaction", async (event) => {
+      try {
+        // event.messages — транскрипт для сжатия
+        // event.sessionID — ID сессии
+        // Мы формируем сводку через модель и кладем в event.result
+        const transcript = event.messages || []
+        if (!Array.isArray(transcript) || transcript.length === 0) return
 
-      // Полностью заменяем промпт сжатия на русский
-      output.prompt = `Ты — помощник, который создаёт сжатую сводку завершённой части разговора для продолжения работы.
+        // Собираем текст транскрипта
+        const text = transcript
+          .map(m => {
+            const role = m.role || m.type || "unknown"
+            const content = typeof m.content === "string"
+              ? m.content
+              : Array.isArray(m.parts) ? m.parts.map(p => p?.text || "").join("\n") : ""
+            return `[${role}] ${content}`
+          })
+          .join("\n\n")
 
-## Твоя задача
-Проанализировать предоставленный диалог и создать структурированную сводку, из которой новая языковая модель сможет продолжить работу.
+        const prompt = `${RULE}
 
-## Формат сводки (строго соблюдай)
+=== ТРАНСКРИПТ ДЛЯ СЖАТИЯ ===
+${text}
 
-### Цель
-Краткое описание (1-2 предложения) — какую общую задачу решает пользователь.
+=== СВОДКА (на русском, по формату RULE) ===`
 
-### Важные детали
-Ключевая информация, которую нельзя потерять: пароли, пути, версии, конкретные числа, ограничения.
+        // Вызываем модель (используем small_model сессии или дефолт)
+        const result = await ctx.generate.text({
+          model: event.model, // модель сессии
+          prompt: { text: prompt },
+          options: { temperature: 0.2, maxTokens: 4000 }
+        })
 
-### Состояние работы
-Таблица выполненного, активного и заблокированного.
-Используй заголовки:
-- **Выполнено** — что уже сделано
-- **В работе** — что делается прямо сейчас
-- **Заблокировано** — что ждёт внешних условий
-
-### Следующие шаги
-Нумерованный список конкретных следующих действий.
-
-### Важные файлы
-Список файлов с абсолютными путями, которые были изменены или активно используются.
-
-## Правила
-1. ВСЁ на русском языке
-2. Кратко, но без потери важной информации
-3. Сохраняй все пути, имена файлов, кодовые идентификаторы в исходном виде
-4. Не придумывай того, чего не было в диалоге
-5. Технические детали (логи, ошибки, конфигурации) описывай полностью
-6. Если диалог пуст — так и напиши`
-    }
-  }
+        if (result && typeof result.text === "string" && result.text.trim()) {
+          event.result = {
+            summary: result.text.trim(),
+            // можно добавить tokens/cost если нужно
+          }
+        }
+      } catch (e) {
+        // Ошибка — тихо игнорируем, OpenCode сделает свою сводку
+        try {
+          if (Array.isArray(event.messages)) {
+            event.messages.push({ role: "system", content: RULE })
+          } else if (Array.isArray(event.system)) {
+            event.system.push({ type: "text", text: RULE })
+          }
+        } catch (e) {}
+      }
+    })
+  },
 }

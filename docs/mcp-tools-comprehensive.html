@@ -1,0 +1,373 @@
+﻿<!DOCTYPE html><html><head><meta charset='utf-8'>
+<title>mcp-tools-comprehensive</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:20px auto;padding:0 20px;line-height:1.6}
+h1,h2,h3{color:#1a3a60}code{background:#f0f0f0;padding:2px 4px;border-radius:3px}
+pre{background:#f5f5f5;padding:10px;border-radius:5px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</style></head><body>
+<h1>MCP-инструменты проекта AIS — полная документация</h1>
+<br>
+<p><strong>Версия:</strong> 1.0 от 14.10.2026</p>
+<p><strong>Родительский том:</strong> <a href="../master-index.md">Главный том документации</a></p>
+<br>
+<p>---</p>
+<br>
+<h2>1. Введение</h2>
+<br>
+<p>MCP (Model Context Protocol) — протокол, позволяющий LLM-моделям взаимодействовать с внешними инструментами. Проект AIS использует 10 MCP-серверов, каждый из которых предоставляет специализированный набор инструментов.</p>
+<br>
+<p>Все серверы работают в режиме <code>stdio</code> (стандартный ввод/вывод) и запускаются процессом OpenCode Desktop автоматически при старте. Конфигурация задаётся в файле <code>opencode.jsonc</code> (секция <code>mcp</code>).</p>
+<br>
+<p>Список всех MCP-серверов и их инструментов приведен ниже в подробностях.</p>
+<br>
+<p>---</p>
+<br>
+<h2>2. Сервер `ais-catalog` — база знаний проекта</h2>
+<br>
+<h3>2.1. Назначение</h3>
+<br>
+<p>Хранилище корпоративных знаний: бизнес-правила, опыт работы с объектами, результаты анализа задач, связи между сущностями. Позволяет LLM-моделям быстро получать контекст о проблемах, избегая ручного просмотра файлов и повторного изобретания велосипеда.</p>
+<br>
+<p><strong>База данных:</strong> SQLite (knowledge.db)</p>
+<p><strong>Количество инструментов:</strong> 12</p>
+<br>
+<h3>2.2. Инструменты</h3>
+<br>
+<table><tr><th>Инструмент</th><th>Описание</th><th>Пример использования</th><th>Выгода</th></tr><tr><td><code>search_knowledge</code></td><td>Поиск знаний по запросу (FTS5)</td><td><code>search_knowledge(&quot;SYBASE-19371&quot;)</code></td><td>Мгновенный доступ к опыту по задаче (часы → секунды)</td></tr><tr><td><code>save_knowledge</code></td><td>Сохранить знание в базу</td><td>`save_knowledge(text=&quot;...&quot;, tags=&quot;SQL,export&quot;, &quot;NEXT4&quot;)</td><td>Передача опыта между сессиями LLM</td></tr><tr><td><code>get_object_metadata</code></td><td>Метаданные объекта (структура, зависимости, теги)</td><td><code>get_object_metadata(&quot;usp_policy_lk_list_1tst&quot;)</code></td><td>Перед правкой видеть структуру, зависимости, теги проектов</td></tr><tr><td><code>find_dependencies</code></td><td>Граф вызовов объектов</td><td><code>find_dependencies(&quot;w_policy_main&quot;, depth=2)</code></td><td>Анализ влияния изменений (кто вызывает, кого вызывает)</td></tr><tr><td><code>get_business_rules</code></td><td>Получить бизнес-правила для процесса/таблицы</td><td><code>get_business_rules(&quot;commission_calc&quot;)</code></td><td>Автоматический анализ при импорте объектов</td></tr><tr><td><code>add_business_rule</code></td><td>Добавить/обновить бизнес-правило (YAML)</td><td><code>add_business_rule(process=&quot;commission&quot;, yaml_rule=&quot;...&quot;)</code></td><td>Фиксация правил в структурированном виде</td></tr><tr><td><code>check_cross_project_impact</code></td><td>Используется ли объект в других проектах</td><td><code>check_cross_project_impact(&quot;u_entity&quot;, &quot;AIS&quot;)</code></td><td>Предотвращение непредвиденных последствий при изменениях</td></tr><tr><td><code>search_codebase</code></td><td>Семантический поиск по коду</td><td><code>search_codebase(&quot;oss_policy&quot;)</code></td><td>Найти фрагменты кода по смыслу, а не по имени</td></tr><tr><td><code>tag_object</code></td><td>Проставить тег проекта объекту</td><td><code>tag_object(&quot;usp_...&quot;, &quot;AIS&quot;, &quot;AIS_CORE&quot;)</code></td><td>Маркировка объектов для фильтрации по проектам</td></tr><tr><td><code>knowledge_stats</code></td><td>Статистика базы знаний</td><td><code>knowledge_stats()</code></td><td>Обзор доступности знаний, популярность тем</td></tr><tr><td><code>list_recent</code></td><td>Последние сохранённые знания</td><td><code>list_recent(limit=10)</code></td><td>Быстрый просмотр актуального опыта</td></tr><tr><td><code>list_tags</code></td><td>Список всех тегов</td><td><code>list_tags()</code></td><td>Понимание структуры тегов в проекте</td></tr></table>
+<br>
+<h3>2.3. Структура БД (knowledge.db)</h3>
+<br>
+<p>- <strong>knowledge:</strong> текст знания, теги, дата создания</p>
+<p>- <strong>knowledge_fts:</strong> полнотекстовый индекс (FTS5) для быстрого поиска</p>
+<p>- <strong>business_rules:</strong> правила в формате YAML для автоматической валидации</p>
+<p>- <strong>object_metadata:</strong> структура объектов с тегами проектов (AIS_CORE, SHARED_AIS, GLOBAL_DB)</p>
+<br>
+<h3>2.4. Экономическая выгода</h3>
+<br>
+<p>- <strong>Сокращение времени поиска информации</strong> по объекту/задаче с часов до секунд (ранее: ручной просмотр .sru/.sql файлов)</p>
+<p>- <strong>Передача опыта между сессиями LLM:</strong> любая модель мгновенно получает контекст через <code>search_knowledge</code></p>
+<p>- <strong>Автоматический анализ:</strong> при импорте объектов формируются сводки параметров, таблиц и задач Jira</p>
+<p>- <strong>Снижение ошибок:</strong> автоматическая проверка бизнес-правил перед правкой</p>
+<br>
+<p>---</p>
+<br>
+<h2>3. Сервер `rules-mcp` — доступ к правилам</h2>
+<br>
+<h3>3.1. Назначение</h3>
+<br>
+<p>Читает файлы правила напрямую из <code>.opencode/<em>.mdc</code> и <code>rules/</em>.md</code>. <strong>Никогда не используется для сохранения</strong> (read-only режим). Предоставляет мгновенный доступ к правилам проекта без необходимости запоминать их наизусть.</p>
+<br>
+<p><strong>Тип:</strong> Read-only (только чтение)</p>
+<p><strong>Количество инструментов:</strong> 7</p>
+<br>
+<h3>3.2. Инструменты</h3>
+<br>
+<table><tr><th>Инструмент</th><th>Описание</th><th>Пример использования</th><th>Выгода</th></tr><tr><td><code>get_abbreviation</code></td><td>Расшифровка сокращения проекта</td><td><code>get_abbreviation(&quot;ОП&quot;)</code></td><td>Мгновенная расшифровка: <code>ОП = операция в GUI</code></td></tr><tr><td><code>get_encoding_rule</code></td><td>Требования к кодировке файла</td><td>`get_encoding_rule(&quot;C:\AIS\AI\Prod\scripts\test.ps1&quot;)</td><td>Проверка: UTF-8 с BOM для .ps1, CP1251 для .sql/.bat</td></tr><tr><td><code>get_rule</code></td><td>Текст правила по теме</td><td><code>get_rule(&quot;sql&quot;)</code></td><td>Полное правило SQL: доступ, безопасность, формат запросов</td></tr><tr><td><code>get_full_rule</code></td><td>Полный текст правила из .mdc</td><td><code>get_full_rule(&quot;pb&quot;)</code></td><td>Полный текст правила PB кодировки, багов,命名规范</td></tr><tr><td><code>preflight_check</code></td><td>Preflight-проверка перед записью</td><td><code>preflight_check(&quot;scripts\test.ps1&quot;)</code></td><td>Чек-лист: BOM, запрещённые паттерны, кодировка перед записью</td></tr><tr><td><code>search_bug</code></td><td>Поиск по истории багов</td><td><code>search_bug(&quot;BOM&quot;)</code></td><td>Найти предыдущие аналогичные баги (changelog.md)</td></tr><tr><td><code>get_full_rule</code></td><td>Полный текст правила</td><td><code>get_full_rule(&quot;chm&quot;)</code></td><td>Правила CHM: GUI, VSS, Jira специфика</td></tr></table>
+<br>
+<h3>3.3. Экономическая выгода</h3>
+<br>
+<p>- <strong>Мгновенный доступ к правилам:</strong> нет необходимости искать в changelog.md или AGENTS.md</p>
+<p>- <strong>Предотвращение ошибок:</strong> preflight-check ловит типичные ошибки перед записью (BOM, .ps1, кодировка)</p>
+<p>- <strong>Сокращение времени на onboard:</strong> новый специалист получает доступ ко всем правилам за минуты</p>
+<p>- <strong>Единый источник истины:</strong> все правила в одном месте, актуализируются автоматически</p>
+<br>
+<p>---</p>
+<br>
+<h2>4. Сервер `sybase-docs` — документация Sybase/PB</h2>
+<br>
+<h3>4.1. Назначение</h3>
+<br>
+<p>Документация Sybase ASE 15.5 и PowerBuilder 12.5, загруженная в векторную базу для быстрого поиска. Предоставляет доступ к официальной документации для проверки синтаксиса, паттернов и возможностей.</p>
+<br>
+<p><strong>База данных:</strong> ChromaDB/FTS</p>
+<p><strong>Количество инструментов:</strong> 10</p>
+<br>
+<h3>4.2. Инструменты</h3>
+<br>
+<table><tr><th>Инструмент</th><th>Описание</th><th>Пример использования</th><th>Выгода</th></tr><tr><td><code>search_docs</code></td><td>Поиск по документации (snippet + metadata)</td><td><code>search_docs(&quot;PowerScript comment&quot;)</code></td><td>Найти нужный фрагмент документации за секунды</td></tr><tr><td><code>get_section</code></td><td>Полный текст раздела по chunk_id</td><td><code>get_section(&quot;pbg0900e_001&quot;)</code></td><td>Получить полный текст раздела для цитирования</td></tr><tr><td><code>read_context</code></td><td>N блоков до/после для контекста</td><td><code>read_context(chunk_id=&quot;...&quot;, before=2, after=2)</code></td><td>Понять контекст использования функции/оператора</td></tr><tr><td><code>validate_code</code></td><td>Проверка кода по документированным паттернам</td><td><code>validate_code(code=&quot;MessageBox(\&quot;текст\&quot;)&quot;, product=&quot;pb&quot;)</code></td><td>Проверка PowerScript на ошибки: BOM, <code>&amp;</code>, IsNull, Boolean→String</td></tr><tr><td><code>list_docs_tool</code></td><td>Список индексированных документов</td><td><code>list_docs_tool(product=&quot;ase15.5&quot;)</code></td><td>Показать все доступные книги/документы</td></tr><tr><td><code>get_book</code></td><td>Получить все сегменты книги</td><td><code>get_book(book_id=&quot;pbg0900e&quot;, limit=500)</code></td><td>Полный доступ к книге Sybase</td></tr><tr><td><code>lookup_term</code></td><td>Точный термин перевод</td><td><code>lookup_term(&quot;commit&quot;)</code></td><td>Поиск технического термина на русском/английском</td></tr><tr><td><code>search_translations</code></td><td>Поиск переводов</td><td><code>search_translations(&quot;сканирования&quot;, lang=&quot;ru&quot;)</code></td><td>Поиск по русскому запросу с морфологией</td></tr><tr><td><code>search_anchors</code></td><td>Поиск по anchor ID</td><td><code>search_anchors(anchor=&quot;OBJECTNAME&quot;)</code></td><td>Навигация по документу</td></tr><tr><td><code>validate_code</code></td><td>Валидация кода</td><td><code>validate_code(code=&quot;...&quot;, product=&quot;ase15.5&quot;)</code></td><td>Проверка SQL на синтаксис и паттерны ASE</td></tr></table>
+<br>
+<h3>4.3. Экономическая выгода</h3>
+<br>
+<p>- <strong>Быстрый доступ к документации:</strong> нет необходимости открывать .chm/.chm файлы или гуглить синтаксис</p>
+<p>- <strong>Проверка кода:</strong> validate_code ловит ошибки до компиляции (BOM, <code>&amp;</code>, IsNull, Boolean→String)</p>
+<p>- <strong>Морфологический поиск:</strong> search_translations работает с русскими словами (было 0 результатов → 4 результата после исправления морфологии 23.09.2026)</p>
+<p>- <strong>Снижение зависимости от человеческого эксперта:</strong> LLM сам может проверятьSyntax и паттерны</p>
+<br>
+<p>---</p>
+<br>
+<h2>5. Сервер `opencode-mcp` — знания об OpenCode</h2>
+<br>
+<h3>5.1. Назначение</h3>
+<br>
+<p>Хранилище опыта работы с OpenCode как инструментом: настройка провайдеров, баги, решения, скрипты PowerShell. Позволяет моделям быстро получать контекст о проблемах с самим OpenCode.</p>
+<br>
+<p><strong>Количество инструментов:</strong> 6</p>
+<br>
+<h3>5.2. Инструменты (входят в opencode-mcp)</h3>
+<br>
+<table><tr><th>Инструмент</th><th>Описание</th><th>Пример использования</th></tr><tr><td><code>search_knowledge</code></td><td>Поиск по базе знаний OpenCode</td><td><code>search_knowledge(&quot;jsonc BOM&quot;)</code></td></tr><tr><td><code>save_knowledge</code></td><td>Сохранить знание</td><td><code>save_knowledge(text=&quot;...&quot;, tags=&quot;opencode-mcp&quot;)</code></td></tr><tr><td><code>get_knowledge</code></td><td>Получить запись по ID</td><td><code>get_knowledge(id=42)</code></td></tr><tr><td><code>delete_knowledge</code></td><td>Удалить запись по ID</td><td><code>delete_knowledge(id=100)</code></td></tr><tr><td><code>list_recent</code></td><td>Последние сохранённые знания</td><td><code>list_recent(limit=10)</code></td></tr><tr><td><code>knowledge_stats</code></td><td>Статистика</td><td><code>knowledge_stats()</code></td></tr></table>
+<br>
+<h3>5.3. Экономическая выгода</h3>
+<br>
+<p>- <strong>Повторное использование решений:</strong> 124 записи опыта (баги, настройки, скрипты)</p>
+<p>- <strong>Быстрая диагностика:</strong> поиск по ключевому слову за секунды (ранее требовал чтения changelog.md)</p>
+<p>- <strong>Снижение поддержки:</strong> типичные ошибки (Bug-044, Bug-046, Bug-041)已被 документированы и доступны мгновенно</p>
+<br>
+<p>---</p>
+<br>
+<h2>6. Сервер `atlassian` — Jira и Confluence</h2>
+<br>
+<h3>6.1. Назначение</h3>
+<br>
+<p>Доступ к задачам Jira и страницам Confluence. <strong>Только чтение</strong> (READ_ONLY_MODE=true). Не допускает изменение задач, только чтение информации.</p>
+<br>
+<p><strong>Количество инструментов:</strong> 4 (для чтения)</p>
+<br>
+<h3>6.2. Инструменты</h3>
+<br>
+<table><tr><th>Инструмент</th><th>Описание</th></tr><tr><td><code>jira_search</code></td><td>Поиск задач Jira по JQL</td></tr><tr><td><code>jira_get_issue</code></td><td>Получение задачи по ключу</td></tr><tr><td><code>confluence_search</code></td><td>Поиск страниц Confluence</td></tr><tr><td><code>confluence_get_page</code></td><td>Получение страницы по ID</td></tr></table>
+<br>
+<h3>6.3. Экономическая выгода</h3>
+<br>
+<p>- <strong>Прозрачность задач:</strong> любой специалист может найти статус задачи, описание, комментарии</p>
+<p>- <strong>Контекст для LLM:</strong> Jira данные мгновенно доступны для формирования отчетов и планов</p>
+<p>- <strong>Слияние знаний:</strong> Confluence страницы с бизнес-логикой доступны для поиска</p>
+<br>
+<p>---</p>
+<br>
+<h2>7. Сервер `ews` — Exchange/Outlook</h2>
+<br>
+<h3>7.1. Назначение</h3>
+<br>
+<p>Работа с корпоративной почтой через Exchange Web Services (EWS). Обеспечивает автоматизацию рутинных операций с почтой, календарём, контактами и задачами.</p>
+<br>
+<p><strong>Количество инструментов:</strong> 70+ (всего основных групп)</p>
+<br>
+<h3>7.2. Инструменты по группам</h3>
+<br>
+<p><strong>Почта:</strong></p>
+<p>- <code>search_emails</code> — Поиск писем по фильтрам</p>
+<p>- <code>read_emails</code> — Чтение писем из папки</p>
+<p>- <code>send_email</code> — Отправка письма</p>
+<p>- <code>reply_email</code> — Ответ на письмо</p>
+<p>- <code>forward_email</code> — Forward письмо</p>
+<p>- <code>get_email_details</code> — Полные детали письма</p>
+<p>- <code>get_email_mime</code> — Сывой MIME-контент</p>
+<br>
+<p><strong>Папки:</strong></p>
+<p>- <code>list_folders</code> — Список папок почтового ящика</p>
+<p>- <code>find_folder</code> — Поиск папки по пути/имени</p>
+<p>- <code>manage_folder</code> — Создание/ переименование/ перемещение папок</p>
+<p>- <code>move_email</code> — Перемещение письма между папками</p>
+<br>
+<p><strong>Календарь:</strong></p>
+<p>- <code>get_calendar</code> — События календаря за период</p>
+<p>- <code>create_appointment</code> — Создание встречи/мероприятия</p>
+<p>- <code>find_meeting_times</code> — Анализ доступности участников</p>
+<p>- <code>check_availability</code> — Проверка свободного времени</p>
+<br>
+<p><strong>Контакты:</strong></p>
+<p>- <code>create_contact</code> — Создание контакта</p>
+<p>- <code>find_person</code> — Поиск человека по имени/email</p>
+<p>- <code>analyze_contacts</code> — Анализ коммуникационной истории</p>
+<br>
+<p><strong>Задачи:</strong></p>
+<p>- <code>create_task</code> — Создание задачи</p>
+<p>- <code>get_tasks</code> — Получение списка задач</p>
+<p>- <code>complete_task</code> — Отметка задачи как выполненной</p>
+<br>
+<p><strong>Управление:</strong></p>
+<p>- <code>oof_settings</code> — Настройка автоматических ответов Out-of-Office</p>
+<p>- <code>rule_create</code> — Создание правил обработки почты</p>
+<p>- <code>briefing</code> — Генерация структурированного briefing</p>
+<br>
+<h3>7.3. Экономическая выгода</h3>
+<br>
+<p>- <strong>Автоматическая обработка почты:</strong> правила пересылки, автоответы (OOF), сортировка входящих</p>
+<p>- <strong>Создание встреч:</strong> анализ доступности участников, подбор оптимального времени</p>
+<p>- <strong>Поиск контактов:</strong> GAL + личные контакты + история переписки за год</p>
+<p>- <strong>Управление задачами:</strong> создание и отслеживание задач из почты</p>
+<br>
+<p>---</p>
+<br>
+<h2>8. Сервер `konflikt` — координация проекта</h2>
+<br>
+<h3>8.1. Назначение</h3>
+<br>
+<p>Система координации работы над проектами: атомарное за юнитами, локи, утверждения (F1-F9). Обеспечивает многопоточную работу множества агентов над одним проектом без конфликтов.</p>
+<br>
+<p><strong>Количество инструментов:</strong> 15</p>
+<br>
+<h3>8.2. Инструменты (F1-F9)</h3>
+<br>
+<table><tr><th>Кластер</th><th>Инструмент</th><th>Назначение</th></tr><tr><td><strong>F1 Актор</strong></td><td><code>kf_register</code></td><td>Регистрация актора (id, проекты, зоны scope, TTL)</td></tr><tr><td><strong>F2 Heartbeat</strong></td><td><code>kf_heartbeat</code></td><td>Продлить TTL актора (рекомендуется каждые 10-15 мин)</td></tr><tr><td><strong>F3 Юнит работы</strong></td><td><code>kf_claim</code></td><td>Атомарно занять юнит работы</td></tr><tr><td><strong>F4 Лок</strong></td><td><code>kf_lock</code></td><td>Advisory-лок ресурса (mode=excl</td><td>shared, TTL)</td></tr><tr><td><strong>F5 Доска</strong></td><td><code>kf_post</code></td><td>Сообщение на доску проекта (question</td><td>answer</td><td>proposal</td><td>ack</td><td>decision</td><td>alert</td><td>note)</td></tr><tr><td><strong>F6 Предложение/Акцепт</strong></td><td><code>kf_propose</code></td><td>Предложить решение (получает proposal_id)</td></tr><tr><td><strong>F7 Preflight</strong></td><td><code>kf_check</code></td><td>Preflight (F7): &#171;я собираюсь писать X&#187; → конфликты, владельцы</td></tr><tr><td><strong>F8 Внешние писатели</strong></td><td><code>kf_external</code></td><td>Зарегистрировать внешнего писателя (планировщик/человек/сервис)</td></tr><tr><td><strong>F9 Обзор</strong></td><td><code>kf_status</code></td><td>Обзор: акторы, юниты, локи, решения, свежие сообщения</td></tr></table>
+<br>
+<h3>8.3. Экономическая выгода</h3>
+<br>
+<p>- <strong>Предотвращение конфликтов:</strong> атомарный claim/zapobieganie overwrite работ другим агентам</p>
+<p>- <strong>Прозрачность работы:</strong> доска сообщений visible всем участникам проекта</p>
+<p>- <strong>Управлениеロックи:</strong> TTL автоматическое освобождение локов при отсутствии heartbeat</p>
+<p>- <strong>Скорость onboarding:</strong> новый агент регистрируется и мгновенно получает доступ к юнитам проекта</p>
+<br>
+<p>---</p>
+<br>
+<h2>9. Сервер `katalog-mcp` — проектный каталог</h2>
+<br>
+<h3>9.1. Назначение</h3>
+<br>
+<p>Каталог проектов AIS: описание модулей, справочники, связи между объектами. Используется для быстрого поиска информации о структуре проекта.</p>
+<br>
+<p><strong>Количество инструментов:</strong> 6</p>
+<br>
+<h3>9.2. Инструменты</h3>
+<br>
+<table><tr><th>Инструмент</th><th>Описание</th><th>Пример</th></tr><tr><td><code>search_objects</code></td><td>Поиск объектов по подстроке имени</td><td><code>search_objects(&quot;w_sprw&quot;)</code></td></tr><tr><td><code>list_objects</code></td><td>Список объектов с фильтрацией</td><td><code>list_objects(kind=&quot;PB&quot;, lib=&quot;golden&quot;)</code></td></tr><tr><td><code>get_object</code></td><td>Полная информация об объекте</td><td><code>get_object(&quot;usp_policy_lk_list_1tst&quot;)</code></td></tr><tr><td><code>find_dependencies</code></td><td>Граф зависимостей</td><td><code>find_dependencies(&quot;w_policy_main&quot;, direction=&quot;forward&quot;)</code></td></tr><tr><td><code>object_stats</code></td><td>Статистика каталога</td><td><code>object_stats()</code></td></tr><tr><td><code>set_property</code></td><td>Установить свойство объекта</td><td><code>set_property(&quot;w_main&quot;, &quot;description&quot;, &quot;...&quot;)</code></td></tr></table>
+<br>
+<h3>9.3. Экономическая выгода</h3>
+<br>
+<p>- <strong>Единый каталог объектов:</strong> всё PB/SQL в одном месте с зависимостями</p>
+<p>- <strong>Быстрый анализ влияния:</strong> find_dependencies показывает, кто пострадает от изменений</p>
+<p>- <strong>Стандартизация свойств:</strong> set_property с ключами description, status, purpose, notes</p>
+<br>
+<p>---</p>
+<br>
+<h2>10. Сервер `ais-links` — связи объектов</h2>
+<br>
+<h3>10.1. Назначение</h3>
+<br>
+<p>Возвращает связи объекта (исходящие и входящие) всех 16 типов. Предоставляет граф вызовов и зависимостей между объектами PB и SQL.</p>
+<br>
+<p><strong>Количество инструментов:</strong> 5</p>
+<br>
+<h3>10.2. Инструменты</h3>
+<br>
+<table><tr><th>Инструмент</th><th>Описание</th><th>Пример</th></tr><tr><td><code>links_find_links</code></td><td>Связи объекта (все 16 типов)</td><td><code>links_find_links(&quot;w_sprw_all&quot;)</code></td></tr><tr><td><code>links_get_neighbors</code></td><td>Соседи объекта (BFS до глубины N)</td><td><code>links_get_neighbors(&quot;usp_policy&quot;, depth=2)</code></td></tr><tr><td><code>links_get_object_info</code></td><td>Метаданные объекта</td><td><code>links_get_object_info(&quot;w_main&quot;)</code></td></tr><tr><td><code>links_links_stats</code></td><td>Статистика по типам связей</td><td><code>links_links_stats()</code></td></tr><tr><td><code>links_search_objects</code></td><td>Поиск объектов по подстроке</td><td><code>links_search_objects(&quot;w_&quot;, kind=&quot;PB&quot;)</code></td></tr></table>
+<br>
+<h3>10.3. Экономическая выгода</h3>
+<br>
+<p>- <strong>Полный граф зависимостей:</strong> 16 типов связей (не только calls/sql_ref)</p>
+<p>- <strong>БFS обход:</strong> найти всех соседей на глубине до 5 шагов</p>
+<p>- <strong>Статистика:</strong> comprendre распределение связей в проекте</p>
+<br>
+<p>---</p>
+<br>
+<h2>11. Сервер `ais-objects` — каталог объектов PB/SQL</h2>
+<br>
+<h3>11.1. Назначение</h3>
+<br>
+<p>Каталогизация всех объектов PowerBuilder и SQL с их зависимостями, анализами и метаданными. Предоставляет полную информацию о каждом объекте: свойства, анализы, зависимости.</p>
+<br>
+<p><strong>Количество инструментов:</strong> 15</p>
+<br>
+<h3>11.2. Инструменты</h3>
+<br>
+<table><tr><th>Инструмент</th><th>Описание</th></tr><tr><td><code>search_objects</code></td><td>Поиск объектов по имени/типу</td></tr><tr><td><code>list_objects</code></td><td>Список объектов с фильтрацией (lib, kind, src, obj_type)</td></tr><tr><td><code>get_object</code></td><td>Полная информация об объекте (свойства, анализы, зависимости)</td></tr><tr><td><code>get_analyses</code></td><td>Все анализы объекта</td></tr><tr><td><code>find_dependencies</code></td><td>Граф зависимостей (forward/reverse/both, глубина 1-3)</td></tr><tr><td><code>save_analysis</code></td><td>Сохранить анализ объекта (привязывается к объекту)</td></tr><tr><td><code>search_analyses</code></td><td>Поиск по тексту анализов (FTS5)</td></tr><tr><td><code>compare_objects</code></td><td>Сравнить Main vs Current</td></tr><tr><td><code>set_property</code></td><td>Установить свойство (description, status, purpose, notes)</td></tr><tr><td><code>import_objects</code></td><td>Импорт PB/SQL из файловой системы</td></tr><tr><td><code>add_dependency</code></td><td>Добавить связь между объектами</td></tr><tr><td><code>object_stats</code></td><td>Статистика каталога</td></tr><tr><td><code>get_all_analyses</code></td><td>Получить все анализы</td></tr><tr><td><code>reindex_knowledge</code></td><td>Переиндексация FTS</td></tr><tr><td><code>get_database_info</code></td><td>Информация о базах данных</td></tr></table>
+<br>
+<h3>11.3. Типы зависимостей</h3>
+<br>
+<table><tr><th>Тип</th><th>Обозначение</th><th>Пример</th></tr><tr><td><code>calls</code></td><td>PB → PB (вызов функции)</td><td><code>w_policy → uf_get_entity</code></td></tr><tr><td><code>sql_ref</code></td><td>PB → SQL (ссылка на процедуру)</td><td><code>w_policy → usp_policy_select</code></td></tr><tr><td><code>pb_ref</code></td><td>SQL → PB</td><td>редко</td></tr><tr><td><code>dddw</code></td><td>DropDown DataWindow</td><td><code>dddw_insure_kind</code></td></tr><tr><td><code>contains</code></td><td>Композиция</td><td><code>w_main → u_tab_policy</code></td></tr><tr><td><code>inherits</code></td><td>Наследование</td><td><code>w_child ← w_base</code></td></tr></table>
+<br>
+<h3>11.4. Экономическая выгода</h3>
+<br>
+<p>- <strong>Анализ влияния изменений:</strong> перед правкой объекта видно, кто его вызывает и кого вызывает он (4600 зависимостей)</p>
+<p>- <strong>Сокращение ошибок:</strong> автоматическая проверка <code>Contains в</code> для 44% PB-объектов (ранее было 3.6%)</p>
+<p>- <strong>Массовый импорт:</strong> 2473 PB + 2243 SQL объекта загружены метаданными</p>
+<p>- <strong>Сравнение сред:</strong> compare_objects Main vs Current находит отличия за секунды</p>
+<br>
+<p>---</p>
+<br>
+<h2>12. Примеры комбинированного использования</h2>
+<br>
+<h3>12.1. Поиск влияния изменения объекта</h3>
+<br>
+<pre>
+# 1. Найти объект
+
+obj = get_object_metadata(&quot;w_sprw_all&quot;)
+
+
+
+# 2. Найти все зависимости (кто вызывает, кого вызывает)
+
+deps = find_dependencies(&quot;w_sprw_all&quot;, depth=3)
+
+
+
+# 3. Проверить cross-project impact
+
+impact = check_cross_project_impact(&quot;w_sprw_all&quot;, &quot;AIS&quot;)
+
+
+
+# 4. Получить бизнес-правила для затронутых таблиц
+
+rules = get_business_rules(&quot;commission_calc&quot;)
+
+
+
+# 5. Поиск в документации Sybase
+
+docs = search_docs(&quot;PowerScript DW&quot;)
+
+</pre>
+<br>
+<h3>12.2. Безопасная запись скрипта</h3>
+<br>
+<pre>
+# Preflight проверка перед записью .ps1
+
+check = preflight_check(&quot;scripts\my_script.ps1&quot;)
+
+
+
+if check[&quot;has_bom&quot;] or check[&quot;encoding_issue&quot;]:
+
+    # Исправить кодировку
+
+    save_knowledge(text=f&quot;Fixed encoding for {check[&#39;file&#39;]}&quot;, tags=&quot;ps1-fix&quot;)
+
+</pre>
+<br>
+<h3>12.3. Поиск знания по задаче</h3>
+<br>
+<pre>
+# Сначала поиск по知ledge base
+
+knowledge = search_knowledge(&quot;SYBASE-19371&quot;)
+
+
+
+# Если нет — поиск в коде
+
+code_matches = search_codebase(&quot;fn_get_signature&quot;)
+
+
+
+# Если нет — документация Sybase
+
+sybase_docs = search_docs(&quot;fn_get_signature PowerScript&quot;)
+
+</pre>
+<br>
+<p>---</p>
+<br>
+<h2>13. Таблица сводка всех MCP-серверов</h2>
+<br>
+<table><tr><th>Сервер</th><th>Инструментов</th><th>Назначение</th><th>Тип доступа</th></tr><tr><td><strong>ais-catalog</strong></td><td>12</td><td>База знаний проекта</td><td>Read-write</td></tr><tr><td><strong>rules-mcp</strong></td><td>7</td><td>Правила проекта</td><td>Read-only</td></tr><tr><td><strong>sybase-docs</strong></td><td>10</td><td>Документация Sybase/PB</td><td>Read-only</td></tr><tr><td><strong>opencode-mcp</strong></td><td>6</td><td>Знания об OpenCode</td><td>Read-write</td></tr><tr><td><strong>atlassian</strong></td><td>4</td><td>Jira/Confluence</td><td>Read-only</td></tr><tr><td><strong>ews</strong></td><td>70+</td><td>Exchange/Outlook</td><td>Read-write</td></tr><tr><td><strong>konflikt</strong></td><td>15</td><td>Координация проекта</td><td>Read-write</td></tr><tr><td><strong>katalog-mcp</strong></td><td>6</td><td>Проектный каталог</td><td>Read-write</td></tr><tr><td><strong>ais-links</strong></td><td>5</td><td>Связи объектов</td><td>Read-write</td></tr><tr><td><strong>ais-objects</strong></td><td>15</td><td>Каталог PB/SQL объектов</td><td>Read-write</td></tr></table>
+<br>
+<p>---</p>
+<br>
+<h2>14. Рекомендации по использованию</h2>
+<br>
+<p>1. <strong>Всегда начинайте с <code>search_knowledge</code></strong> — возможно, опыт уже записан другими сессиями</p>
+<p>2. <strong>Перед записью .ps1 файла запускайте <code>preflight_check</code></strong> — избежите удаления антивирусом</p>
+<p>3. <strong>Используйте <code>find_dependencies</code></strong> перед любыми глобальными изменениями объектов</p>
+<p>4. <strong>Храните опыт в <code>save_knowledge</code></strong> после решения каждой значимой задачи — это экономит часы следующим сессиям</p>
+<p>5. <strong>Для SQL кода используйте <code>validate_code</code></strong> — поймает ошибки до компиляции</p>
+<p>6. <strong>Для координации множества агентов используйте <code>konflikt</code> инструменты</strong> — предотвратите overwrite работ</p>
+<p>7. <strong>Сохраняйте важные правила в <code>rules-mcp</code></strong> через <code>get_rule</code> — новый специалисты будут иметь к ним доступ</p>
+<p>8. <strong>Для поиска в документации всегда начинайте с <code>search_docs</code></strong> — быстрее, чем гугл или чм файлы</p>
+<br>
+<p>---</p>
+<p><em>Документация сгенерирована автоматически на основе конфигурации MCP-серверов проекта AIS. Последнее обновление: 14.10.2026.</em></p>
+</body></html>

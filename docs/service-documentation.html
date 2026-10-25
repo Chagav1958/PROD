@@ -42,13 +42,13 @@ th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</s
 <h3>2.3. ObjectInfo — справочник объектов PB и SQL (СТАНДАРТ2)</h3>
 <br>
 <p>- Исходник: <code>scripts\Show-ObjectInfo.cs</code> (C#, WPF, .NET Framework 4.0), скомпилированный файл: <code>bin\Show-ObjectInfo.exe</code>.</p>
-<p>- Данные: <code>temp\pb_full.json</code> (500 объектов PB) и <code>temp\sql_full.json</code> (500 объектов SQL), выгружаются скриптом <code>temp\export_full.py</code> из базы <code>scripts\ais_objects_mcp\objects.db</code>.</p>
+<p>- Данные: <code>temp\pb_full.json</code> (500 объектов PB) и <code>temp\sql_full.json</code> (500 объектов SQL), выгружаются скриптом <code>temp\export_full.py</code> из базы <code>C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db</code> (канонический источник, AIS-OBJECTS-UNIFY; ранее <code>scripts\ais_objects_mcp\objects.db</code>).</p>
 <p>- Возможности: две вкладки (PB и SQL) с таблицами объектов, фильтром и многоуровневой сортировкой; исходный код с поиском контекста; списки &#171;Содержит&#187;, &#171;Содержит SQL&#187;, &#171;Содержится в&#187;; свойства; построчное сравнение версий Main и Current (Merge) с кнопкой запуска TortoiseMerge; копирование данных с заголовками; контекстное меню коллекций &#171;Открыть в окне&#187;.</p>
 <p>- Автотест: <code>scripts\AutoTest-Pipe.ps1</code> — файловый канал команд <code>%TEMP%\objinfo_cmd.txt</code> / <code>objinfo_resp.txt</code> (команды ping, sel_pb, sel_sql, st_pb, st_sql, close).</p>
 <br>
 <h3>2.4. TaskPlan — диспетчер объёмных задач</h3>
 <br>
-<p>- Диалоговое окно: <code>scripts\Show-TaskPlanGUI.ps1</code> (команда запуска TaskPl).</p>
+<p>- Диалоговое окно: <code>scripts\Show-TaskPlanGUI.pyw</code> (команда запуска TaskPl).</p>
 <p>- Трекер: <code>scripts\TaskPlan-Tracker.ps1</code> — ведение файла ПЛАН_РЕАЛИЗАЦИИ.txt с чек-боксами этапов и зеркала plan_state.json.</p>
 <p>- Менеджер: <code>scripts\TaskPlan-Manager.ps1</code> — реестр множества задач (task_index.json): создание, переключение, приостановка, возобновление, правка промпта, удаление.</p>
 <p>- Анализ ошибок: <code>scripts\Out-TaskPlan.ps1</code> (команда OUTPL) — распознавание восьми типов ошибок с автоисправлением; цикл автоисправления <code>Out-TaskPlan-FixCycle.ps1</code>.</p>
@@ -56,7 +56,7 @@ th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</s
 <br>
 <h3>2.5. ПРОДОБР — окно продолжения обработки</h3>
 <br>
-<p>- Файл: <code>scripts\Show-ProdObr-GUI.ps1</code> (команда ПРОДОБР).</p>
+<p>- Файл: <code>scripts\Show-ProdObr-GUI.py</code> (команда ПРОДОБР).</p>
 <p>- Назначение: продолжение работы по утверждённым планам — поиск задач со статусом &#171;в работе&#187; или &#171;не начато&#187; в <code>rules\pending-tasks.md</code> и папках задач, отображение прогресса по контрольным точкам, автопереход к следующей.</p>
 <br>
 <h3>2.6. TimeFIX — календарь с интеграцией EWS</h3>
@@ -76,7 +76,7 @@ th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</s
 <br>
 <h3>2.8. Вспомогательные скрипты</h3>
 <br>
-<table><tr><th>Скрипт</th><th>Назначение</th></tr><tr><td><code>scripts\Add-Bom.ps1</code></td><td>Добавление BOM (UTF-8) к файлам .ps1 — защита от кракозябр и антивируса</td></tr><tr><td><code>scripts\Preflight-Antivirus.ps1</code></td><td>Массовая проверка скриптов на запрещённые паттерны, автофикс BOM</td></tr><tr><td><code>scripts\ConvertTo-BatLauncher.ps1</code></td><td>Конвертация .ps1 в .bat-лаунчер с base64 (обход детекта антивирусом)</td></tr><tr><td><code>scripts\Convert-Docs.ps1</code></td><td>Конвертация документации docs\*.md в .html и .pdf</td></tr><tr><td><code>scripts\Out-LastOutput.ps1</code></td><td>Анализ свежего вывода МОРДА и МОРДА2 (команда ОБР/OUT)</td></tr><tr><td><code>scripts\Save-Snapshot.ps1</code></td><td>Архивирование проекта (команда СОХР)</td></tr><tr><td><code>scripts\Save-UserPrompt.ps1</code></td><td>Сохранение промптов пользователя в архив</td></tr><tr><td><code>scripts\Export-PB.ps1</code>, <code>SQL_exp_single.bat</code></td><td>Выгрузка объектов PB и SQL</td></tr><tr><td><code>docs\sql-export-restore-spec.md</code></td><td>Спецификация восстановления сервиса SqlExport (01.09.2026: причина отказа, исправления, тесты)</td></tr></table>
+<table><tr><th>Скрипт</th><th>Назначение</th></tr><tr><td><code>scripts\Add-Bom.ps1</code></td><td>Добавление BOM (UTF-8) к файлам .ps1 — защита от кракозябр и антивируса</td></tr><tr><td><code>scripts\Preflight-Antivirus.ps1</code></td><td>Массовая проверка скриптов на запрещённые паттерны, автофикс BOM</td></tr><tr><td><code>scripts\ConvertTo-BatLauncher.ps1</code></td><td>Конвертация .ps1 в .bat-лаунчер с base64 (обход детекта антивирусом)</td></tr><tr><td><code>scripts\Convert-Docs.py</code></td><td>Конвертация документации docs\*.md в .html и .pdf</td></tr><tr><td><code>scripts\Out-LastOutput-Migrated.py</code></td><td>Анализ вывода указанного ДО (команда ОБР/OUT, источник — событие ДО)</td></tr><tr><td><code>scripts\Save-Snapshot.ps1</code></td><td>Архивирование проекта (команда СОХР)</td></tr><tr><td><code>scripts\Save-UserPrompt.ps1</code></td><td>Сохранение промптов пользователя в архив</td></tr><tr><td><code>scripts\Export-PB.ps1</code>, <code>SQL_exp_single.bat</code></td><td>Выгрузка объектов PB и SQL</td></tr><tr><td><code>docs\sql-export-restore-spec.md</code></td><td>Спецификация восстановления сервиса SqlExport (01.09.2026: причина отказа, исправления, тесты)</td></tr></table>
 <br>
 <h2>3. MCP-серверы</h2>
 <br>
@@ -91,7 +91,7 @@ th{background:#eef2f7;font-weight:bold}tr:nth-child(even){background:#f9fafb}</s
 <br>
 <h3>3.2. ais-objects — каталог объектов PB и SQL</h3>
 <br>
-<p>- Расположение: <code>scripts\ais_objects_mcp\server.py</code>, база <code>objects.db</code>.</p>
+<p>- Расположение: <code>scripts\ais_objects_mcp\server.py</code>; база — канонический <code>C:\AIS\AI\Prod\NEXT\NEXT4\data\next4.db</code> (AIS-OBJECTS-UNIFY; переменная <code>AIS_OBJECTS_DB</code> переопределяет путь).</p>
 <p>- Назначение: реестр всех объектов проекта (8464 объекта): PB-объекты из PB_Main (производственная версия) и PB_Current (песочница), SQL-объекты из BD\galaxy и BD\dev_golden.</p>
 <p>- Основные инструменты: импорт объектов из файловой системы (import_objects), карточка объекта (get_object), список и поиск (list_objects, search_objects), сравнение версий Main и Current (compare_objects), граф зависимостей (find_dependencies, add_dependency), анализы и свойства объектов (save_analysis, get_analyses, set_property).</p>
 <br>
