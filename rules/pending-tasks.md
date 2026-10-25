@@ -24,6 +24,22 @@
   - **Инфраструктурные рекомендации §6** стратегии (вынос NEXT4 data, `git gc`, ротация логов, TTL-соглашения `temp\reports`/`temp\handoff`, мониторинг роста).
 - **Продолжение:** этап 2 закрыт. Возобновление — только по явной команде по этапу 3 или T3.
 
+### AIS-CLEANUP-4 — этап 4 очистки: промежуточные результаты и рудименты (Ф4) — ВЫПОЛНЕН (25.10.2026), ждёт приёмки
+
+- **Статус:** [~] R10 выполнен 25.10.2026; **ждёт приёмки владельцем**. R09 (`.ps1`) — отложен (нужен явный список).
+- **Спека:** `C:\AIS\AI\Prod\openspec\changes\AIS-CLEANUP-4\spec.md` (+ `tasks.md`).
+- **Стратегия:** `C:\AIS\AI\Service\docs\cleanup-plan.md` (§5.2 R09/R10, §7 Ф4).
+- **Факт:** Ф4 в основном выполнен ещё в этапе 1 (R10 — 25 330 файлов / 1.34 ГБ, R09 — 563 файла).
+- **Сделано (25.10.2026):**
+  - Реализован вид `explicit-paths` (R10) в `cleaner.py` + `rules.json`; автотест `test_stage4_rules.py` — все проверки пройдены.
+  - **R10:** `apply --confirm` → 8 путей / 92.5 МБ (`run-20261025T190324`), verify потеряно 0 (8/8). Перенесены `SyBooks\chm\docs` (20 / 92.5 МБ) и 7 пустых `audit_*`/`verify_*`.
+  - Сохранены: `SyBooks_RU.chm` (финал), `project.hh*`, `output\MANIFEST.json`, `output\SHA256SUMS`.
+  - `plan --rule R10` после → 0; `govt-audit` — 0 превышений (карантин 9.03 ГБ из 20 ГБ).
+- **Отложено:**
+  - **R09** — `.ps1` (348 файлов; 204 в защищённом `Prod\scripts`, 73 в `Prod\archives`) — только по явному списку владельца.
+  - `SyBooks\out`, `backup_original_sybooks` (по 7.7 МБ) — оставлены.
+- **Следующий шаг:** приёмка этапа 4 → далее Ф5 (структурная развязка/ЦОД) или Ф6 (планировщик). Продолжение: «продолжить AIS-CLEANUP-4» / «этап 5» / «этап 6» → Knowledge First → spec.md. Автопродолжение запрещено.
+
 ### AIS-CLEANUP-3 — этап 3 очистки: архивы и журналы (Ф3) — ВЫПОЛНЕН (24.10.2026), ждёт приёмки
 
 - **Статус:** [~] перенос выполнен 24.10.2026 (по «рекомендованному набору»); **ждёт приёмки владельцем**.
@@ -543,13 +559,17 @@
 - [x] Спека KES R1-R8 (AV-устойчивость JSON, Katalog): ГОТОВО — реализация R1-R8 + приёмка S2-S4 (S2: досье 120 событий + фикстура 3/3; S3: 10/10 восстановлены; S4: снапшот 8237 VERIFY + restore 8237/8237 diff 0), аудит R2: 8237 файлов остаток 0, секция AGENTS.md, статус спеки. Исправления при приёмке: pid-путь C# + атомарный pid-guard, aware-даты и живой пересчёт missing в report, ASCII-вывод отчёта. Итог: C:\AIS\AI\Prod\openspec\changes\resume-kes-r1-r8.md (2026-09-23)
 esume-kes-r1-r8.md (2026-09-23)
 
-### VISUALHUB-UI — качество информации в окнах VisualHub — РЕАЛИЗОВАНО (25.10.2026), ждёт приёмки
+### VISUALHUB-UI — качество информации в окнах VisualHub — ПРИНЯТО (25.10.2026)
 
-- **Статус:** [~] R1–R8 реализованы, сборка VisualHub — 0 ошибок, автотесты пройдены; ждёт визуальной приёмки владельцем.
-- **Спека:** `C:\AIS\AI\Prod\openspec\changes\VISUALHUB-UI\spec.md`; исполняемые проверки `scripts\spec_check.py` → 12/12 OK (exit 0).
+- **Статус:** [x] **принято владельцем 25.10.2026.** R1–R9 реализованы, сборка VisualHub — 0 ошибок, spec_check 15/15 OK, автотесты пройдены; исходники и Prod запушены в GitHub.
+- **Спека:** `C:\AIS\AI\Prod\openspec\changes\VISUALHUB-UI\spec.md`; исполняемые проверки `scripts\spec_check.py` → 15/15 OK (exit 0), сценариев 10/10.
 - **Сделано:** Describe из доменной БД (`AS_1892_DescribeAIS_Obj.obj_describe` + `AS_1892_DescribeAIS_TableMeta` + граф `links`) — бейджи источника/качества/даты, блок «Полная информация», переходы по FK/DataWindow/триггерам/использованию и задачам Jira, история «◀ Назад»; окно «Связанные объекты» — группы «Исходящие»/«Входящие» со счётчиками, тип связи, фильтр по направлению/типу, сортировка, двойной клик → Describe, копирование строки; тёмная тема без горизонтальной прокрутки; копирование любого текста.
-- **Новые файлы:** `C:\AIS\AI\Visual\VisualHub\DomainStore.cs` (единое чтение доменной БД), `C:\AIS\AI\Visual\VisualHub\WindowHub.cs` (единственные экземпляры окон). Переписаны `DescribeWindow.xaml.cs`, `NeighborsWindow.xaml(.cs)`, `C:\AIS\AI\Visual\describe.html`; `MainWindow.xaml.cs` — Describe объектов из БД, признак источника в панели информации, окна через `WindowHub`. HTTP-сервис `NeighborsService` (127.0.0.1:5093) больше не требуется — только резерв.
+- **Новые файлы:** `C:\AIS\AI\Visual\VisualHub\DomainStore.cs` (единое чтение доменной БД), `C:\AIS\AI\Visual\VisualHub\WindowHub.cs` (единственные экземпляры окон). Переписаны `DescribeWindow.xaml.cs`, `NeighborsWindow.xaml(.cs)`, `C:\AIS\AI\Visual\describe.html`; `MainWindow.xaml(.cs)` — панель «ОБЪЕКТ» с полной информацией DESCRIBE (R9), Describe объектов из БД, окна через `WindowHub`. HTTP-сервис `NeighborsService` удалён (мёртвый код).
 - **Объект:** `C:\AIS\AI\Visual\VisualHub\bin\Release\net6.0-windows\VisualHub.exe`.
 - **Проверка:** автотест `--autotest` (журнал `tech_journal_*.log`): `quotation` — связи 1/39, FK 2, DW 3; `person` — 3/774, FK 1, Jira 18; фильтры и копирование — автодиагностика окна (`neighbors-dump` / `neighbors-filter` / `neighbors-copy`); `describe.html` — DOM-проверки (переходы open-obj/jira-menu/neighbors/back, копирование, отсутствие горизонтальной прокрутки).
 - **Следующий шаг:** визуальная приёмка владельцем → статус «Принято (дата)» в спеке.
 - **Продолжение только по команде** «продолжить VISUALHUB-UI». Автопродолжение запрещено.
+- **R9 (25.10.2026, по замечанию владельца):** панель **«ОБЪЕКТ»** в главном окне по двойному клику показывает полную информацию из DESCRIBE — роль, область, раздел, число полей, PK, FK, DataWindow, триггеры, используемость, задачи Jira и сводку связей (исходящие/входящие + разбивка по типам). Объекты — кликабельные ссылки в окно Describe, задачи Jira — в браузер; кнопка «Копировать полную информацию». Проверено автодиагностикой `info-dump`: `quotation` — 644 знака (полей 12, PK, FK ×2, DW ×3, триггер ×1, использование ×6, связи 1/39), `person` — FK, 8 задач Jira (+10), связи 3/774; для задач блок скрыт.
+- **Git:** `C:\AIS\AI\Prod` — коммиты `e5f5253` (WIP 25.10.2026 + openspec в git) и спека/якорь; в истории убран файл >100 МБ (filter-repo), крупные exe — в .gitignore; токен gbrain вынесен из `opencode.jsonc` в `%USERPROFILE%\.ais-secrets\opencode\gbrain_token.txt` (подстановка `{file:...}`). Исходники VisualHub — новый репозиторий `https://github.com/Chagav1958/VisualHub` (приватный), коммиты `03d7d96`, `12c6056`.
+- **Удалено:** `C:\AIS\AI\Visual\NeighborsService` (мёртвый код: три пути `objects.db` не существуют) — карантин `C:\AIS\AI\Delete\Quarantine\2026-10-25\NeighborsService`.
+- **PreCommitHook:** исправлена поддержка glob-масок в `pre-commit.allow.txt` (было только префиксное сравнение), selftest — без расхождений; добавлены ложные срабатывания `version.json`/`manifest.json` (SHA-256 хеши), бэкапы `*.bak_*` исключены из git.
