@@ -29,6 +29,13 @@ def restore_from_zip():
         return None
     with zipfile.ZipFile(ZIP_PATH) as archive:
         archive.extractall(FALLBACK_DIR)
+    # В архиве намеренно нет appsettings.json (конфиг машины и секреты):
+    # после восстановления берём настройки текущего компьютера.
+    target = os.path.join(FALLBACK_DIR, "appsettings.json")
+    source = os.path.join(APP_DIR, "appsettings.json")
+    if not os.path.exists(target) and os.path.exists(source):
+        import shutil
+        shutil.copy2(source, target)
     return FALLBACK_DIR if dll_ok(FALLBACK_DIR) else None
 
 
